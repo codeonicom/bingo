@@ -83,6 +83,20 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
         )}
       </form>
 
+      <div className="card">
+        <h2>Play against the computer</h2>
+        <p className="muted">No friend needed. The game starts straight away.</p>
+        <button
+          className="button"
+          onClick={() => {
+            rememberName(name.trim());
+            onOpen('solo');
+          }}
+        >
+          Play the computer
+        </button>
+      </div>
+
       <form className="card" onSubmit={joinWithCode}>
         <h2>Join a game</h2>
         <label className="field">

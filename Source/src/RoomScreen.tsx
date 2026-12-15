@@ -10,12 +10,24 @@ import { Fireworks } from './Fireworks';
 import { myName, rememberName } from './me';
 import { PlaceBoard } from './PlaceBoard';
 import { type Connection, useRoom } from './useRoom';
+import { useSoloRoom } from './useSoloRoom';
 
 export function RoomScreen({ code, onLeave }: { code: string; onLeave: () => void }) {
   const [name, setName] = useState(myName);
   // Someone who opened a shared link has not been asked for a name yet.
   if (!name) return <AskName onDone={setName} />;
-  return <Connected code={code} name={name} onLeave={onLeave} />;
+  return <Online code={code} name={name} onLeave={onLeave} />;
+}
+
+/** A game against the computer. It needs no room on the server. */
+export function SoloScreen({ onLeave }: { onLeave: () => void }) {
+  const room = useSoloRoom(myName() || 'Player');
+  return <Room room={room} code="" onLeave={onLeave} />;
+}
+
+function Online({ code, name, onLeave }: { code: string; name: string; onLeave: () => void }) {
+  const room = useRoom(code, name);
+  return <Room room={room} code={code} onLeave={onLeave} />;
 }
 
 function AskName({ onDone }: { onDone: (name: string) => void }) {
@@ -44,8 +56,8 @@ const CONNECTION_PROBLEMS: Partial<Record<Connection, string>> = {
   gone: 'There is no game with this code. It may have ended.'
 };
 
-function Connected({ code, name, onLeave }: { code: string; name: string; onLeave: () => void }) {
-  const { state, connection, problem, clockAhead, send } = useRoom(code, name);
+function Room({ room, code, onLeave }: { room: ReturnType<typeof useRoom>; code: string; onLeave: () => void }) {
+  const { state, connection, problem, clockAhead, send } = room;
 
   const stopped = CONNECTION_PROBLEMS[connection];
   if (stopped) {

@@ -3,6 +3,9 @@
 // through each finished line. When it is the player's turn the numbers not
 // yet called are buttons.
 //
+// Only the newest call is drawn stroke by stroke, with any line it finishes.
+// Everything older is simply there, as it would be on the page.
+//
 // The numbers are ordinary buttons. Everything drawn by hand is an SVG laid
 // over them, 100 units to a square.
 import type { CSSProperties } from 'react';
@@ -45,6 +48,7 @@ export function Board({ n, board, calls, onCall, latest, theirs }: Props) {
   const isCalled = new Set(called);
   const column = (position: number) => (position % n) * 100;
   const row = (position: number) => Math.floor(position / n) * 100;
+  const newest = board.indexOf(called[called.length - 1]);
   const rules = Array.from({ length: n + 1 }, (_, index) => Math.min(Math.max(index * 100, 3), size - 3));
 
   return (
@@ -75,9 +79,9 @@ export function Board({ n, board, calls, onCall, latest, theirs }: Props) {
           const x = column(position);
           const y = row(position);
           return (
-            <g key={number} className={'pen ' + (mine ? 'mine' : 'theirs')}>
-              <path className="draw" pathLength={1} d={stroke(x + 24, y + 24, x + 76, y + 76, number)} />
-              <path className="draw second" pathLength={1} d={stroke(x + 76, y + 24, x + 24, y + 76, number + 50)} />
+            <g key={number} className={'pen ' + (mine ? 'mine' : 'theirs') + (position === newest ? ' drawn' : '')}>
+              <path pathLength={1} d={stroke(x + 24, y + 24, x + 76, y + 76, number)} />
+              <path className="second" pathLength={1} d={stroke(x + 76, y + 24, x + 24, y + 76, number + 50)} />
             </g>
           );
         })}
@@ -91,7 +95,7 @@ export function Board({ n, board, calls, onCall, latest, theirs }: Props) {
           return (
             <path
               key={line.join()}
-              className={'strike draw ' + (theirs ? 'theirs' : 'mine')}
+              className={'strike ' + (theirs ? 'theirs' : 'mine') + (line.includes(newest) ? ' drawn' : '')}
               pathLength={1}
               d={stroke(column(from) + 50 - overX, row(from) + 50 - overY, column(to) + 50 + overX, row(to) + 50 + overY, from * 7 + to, 10)}
             />
