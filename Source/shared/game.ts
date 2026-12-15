@@ -1,0 +1,252 @@
+// One game between two players, from an empty room to a result and a rematch.
+//
+// Everything here is plain data and plain functions: no network, no clock and
+// no storage. The room (worker/room.ts) keeps a Game, calls one of these
+// functions for each thing that happens, saves the result, and tells both
+// players. Each function changes the game it is given and returns an error
+// message when the action is not allowed.
+import type { RoomState } from './messages';
+import { type Board, isValidBoard, MAX_SIZE, MIN_SIZE, outcome, type Random, randomBoard, score } from './rules';
+
+export type Seat = 0 | 1;
+export type Fill = 'random' | 'manual';
+export type Starts = 'creator' | 'opponent' | 'random';
+
+export const TURN_SECONDS = 30;
+/** This many turns in a row lost to the clock give the game to the other player. */
+export const TIMEOUTS_TO_FORFEIT = 3;
+export const NAME_MAX_LENGTH = 20;
+
+export interface Settings {
+  word: string;
+  fill: Fill;
+  starts: Starts;
+}
+
+export interface Player {
+  name: string;
+  /** A fingerprint of the secret the player's browser keeps. It lets them back into their seat. */
+  key: string;
+  board: Board | null;
+  timeouts: number;
+  wantsRematch: boolean;
+}
+
+export interface Result {
+  winner: Seat | null;
+  reason: 'win' | 'draw' | 'forfeit';
+}
+
+export interface Game {
+  code: string;
+  word: string;
+  n: number;
+  fill: Fill;
+  starts: Starts;
+  /** Seat 0 is whoever made the room. */
+  players: [Player | null, Player | null];
+  phase: 'waiting' | 'placing' | 'playing' | 'finished';
+  called: number[];
+  turn: Seat;
+  /** Who had the first turn of this round, so the next round can give it to the other player. */
+  firstTurn: Seat;
+  /** When the current turn runs out, in milliseconds since 1970. */
+  deadline: number | null;
+  result: Result | null;
+  round: number;
+}
+
+/** Checks what a browser sent when asking for a room, and fills in what it left out. */
+export function readSettings(input: unknown): Settings | null {
+  const given = (input ?? {}) as Partial<Record<keyof Settings, unknown>>;
+  const word = typeof given.word === 'string' ? given.word.toUpperCase() : 'BINGO';
+  if (!/^[A-Z]+$/.test(word) || word.length < MIN_SIZE || word.length > MAX_SIZE) return null;
+  const fill = given.fill ?? 'random';
+  const starts = given.starts ?? 'random';
+  if (fill !== 'random' && fill !== 'manual') return null;
+  if (starts !== 'creator' && starts !== 'opponent' && starts !== 'random') return null;
+  return { word, fill, starts };
+}
+
+export function newGame(code: string, settings: Settings): Game {
+  return {
+    code,
+    word: settings.word,
+    n: settings.word.length,
+    fill: settings.fill,
+    starts: settings.starts,
+    players: [null, null],
+    phase: 'waiting',
+    called: [],
+    turn: 0,
+    firstTurn: 0,
+    deadline: null,
+    result: null,
+    round: 1
+  };
+}
+
+function cleanName(name: unknown, seat: Seat): string {
+  const text = typeof name === 'string' ? name.trim().slice(0, NAME_MAX_LENGTH) : '';
+  return text || 'Player ' + (seat + 1);
+}
+
+function otherSeat(seat: Seat): Seat {
+  return seat === 0 ? 1 : 0;
+}
+
+/** Starts the round once both players are here and both boards are filled. */
+function startWhenReady(game: Game, now: number, random: Random): void {
+  const [first, second] = game.players;
+  if (!first || !second) return;
+  if (!first.board || !second.board) {
+    game.phase = 'placing';
+    return;
+  }
+  if (game.round === 1) {
+    game.firstTurn = game.starts === 'creator' ? 0 : game.starts === 'opponent' ? 1 : random() < 0.5 ? 0 : 1;
+  }
+  game.turn = game.firstTurn;
+  game.phase = 'playing';
+  game.deadline = now + TURN_SECONDS * 1000;
+}
+
+/**
+ * Seats a player. Someone who was here before gets their own seat back; a new
+ * player gets the free one. Returns the seat, or an error when the room is full.
+ */
+export function join(game: Game, key: string, name: unknown, now: number, random: Random = Math.random): Seat | string {
+  const existing = game.players.findIndex((player) => player?.key === key);
+  if (existing !== -1) return existing as Seat;
+
+  const free = game.players.findIndex((player) => player === null);
+  if (free === -1) return 'This game already has two players.';
+  const seat = free as Seat;
+  game.players[seat] = {
+    name: cleanName(name, seat),
+    key,
+    board: game.fill === 'random' ? randomBoard(game.n, random) : null,
+    timeouts: 0,
+    wantsRematch: false
+  };
+  startWhenReady(game, now, random);
+  return seat;
+}
+
+/** A player hands in the board they arranged themselves. */
+export function place(game: Game, seat: Seat, board: unknown, now: number, random: Random = Math.random): string | null {
+  const player = game.players[seat];
+  if (!player || game.fill !== 'manual') return 'This game fills the boards for you.';
+  if (game.phase !== 'waiting' && game.phase !== 'placing') return 'The game has already started.';
+  if (player.board) return 'Your board is already set.';
+  if (!isValidBoard(board, game.n)) return 'A board needs every number from 1 to ' + game.n * game.n + ', each once.';
+  player.board = board;
+  startWhenReady(game, now, random);
+  return null;
+}
+
+function scores(game: Game): [number, number] {
+  const of = (seat: Seat) => {
+    const board = game.players[seat]?.board;
+    return board ? score(board, game.called, game.n) : 0;
+  };
+  return [of(0), of(1)];
+}
+
+/** Marks the number for both players, then either ends the game or passes the turn. */
+function markAndMoveOn(game: Game, number: number, now: number): void {
+  game.called.push(number);
+  const ended = outcome(scores(game), game.n);
+  if (ended) {
+    finish(game, ended);
+    return;
+  }
+  game.turn = otherSeat(game.turn);
+  game.deadline = now + TURN_SECONDS * 1000;
+}
+
+function finish(game: Game, result: Result): void {
+  game.phase = 'finished';
+  game.result = result;
+  game.deadline = null;
+}
+
+/** The player whose turn it is calls a number. */
+export function call(game: Game, seat: Seat, number: unknown, now: number): string | null {
+  if (game.phase !== 'playing') return 'The game is not being played right now.';
+  if (game.turn !== seat) return 'It is not your turn.';
+  if (!Number.isInteger(number) || (number as number) < 1 || (number as number) > game.n * game.n) return 'That number is not on the board.';
+  if (game.called.includes(number as number)) return 'That number has already been called.';
+  game.players[seat]!.timeouts = 0;
+  markAndMoveOn(game, number as number, now);
+  return null;
+}
+
+/**
+ * The clock ran out on the current turn. A number is called at random for the
+ * player who was too slow; after too many of those in a row they lose the game.
+ * Returns false when the turn had not actually run out.
+ */
+export function turnTimedOut(game: Game, now: number, random: Random = Math.random): boolean {
+  if (game.phase !== 'playing' || game.deadline === null || now < game.deadline) return false;
+  const slow = game.players[game.turn]!;
+  slow.timeouts += 1;
+  if (slow.timeouts >= TIMEOUTS_TO_FORFEIT) {
+    finish(game, { winner: otherSeat(game.turn), reason: 'forfeit' });
+    return true;
+  }
+  const left = Array.from({ length: game.n * game.n }, (_, index) => index + 1).filter((number) => !game.called.includes(number));
+  markAndMoveOn(game, left[Math.floor(random() * left.length)], now);
+  return true;
+}
+
+/**
+ * A player asks to play again. When both have asked, a new round starts with
+ * the same settings and the first turn goes to the other player.
+ */
+export function rematch(game: Game, seat: Seat, now: number, random: Random = Math.random): string | null {
+  if (game.phase !== 'finished') return 'The game is not over yet.';
+  game.players[seat]!.wantsRematch = true;
+  if (!game.players.every((player) => player?.wantsRematch)) return null;
+
+  for (const player of game.players) {
+    player!.wantsRematch = false;
+    player!.timeouts = 0;
+    player!.board = game.fill === 'random' ? randomBoard(game.n, random) : null;
+  }
+  game.called = [];
+  game.result = null;
+  game.round += 1;
+  game.firstTurn = otherSeat(game.firstTurn);
+  startWhenReady(game, now, random);
+  return null;
+}
+
+/**
+ * What one player is told about the game. They never get the other player's
+ * board while the game is on, so looking at the messages gives no advantage.
+ */
+export function stateFor(game: Game, seat: Seat, connected: readonly [boolean, boolean], now: number): RoomState {
+  const points = scores(game);
+  const opponent = game.players[otherSeat(seat)];
+  return {
+    code: game.code,
+    word: game.word,
+    n: game.n,
+    fill: game.fill,
+    phase: game.phase,
+    round: game.round,
+    you: seat,
+    players: [0, 1].map((index) => {
+      const player = game.players[index];
+      return player && { name: player.name, connected: connected[index], score: points[index], placed: player.board !== null, wantsRematch: player.wantsRematch };
+    }) as RoomState['players'],
+    board: game.players[seat]?.board ?? null,
+    opponentBoard: game.phase === 'finished' ? (opponent?.board ?? null) : null,
+    called: game.called,
+    turn: game.phase === 'playing' ? game.turn : null,
+    deadline: game.deadline,
+    now,
+    result: game.result
+  };
+}

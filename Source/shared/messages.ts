@@ -1,0 +1,51 @@
+// What the browser and the room say to each other over the WebSocket. Every
+// message is JSON with a "type".
+import type { Fill, Result, Seat } from './game';
+import type { Board } from './rules';
+
+/** From the browser to the room. */
+export type ClientMessage =
+  | { type: 'join'; name: string; secret: string }
+  | { type: 'place'; board: Board }
+  | { type: 'call'; number: number }
+  | { type: 'rematch' };
+
+/** From the room to the browser. */
+export type ServerMessage = { type: 'state'; state: RoomState } | { type: 'error'; message: string };
+
+/**
+ * The whole game as one player may see it. The room sends this again after
+ * every change, so the browser never has to work out what happened from a
+ * series of small events.
+ */
+export interface RoomState {
+  code: string;
+  word: string;
+  n: number;
+  fill: Fill;
+  phase: 'waiting' | 'placing' | 'playing' | 'finished';
+  round: number;
+  /** Which of the two players this message is for. */
+  you: Seat;
+  players: [PlayerState | null, PlayerState | null];
+  /** Your own board, once it is filled. */
+  board: Board | null;
+  /** The other player's board. Only sent when the game is over. */
+  opponentBoard: Board | null;
+  called: number[];
+  /** Whose turn it is, while the game is being played. */
+  turn: Seat | null;
+  /** When the turn runs out, by the room's clock. */
+  deadline: number | null;
+  /** The room's clock when this was sent, so the browser can correct for its own being off. */
+  now: number;
+  result: Result | null;
+}
+
+export interface PlayerState {
+  name: string;
+  connected: boolean;
+  score: number;
+  placed: boolean;
+  wantsRematch: boolean;
+}
