@@ -1,0 +1,107 @@
+/* The whole look of the app. Colours and sizes are variables at the top; the
+   dark colours apply when the device asks for a dark theme. */
+:root {
+  --paper: #f4f1ea;
+  --card: #ffffff;
+  --ink: #1b1b2f;
+  --soft: #5d5c70;
+  --edge: #d9d4c7;
+  --mine: #ff5a36; /* the player's own marks */
+  --mine-ink: #1b1b2f;
+  --theirs: #2a9d8f; /* the other player's */
+  --well: #e9e4d8;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #14141f;
+    --card: #1f1f30;
+    --ink: #f1eee6;
+    --soft: #a9a7bb;
+    --edge: #37364d;
+    --well: #2a2940;
+    color-scheme: dark;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1.0625rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+h1, h2, p, figure, fieldset { margin: 0; }
+h1 { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.05; letter-spacing: -0.03em; }
+h2 { font-size: 1.3rem; line-height: 1.2; }
+:focus-visible { outline: 3px solid var(--theirs); outline-offset: 2px; }
+
+.page { min-height: 100dvh; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; padding: 0 18px; }
+main { flex: 1; padding: 8px 0 32px; }
+.top { padding: 18px 0 10px; }
+.logo { font-weight: 800; font-size: 1.25rem; letter-spacing: -0.02em; color: inherit; text-decoration: none; }
+.logo span { color: var(--mine); }
+.bottom { padding: 18px 0 24px; font-size: 0.9rem; }
+.bottom a { color: var(--soft); }
+
+.home, .room { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.intro { display: grid; gap: 12px; }
+.intro p, .muted, .status { color: var(--soft); }
+.status { text-align: center; }
+
+.card { display: grid; gap: 14px; padding: 20px; background: var(--card); border: 1.5px solid var(--edge); border-radius: 16px; }
+.card.narrow { margin-top: 24px; }
+fieldset { border: 0; padding: 0; display: grid; gap: 6px; }
+legend { padding: 0; margin-bottom: 4px; font-weight: 600; font-size: 0.92rem; }
+fieldset label { display: flex; gap: 8px; align-items: center; }
+input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; margin: 0; }
+
+.field { display: grid; gap: 6px; }
+.field span { font-weight: 600; font-size: 0.92rem; }
+.field input { font: inherit; padding: 12px 14px; border: 1.5px solid var(--edge); border-radius: 12px; background: var(--card); color: var(--ink); width: 100%; }
+.code-input, .code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; letter-spacing: 0.12em; }
+
+.button { font: inherit; font-weight: 600; line-height: 1; padding: 14px 18px; border: 1.5px solid var(--ink); border-radius: 12px; background: transparent; color: var(--ink); cursor: pointer; }
+.button.primary { background: var(--mine); border-color: var(--mine); color: var(--mine-ink); }
+.button:disabled { opacity: 0.5; cursor: default; }
+.button:not(:disabled):active { transform: translateY(1px); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+
+.problem { color: var(--mine); font-weight: 600; }
+.banner { padding: 10px 14px; border-radius: 12px; background: var(--well); text-align: center; font-weight: 600; }
+
+/* the two players, each with the word and a letter crossed out per line */
+.scores { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.score { display: grid; gap: 4px; padding: 12px 14px; background: var(--card); border: 1.5px solid var(--edge); border-radius: 14px; min-width: 0; }
+.score.empty { color: var(--soft); align-content: center; font-size: 0.92rem; }
+.score.active { border-color: var(--mine); box-shadow: inset 0 -4px 0 var(--mine); }
+.score.theirs.active { border-color: var(--theirs); box-shadow: inset 0 -4px 0 var(--theirs); }
+.who { font-size: 0.86rem; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.word { display: flex; gap: 0.18em; font-weight: 800; font-size: 1.5rem; letter-spacing: 0.04em; }
+.word .crossed { color: var(--mine); text-decoration: line-through; text-decoration-thickness: 3px; }
+.theirs .word .crossed { color: var(--theirs); }
+
+.turn { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; background: var(--well); }
+.turn.mine { background: var(--mine); color: var(--mine-ink); }
+.clock { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 1.2rem; }
+.clock.low { animation: pulse 0.5s steps(2) infinite; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .clock.low { animation: none; } }
+
+/* the board */
+.board { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; }
+.cell { aspect-ratio: 1; display: grid; place-items: center; padding: 0; font: inherit; font-weight: 700; font-size: clamp(1rem, 5vw, 1.5rem); line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink); background: var(--card); border: 1.5px solid var(--edge); border-radius: 12px; }
+.board.open .cell:not(:disabled) { cursor: pointer; border-color: var(--ink); }
+.board.open .cell:not(:disabled):hover { background: var(--well); }
+.cell.blank { background: var(--well); border-style: dashed; }
+.cell.called { background: var(--well); color: var(--soft); text-decoration: line-through; }
+.cell.line { background: var(--mine); border-color: var(--mine); color: var(--mine-ink); text-decoration: none; }
+.theirs .cell.line { background: var(--theirs); border-color: var(--theirs); }
+.cell.last { outline: 3px solid var(--ink); outline-offset: -3px; }
+
+.place { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.invite .link { padding: 12px 14px; background: var(--well); border-radius: 12px; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.92rem; overflow-wrap: anywhere; }
+.boards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.boards figcaption { font-size: 0.86rem; color: var(--soft); margin-bottom: 6px; }
+.boards .board { gap: 3px; }
+.boards .cell { font-size: clamp(0.7rem, 2.6vw, 0.95rem); border-radius: 7px; }
