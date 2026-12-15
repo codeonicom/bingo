@@ -174,7 +174,8 @@ export class Room extends DurableObject<Env> {
     if (saved.origin !== LIVE_ADDRESS) return;
     const sending = fetch(COUNTS_ADDRESS, {
       method: 'POST',
-      headers: { Origin: LIVE_ADDRESS, 'Content-Type': 'text/plain' },
+      // codeoni.com only counts requests that say who is asking, as a browser does.
+      headers: { Origin: LIVE_ADDRESS, 'Content-Type': 'text/plain', 'User-Agent': 'Bingo game room' },
       body: JSON.stringify({ name: 'tool:bingo:games' })
     }).catch(() => {});
     this.ctx.waitUntil(sending);
