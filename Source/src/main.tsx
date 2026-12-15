@@ -1,3 +1,4 @@
+import '@fontsource/patrick-hand/latin-400.css';
 import './styles.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

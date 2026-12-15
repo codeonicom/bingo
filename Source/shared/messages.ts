@@ -33,6 +33,8 @@ export interface RoomState {
   /** The other player's board. Only sent when the game is over. */
   opponentBoard: Board | null;
   called: number[];
+  /** Who called each of those numbers, in the same order. */
+  calledBy: Seat[];
   /** Whose turn it is, while the game is being played. */
   turn: Seat | null;
   /** When the turn runs out, by the room's clock. */

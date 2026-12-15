@@ -115,6 +115,7 @@ describe('calling a number', () => {
     const game = started();
     expect(call(game, 0, 7, NOW + 5000)).toBeNull();
     expect(game.called).toEqual([7]);
+    expect(game.calledBy).toEqual([0]);
     expect(game.turn).toBe(1);
     expect(game.deadline).toBe(NOW + 5000 + TURN);
   });
@@ -183,6 +184,7 @@ describe('the clock', () => {
     const game = started();
     expect(turnTimedOut(game, NOW + TURN, () => 0)).toBe(true);
     expect(game.called).toEqual([1]);
+    expect(game.calledBy).toEqual([0]); // it counts as the slow player's call
     expect(game.turn).toBe(1);
     expect(game.players[0]!.timeouts).toBe(1);
     expect(game.deadline).toBe(NOW + 2 * TURN);

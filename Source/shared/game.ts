@@ -47,6 +47,8 @@ export interface Game {
   players: [Player | null, Player | null];
   phase: 'waiting' | 'placing' | 'playing' | 'finished';
   called: number[];
+  /** Who called each of those numbers, in the same order. */
+  calledBy: Seat[];
   turn: Seat;
   /** Who had the first turn of this round, so the next round can give it to the other player. */
   firstTurn: Seat;
@@ -78,6 +80,7 @@ export function newGame(code: string, settings: Settings): Game {
     players: [null, null],
     phase: 'waiting',
     called: [],
+    calledBy: [],
     turn: 0,
     firstTurn: 0,
     deadline: null,
@@ -156,6 +159,7 @@ function scores(game: Game): [number, number] {
 /** Marks the number for both players, then either ends the game or passes the turn. */
 function markAndMoveOn(game: Game, number: number, now: number): void {
   game.called.push(number);
+  (game.calledBy ??= []).push(game.turn); // a room saved before this list existed has none
   const ended = outcome(scores(game), game.n);
   if (ended) {
     finish(game, ended);
@@ -215,6 +219,7 @@ export function rematch(game: Game, seat: Seat, now: number, random: Random = Ma
     player!.board = game.fill === 'random' ? randomBoard(game.n, random) : null;
   }
   game.called = [];
+  game.calledBy = [];
   game.result = null;
   game.round += 1;
   game.firstTurn = otherSeat(game.firstTurn);
@@ -244,6 +249,7 @@ export function stateFor(game: Game, seat: Seat, connected: readonly [boolean, b
     board: game.players[seat]?.board ?? null,
     opponentBoard: game.phase === 'finished' ? (opponent?.board ?? null) : null,
     called: game.called,
+    calledBy: game.calledBy ?? [],
     turn: game.phase === 'playing' ? game.turn : null,
     deadline: game.deadline,
     now,

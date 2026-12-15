@@ -5,7 +5,8 @@
 // state and sends the player's actions.
 import { type FormEvent, useEffect, useState } from 'react';
 import type { RoomState } from '../shared/messages';
-import { Board } from './Board';
+import { Board, type Call } from './Board';
+import { Fireworks } from './Fireworks';
 import { myName, rememberName } from './me';
 import { PlaceBoard } from './PlaceBoard';
 import { type Connection, useRoom } from './useRoom';
@@ -61,6 +62,9 @@ function Connected({ code, name, onLeave }: { code: string; name: string; onLeav
 
   const me = state.players[state.you]!;
   const them = state.players[state.you === 0 ? 1 : 0];
+  const theirName = them?.name ?? 'the other player';
+  const calls: Call[] = state.called.map((number, order) => ({ number, mine: state.calledBy[order] === state.you }));
+  const lastCall = calls[calls.length - 1];
 
   return (
     <div className="room">
@@ -88,31 +92,48 @@ function Connected({ code, name, onLeave }: { code: string; name: string; onLeav
 
       {state.phase === 'playing' && state.board && (
         <>
-          <Turn state={state} clockAhead={clockAhead} theirName={them?.name ?? 'the other player'} />
-          <Board n={state.n} board={state.board} called={state.called} onCall={state.turn === state.you ? (number) => send({ type: 'call', number }) : undefined} />
+          <Turn state={state} clockAhead={clockAhead} theirName={theirName} />
+          <div className="sheet">
+            <Calls calls={calls} theirName={theirName} />
+            <Board
+              n={state.n}
+              board={state.board}
+              calls={calls}
+              onCall={state.turn === state.you ? (number) => send({ type: 'call', number }) : undefined}
+              latest={lastCall && !lastCall.mine ? lastCall.number : undefined}
+            />
+          </div>
         </>
       )}
 
       {state.phase === 'finished' && state.board && (
         <>
           <Result state={state} onRematch={() => send({ type: 'rematch' })} />
-          <div className="boards">
-            <figure>
-              <figcaption>Your board</figcaption>
-              <Board n={state.n} board={state.board} called={state.called} />
-            </figure>
-            {state.opponentBoard && (
+          {state.result?.winner === state.you && <Fireworks key={state.round} />}
+          <div className="sheet">
+            <Calls calls={calls} theirName={theirName} />
+            <div className="boards">
               <figure>
-                <figcaption>{them?.name ?? 'Their'}'s board</figcaption>
-                <Board n={state.n} board={state.opponentBoard} called={state.called} theirs />
+                <figcaption>Your board</figcaption>
+                <Board n={state.n} board={state.board} calls={calls} />
               </figure>
-            )}
+              {state.opponentBoard && (
+                <figure>
+                  <figcaption>{them?.name ?? 'Their'}'s board</figcaption>
+                  <Board n={state.n} board={state.opponentBoard} calls={calls} theirs />
+                </figure>
+              )}
+            </div>
           </div>
         </>
       )}
 
       {/* A board filled for you is worth seeing while you wait. */}
-      {state.phase === 'waiting' && state.board && <Board n={state.n} board={state.board} called={[]} />}
+      {state.phase === 'waiting' && state.board && (
+        <div className="sheet">
+          <Board n={state.n} board={state.board} calls={[]} />
+        </div>
+      )}
 
       {problem && (
         <p className="problem" role="alert">
@@ -135,6 +156,32 @@ function Score({ word, name, score, active, theirs }: { word: string; name: stri
           </span>
         ))}
       </span>
+    </div>
+  );
+}
+
+/** Every number called so far, in order, each in the colour of the player who called it. */
+function Calls({ calls, theirName }: { calls: readonly Call[]; theirName: string }) {
+  return (
+    <div className="calls">
+      <div className="calls-top">
+        <span>Called so far</span>
+        <span className="key">
+          <span className="mine">you</span>
+          <span className="theirs">{theirName}</span>
+        </span>
+      </div>
+      {calls.length === 0 ? (
+        <p className="none">Nothing yet.</p>
+      ) : (
+        <ol>
+          {calls.map(({ number, mine }) => (
+            <li key={number} className={mine ? 'mine' : 'theirs'} aria-label={number + ', called by ' + (mine ? 'you' : theirName)}>
+              {number}
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }
