@@ -1,0 +1,55 @@
+// The server. It runs on Cloudflare as a Worker and answers two addresses;
+// every other address is a file of the app, which Cloudflare serves itself
+// (see "assets" in wrangler.jsonc).
+//
+//   POST /api/rooms                 makes a room and replies with its code
+//   GET  /api/rooms/CODE/socket     opens the live connection to that room
+//
+// A room is a Durable Object (room.ts): one small server per game that both
+// players reach by the room's code, wherever they are.
+import { readSettings } from '../shared/game';
+import type { Room } from './room';
+
+export { Room } from './room';
+
+export interface Env {
+  ROOMS: DurableObjectNamespace<Room>;
+}
+
+// Letters and digits that are hard to mix up when read aloud or typed: no i, l, o, 0 or 1.
+const CODE_CHARACTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
+const CODE_LENGTH = 6;
+
+function randomCode(): string {
+  const picks = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
+  return Array.from(picks, (pick) => CODE_CHARACTERS[pick % CODE_CHARACTERS.length]).join('');
+}
+
+function roomFor(env: Env, code: string) {
+  return env.ROOMS.get(env.ROOMS.idFromName(code));
+}
+
+async function createRoom(request: Request, env: Env): Promise<Response> {
+  const settings = readSettings(await request.json().catch(() => null));
+  if (!settings) return Response.json({ error: 'Those game settings are not valid.' }, { status: 400 });
+
+  // A code that is already in use is refused by its room, so try another.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = randomCode();
+    if (await roomFor(env, code).create(code, settings, new URL(request.url).origin)) return Response.json({ code });
+  }
+  return Response.json({ error: 'Could not make a room. Please try again.' }, { status: 503 });
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const { pathname } = new URL(request.url);
+
+    if (pathname === '/api/rooms' && request.method === 'POST') return createRoom(request, env);
+
+    const socket = pathname.match(/^\/api\/rooms\/([a-z0-9]{6})\/socket$/);
+    if (socket && request.method === 'GET') return roomFor(env, socket[1]).fetch(request);
+
+    return Response.json({ error: 'Not found.' }, { status: 404 });
+  }
+} satisfies ExportedHandler<Env>;
