@@ -1,4 +1,4 @@
-# Bingo NxN: design
+# Bingo: design
 
 What the game is, what the first version does and does not do, and why it is built the way it is. [architecture.md](architecture.md) describes how the code carries this out.
 

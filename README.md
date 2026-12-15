@@ -1,4 +1,4 @@
-# Bingo NxN
+# Bingo
 
 A bingo for two, played live. Start a game, send the link to a friend, and take turns calling numbers.
 
@@ -12,7 +12,7 @@ Play it at [bingo.codeoni.com](https://bingo.codeoni.com). More about it on [cod
 - Cross out all five letters first and you win. If one call finishes both players, it is a draw.
 - A turn lasts 30 seconds. If it runs out, a number is called for you. Three of those in a row and you lose the game.
 
-The name is NxN because the game itself is not tied to 5: the board is as wide as the word is long, from 4 to 8 letters. The app only offers BINGO for now.
+The game itself is not tied to 5: the board is as wide as the word is long, from 4 to 8 letters. The app only offers BINGO for now.
 
 ## How it is built
 

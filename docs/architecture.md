@@ -1,4 +1,4 @@
-# How Bingo NxN works
+# How Bingo works
 
 This is a walk through one game, from the first click to the rematch, naming the file that does each step.
 

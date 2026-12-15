@@ -38,7 +38,7 @@ export function App() {
             open(null);
           }}
         >
-          Bingo <span>N×N</span>
+          Bin<span>go</span>
         </a>
       </header>
       <main>{code ? <RoomScreen key={code} code={code} onLeave={() => open(null)} /> : <Home onOpen={open} />}</main>
