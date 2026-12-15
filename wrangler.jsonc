@@ -14,5 +14,10 @@
   },
   // One Room object per game. It keeps its state in its own SQLite storage.
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // A preview of a branch ("npx wrangler preview") takes nothing from the settings above
+  // except the files, so the rooms are named again here. Each preview gets rooms of its own.
+  "previews": {
+    "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] }
+  }
 }
