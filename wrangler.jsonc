@@ -3,6 +3,8 @@
   "main": "Source/worker/index.ts",
   "compatibility_date": "2026-06-01",
   "routes": [{ "pattern": "bingo.codeoni.com", "custom_domain": true }],
+  // Gives each preview of a branch an address on workers.dev. The live game stays on its own domain only.
+  "preview_urls": true,
   // Builds the app before every deploy, so "npx wrangler deploy" is the whole release.
   "build": { "command": "npm ci && npm run build", "cwd": "Source" },
   // The app is static files. Addresses under /api go to the Worker first; any other
