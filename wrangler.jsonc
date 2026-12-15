@@ -1,0 +1,18 @@
+{
+  "name": "bingo",
+  "main": "Source/worker/index.ts",
+  "compatibility_date": "2026-06-01",
+  "routes": [{ "pattern": "bingo.codeoni.com", "custom_domain": true }],
+  // Builds the app before every deploy, so "npx wrangler deploy" is the whole release.
+  "build": { "command": "npm ci && npm run build", "cwd": "Source" },
+  // The app is static files. Addresses under /api go to the Worker first; any other
+  // address that is not a file gets the app, which reads the room code from it.
+  "assets": {
+    "directory": "./Source/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // One Room object per game. It keeps its state in its own SQLite storage.
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}
