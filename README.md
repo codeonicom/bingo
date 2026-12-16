@@ -40,7 +40,7 @@ cp .dev.vars.example .dev.vars
 npx wrangler dev --port 8788 --local-upstream 127.0.0.1:8788
 ```
 
-`.dev.vars` holds the development ticket key, so a local copy accepts tickets from a local accounts service (and the live test can sign its own). `--local-upstream` makes the game see the local address rather than its live one; without it the development key is refused, and every seat falls back to the browser's secret.
+`.dev.vars` holds the development ticket key, so a local copy accepts tickets from a local CodeOni Passport (and the live test can sign its own). `--local-upstream` makes the game see the local address rather than its live one; without it the development key is refused, and every seat falls back to the browser's secret.
 
 Then open http://127.0.0.1:8788. To play against yourself, open the game's link in a second browser, or in a private window: two tabs of the same browser count as the same player.
 
@@ -54,17 +54,17 @@ Without `--local-upstream` the Worker believes it is the live site: it refuses t
 
 ### Trying accounts locally
 
-Without an accounts service the game works and says games are not recorded. To try sign-in, run the accounts service too, from its own repository, on port 8789:
+Without CodeOni Passport the game works and says games are not recorded. To try sign-in, run the CodeOni Passport too, from its own repository, on port 8789:
 
 ```sh
 npx wrangler dev --port 8789 --local-upstream 127.0.0.1:8789
 ```
 
-(`.dev.vars` here is the file copied above; the accounts service has its own, see its README.) The accounts service only turns on its development mode, which accepts a local game, when it sees a local address, hence the same `--local-upstream` flag on both.
+(`.dev.vars` here is the file copied above; the CodeOni Passport has its own, see its README.) The CodeOni Passport only turns on its development mode, which accepts a local game, when it sees a local address, hence the same `--local-upstream` flag on both.
 
-Open the game and the accounts service on the **same host name**. `127.0.0.1` and `localhost` are different sites to a browser, and the sign-in cookie is not sent between them. The app picks the accounts address from the page's own host name: a game at `http://127.0.0.1:8788` talks to `http://127.0.0.1:8789`, and one at `http://localhost:8788` to `http://localhost:8789`. Pages on any other host (such as a workers.dev preview) have no accounts service and play unrecorded.
+Open the game and the CodeOni Passport on the **same host name**. `127.0.0.1` and `localhost` are different sites to a browser, and the sign-in cookie is not sent between them. The app picks the accounts address from the page's own host name: a game at `http://127.0.0.1:8788` talks to `http://127.0.0.1:8789`, and one at `http://localhost:8788` to `http://localhost:8789`. Pages on any other host (such as a workers.dev preview) have no CodeOni Passport and play unrecorded.
 
-In development mode the accounts service accepts any `http://` game origin on a local host, on any port, so both `http://127.0.0.1:8788` and the `npm run dev` server (`http://127.0.0.1:5173` or `http://localhost:5173`, whichever host name you open) work.
+In development mode the CodeOni Passport accepts any `http://` game origin on a local host, on any port, so both `http://127.0.0.1:8788` and the `npm run dev` server (`http://127.0.0.1:5173` or `http://localhost:5173`, whichever host name you open) work.
 
 ## Tests
 
@@ -84,7 +84,7 @@ This builds the app and publishes the Worker. Change the address under `routes` 
 
 ## What it sends
 
-You can play as a guest, or sign in at [accounts.codeoni.com](https://accounts.codeoni.com). A guest is an account made for that browser when you start or join a game. When you join, the app asks the accounts service who you are and gets a short-lived signed ticket, which it hands to the game; the game never sees your sign-in secret. If the accounts service cannot be reached, the game still works and says it is not being recorded. Opening the page asks the accounts service who you are, with its cookie; that never makes an account. The name you type is sent to the accounts service each time you open a game, so a guest account can carry it. The ticket is kept in memory only. More in the accounts [privacy notes](https://accounts.codeoni.com/privacy).
+You can play as a guest, or sign in at [passport.codeoni.com](https://passport.codeoni.com). A guest is an account made for that browser when you start or join a game. When you join, the app asks the CodeOni Passport who you are and gets a short-lived signed ticket, which it hands to the game; the game never sees your sign-in secret. If the CodeOni Passport cannot be reached, the game still works and says it is not being recorded. Opening the page asks the CodeOni Passport who you are, with its cookie; that never makes an account. The name you type is sent to the CodeOni Passport each time you open a game, so a guest account can carry it. The ticket is kept in memory only. More in the accounts [privacy notes](https://passport.codeoni.com/privacy).
 
 Your browser also keeps the name you typed and a random secret that lets you back into your seat; the room stores only a fingerprint of that secret, and the room is deleted a day after its last move.
 

@@ -17,7 +17,7 @@
   // One Room object per game. It keeps its state in its own SQLite storage.
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
-  // The public half of the accounts service's signing key, as JSON text. Empty until that service is live;
+  // The public half of the CodeOni Passport's signing key, as JSON text. Empty until that service is live;
   // while it is empty no ticket is checked and every seat falls back to the browser secret. Previews get no vars.
   "vars": { "TICKET_PUBLIC_KEY": "" },
   // A preview of a branch ("npx wrangler preview") takes nothing from the settings above

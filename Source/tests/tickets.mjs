@@ -1,4 +1,4 @@
-// Makes signed tickets for the live test, the way the accounts service does, using the development
+// Makes signed tickets for the live test, the way the CodeOni Passport does, using the development
 // key that is committed here (its private half is public, so only a local copy ever trusts it).
 import { readFileSync } from 'node:fs';
 
@@ -12,7 +12,7 @@ export async function signTestTicket(claims, options = {}) {
   const iat = Math.floor(Date.now() / 1000);
   // The claims go in the pinned order; merged_from only when given.
   const payload = {
-    iss: 'https://accounts.codeoni.com',
+    iss: 'https://passport.codeoni.com',
     aud: options.aud ?? 'bingo',
     sub: claims.sub,
     kind: claims.kind,

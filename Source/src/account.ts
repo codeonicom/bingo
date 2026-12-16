@@ -1,7 +1,7 @@
-// What the app knows about who is playing, learned by asking the accounts service.
+// What the app knows about who is playing, learned by asking the CodeOni Passport.
 //
-// The browser asks accounts.codeoni.com for a short-lived signed ticket and hands it to the game's
-// room when joining. Everything here is best effort: with no accounts service, or one that cannot
+// The browser asks passport.codeoni.com for a short-lived signed ticket and hands it to the game's
+// room when joining. Everything here is best effort: with no CodeOni Passport, or one that cannot
 // be reached, the game goes ahead and simply is not recorded. A ticket is kept in memory only,
 // never in storage, the address or a log.
 
@@ -20,7 +20,7 @@ export interface TicketReply {
   account: TicketAccount | null;
 }
 
-/** The accounts service said this account may not play. Its own case, not "could not reach it". */
+/** The CodeOni Passport said this account may not play. Its own case, not "could not reach it". */
 export interface BannedReply {
   banned: true;
 }
@@ -47,7 +47,7 @@ export function nextKnown(previous: Known, incoming: Known): Known {
 
 /**
  * Which notice a game shows. None when no recording is expected (a game against the computer). A game is unrecorded when the player's own seat holds no account,
- * whatever the latest lookup said. None where no accounts service exists (a preview).
+ * whatever the latest lookup said. None where no CodeOni Passport exists (a preview).
  */
 export function noticeKind(room: { expected: boolean; seatAccount: object | null; banned: boolean }, accounts: string | null): 'none' | 'unreached' | 'banned' {
   if (!room.expected || room.seatAccount !== null || accounts === null) return 'none';
@@ -67,7 +67,7 @@ const SPARE = 60_000;
 
 // The game page and the accounts address must share a host name, or the browser does not send the cookie.
 export function accountsAddress(host: string): string | null {
-  if (host === 'bingo.codeoni.com') return 'https://accounts.codeoni.com';
+  if (host === 'bingo.codeoni.com') return 'https://passport.codeoni.com';
   if (host === 'localhost') return 'http://localhost:8789';
   if (host === '127.0.0.1') return 'http://127.0.0.1:8789';
   return null;
@@ -109,7 +109,7 @@ export function forgetTickets(): void {
   inFlight = null;
 }
 
-/** The name the accounts service will give a guest for what was typed (it trims, caps at 20, defaults to Player). */
+/** The name the CodeOni Passport will give a guest for what was typed (it trims, caps at 20, defaults to Player). */
 const cleanName = (name: string) => name.trim().slice(0, 20) || 'Player';
 
 function reusable(create: boolean, name: string | undefined, now: number): Known | undefined {
@@ -154,7 +154,7 @@ async function ask(create: boolean, name: string | undefined, deps: Deps & { add
 
 /**
  * Asks who this browser is. With `create`, a guest is made if there is no one yet (a game is
- * starting); without it, only looks. Null means no accounts service here or it could not be reached.
+ * starting); without it, only looks. Null means no CodeOni Passport here or it could not be reached.
  */
 export async function getTicket(create: boolean, name?: string, overrides: Partial<Deps> = {}): Promise<Known> {
   const deps = { ...liveDeps(), ...overrides };

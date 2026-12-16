@@ -5,7 +5,7 @@ import type { Board } from './rules';
 
 /** From the browser to the room. */
 export type ClientMessage =
-  // ticket: a signed pass from accounts.codeoni.com; the room checks it with a public key and, if it is good, seats the player by account.
+  // ticket: a signed pass from passport.codeoni.com; the room checks it with a public key and, if it is good, seats the player by account.
   | { type: 'join'; name: string; secret: string; ticket?: string }
   | { type: 'place'; board: Board }
   | { type: 'call'; number: number }

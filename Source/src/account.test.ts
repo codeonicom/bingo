@@ -10,8 +10,8 @@ const deps = (fetch: typeof globalThis.fetch, now = () => 0) => ({ fetch, addres
 beforeEach(() => forgetTickets());
 
 describe('addresses and links', () => {
-  it('finds the accounts service for the live game and local runs only', () => {
-    expect(accountsAddress('bingo.codeoni.com')).toBe('https://accounts.codeoni.com');
+  it('finds the CodeOni Passport for the live game and local runs only', () => {
+    expect(accountsAddress('bingo.codeoni.com')).toBe('https://passport.codeoni.com');
     expect(accountsAddress('127.0.0.1')).toBe('http://127.0.0.1:8789');
     expect(accountsAddress('localhost')).toBe('http://localhost:8789');
     expect(accountsAddress('abc-bingo.someone.workers.dev')).toBeNull();
@@ -24,8 +24,8 @@ describe('addresses and links', () => {
     expect(ticketStillGood(null, 0)).toBe(false);
   });
   it('builds links that bring the player back', () =>
-    expect(accountLink('https://accounts.codeoni.com', 'sign-in', 'https://bingo.codeoni.com/r/abc234')).toBe(
-      'https://accounts.codeoni.com/sign-in?return=https%3A%2F%2Fbingo.codeoni.com%2Fr%2Fabc234',
+    expect(accountLink('https://passport.codeoni.com', 'sign-in', 'https://bingo.codeoni.com/r/abc234')).toBe(
+      'https://passport.codeoni.com/sign-in?return=https%3A%2F%2Fbingo.codeoni.com%2Fr%2Fabc234',
     ));
 });
 
@@ -73,7 +73,7 @@ describe('getTicket', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it('is null with no accounts service here, without asking', async () => {
+  it('is null with no CodeOni Passport here, without asking', async () => {
     const fetch = vi.fn();
     expect(await getTicket(true, 'Ann', { ...deps(fetch), address: null })).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
@@ -140,7 +140,7 @@ describe('noticeKind', () => {
   const seated = { kind: 'full' as const, handle: 'ann' };
   it('says nothing in a game that is never recorded (against the computer), even with a service and no seat account', () =>
     expect(noticeKind({ expected: false, seatAccount: null, banned: false }, 'https://a')).toBe('none'));
-  it('says nothing where there is no accounts service', () => expect(noticeKind({ expected: true, seatAccount: null, banned: false }, null)).toBe('none'));
+  it('says nothing where there is no CodeOni Passport', () => expect(noticeKind({ expected: true, seatAccount: null, banned: false }, null)).toBe('none'));
   it('says nothing when the seat has an account, even after a failed reconnect', () => expect(noticeKind({ expected: true, seatAccount: seated, banned: false }, 'https://a')).toBe('none'));
   it('says the service was not reached when the seat has no account and a service exists', () => expect(noticeKind({ expected: true, seatAccount: null, banned: false }, 'https://a')).toBe('unreached'));
   it('says the account cannot be used when banned', () => expect(noticeKind({ expected: true, seatAccount: null, banned: true }, 'https://a')).toBe('banned'));

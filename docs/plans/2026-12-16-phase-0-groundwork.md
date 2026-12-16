@@ -203,11 +203,11 @@ git commit -m "feat: give every room a random id that outlives its code"
 **Interfaces:**
 - Produces, in `Source/shared/game.ts`:
   - `type AccountKind = 'guest' | 'full'`
-  - `interface PlayerAccount { id: string; kind: AccountKind; handle: string | null }` — "who the player is on accounts.codeoni.com; null for a player with no account".
+  - `interface PlayerAccount { id: string; kind: AccountKind; handle: string | null }` — "who the player is on passport.codeoni.com; null for a player with no account".
   - `Player.account?: PlayerAccount | null` (optional so rooms saved before it still type-check when read).
   - `join(game, key, name, now, random = Math.random, account: PlayerAccount | null = null): Seat | string` — the new parameter is stored on a **new** seat only; a returning player's seat is found by `key` exactly as today. (Phase 1 changes the lookup; do not anticipate it.)
 - Produces, in `Source/shared/messages.ts`:
-  - `ClientMessage` join becomes `{ type: 'join'; name: string; secret: string; ticket?: string }` — comment: "a signed pass from accounts.codeoni.com; the room ignores it until phase 1".
+  - `ClientMessage` join becomes `{ type: 'join'; name: string; secret: string; ticket?: string }` — comment: "a signed pass from passport.codeoni.com; the room ignores it until phase 1".
   - `PlayerState.account: { kind: AccountKind; handle: string | null } | null` — the account id is deliberately not sent to the other player.
 - The room (`worker/room.ts`) and both hooks (`src/useRoom.ts`, `src/useSoloRoom.ts`) need no change: they call `join` without the new argument.
 

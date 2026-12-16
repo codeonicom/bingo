@@ -25,7 +25,7 @@ export interface Settings {
 
 export type AccountKind = 'guest' | 'full';
 
-/** Who the player is on accounts.codeoni.com; a player with no account has null. */
+/** Who the player is on passport.codeoni.com; a player with no account has null. */
 export interface PlayerAccount {
   id: string;
   kind: AccountKind;
@@ -144,7 +144,7 @@ export function join(
   mergedFrom: string | null = null
 ): Seat | string {
   // The latest device that proved the account takes over the seat's key. It must be able to
-  // reconnect without a ticket when the accounts service is briefly unreachable; otherwise one
+  // reconnect without a ticket when the CodeOni Passport is briefly unreachable; otherwise one
   // network blip would lock the player out ("full"). Not when the other seat holds that key.
   const claim = (seat: number): Seat => {
     const player = game.players[seat]!;

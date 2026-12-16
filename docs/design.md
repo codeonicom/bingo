@@ -16,7 +16,7 @@ Two players agree on a word; its length sets the size of the board. A five-lette
 
 ## Not in the first version
 
-A lobby and public challenges, friends, match history, stats, ranking, chat, more than two players, and a choice of word or board size in the app. Each can be added without changing the core. Sign-in is optional and comes from the CodeOni accounts service; what it adds on top (history, stats, friends, lobby, ranking) is not built.
+A lobby and public challenges, friends, match history, stats, ranking, chat, more than two players, and a choice of word or board size in the app. Each can be added without changing the core. Sign-in is optional and comes from the CodeOni CodeOni Passport; what it adds on top (history, stats, friends, lobby, ranking) is not built.
 
 ## What would make it a failure
 
@@ -45,7 +45,7 @@ A lobby and public challenges, friends, match history, stats, ranking, chat, mor
 
 **The rules as plain functions.** `shared/` knows nothing about Cloudflare, sockets or time; the current time and the source of randomness are passed in. That makes every rule testable in a few lines, and lets the app reuse the same code to draw finished lines.
 
-**A browser secret, plus an optional signed ticket from the accounts service.** A browser makes a random secret and keeps it. The room stores a fingerprint of it against a seat, which is enough to give a player their seat back with nothing to sign up for. A player who signs in also brings a signed ticket from the accounts service; the room checks it with a public key and never sees a sign-in secret.
+**A browser secret, plus an optional signed ticket from the CodeOni Passport.** A browser makes a random secret and keeps it. The room stores a fingerprint of it against a seat, which is enough to give a player their seat back with nothing to sign up for. A player who signs in also brings a signed ticket from the CodeOni Passport; the room checks it with a public key and never sees a sign-in secret.
 
 **The room's own alarm as the clock.** A turn's deadline is enforced by the room, not by either browser, so closing the tab does not stop the clock, and a slow player cannot hold the game up.
 

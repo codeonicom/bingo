@@ -155,7 +155,7 @@ await dee.until((p) => p.state.phase === 'playing', 'manual game starts');
 assert.deepEqual(dee.state.board, inOrder);
 step('with hand-placed boards the game starts once both are in');
 
-// --- tickets from the accounts service ---
+// --- tickets from the CodeOni Passport ---
 {
   const room = await makeRoom({ fill: 'random', starts: 'creator' });
   const annTicket = await signTestTicket({ sub: 'live-ann', kind: 'full', name: 'Ann', handle: 'ann' });

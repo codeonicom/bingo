@@ -34,7 +34,7 @@ export function RoomScreen({ code, onLeave }: { code: string; onLeave: () => voi
 
 /** A game against the computer. It needs no room on the server. */
 export function SoloScreen({ onLeave }: { onLeave: () => void }) {
-  // Never waits on the accounts service: a name already known may be used, the stored name otherwise.
+  // Never waits on the CodeOni Passport: a name already known may be used, the stored name otherwise.
   const { known } = useAccount();
   return <Solo name={fullAccount(known)?.name ?? (myName() || 'Player')} onLeave={onLeave} />;
 }

@@ -21,7 +21,7 @@ export function useRoom(code: string, name: string) {
   const [problem, setProblem] = useState('');
   /** How far the room's clock is ahead of this device's, in milliseconds. */
   const [clockAhead, setClockAhead] = useState(0);
-  /** The accounts service said this account may not play. Whether a game is recorded is read from the player's seat. */
+  /** The CodeOni Passport said this account may not play. Whether a game is recorded is read from the player's seat. */
   const [banned, setBanned] = useState(false);
   const socketRef = useRef<WebSocket | null>(null);
 
