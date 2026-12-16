@@ -1,14 +1,18 @@
-// The server. It runs on Cloudflare as a Worker and answers two addresses;
+// The server. It runs on Cloudflare as a Worker and answers the addresses below;
 // every other address is a file of the app, which Cloudflare serves itself
-// (see "assets" in wrangler.jsonc). Both routes first check the Origin, so only
+// (see "assets" in wrangler.jsonc). Every route first checks the Origin, so only
 // the game's own page (or a local one while developing) can use them.
 //
 //   POST /api/rooms                 makes a room and replies with its code
 //   GET  /api/rooms/CODE/socket     opens the live connection to that room
+//   GET  /api/me                    the signed-in player's stats (api.ts)
+//   GET  /api/me/games?before=MS    their games, newest first, 20 at a time
+//   GET  /api/players/HANDLE        a full account's public profile
 //
 // A room is a Durable Object (room.ts): one small server per game that both
 // players reach by the room's code, wherever they are.
 import { readSettings } from '../shared/game';
+import { apiRoute } from './api';
 import { originAllowed } from './origins';
 import type { Room } from './room';
 
@@ -54,6 +58,9 @@ export default {
     if (pathname.startsWith('/api/') && !originAllowed(request.headers.get('Origin'), request.url)) {
       return Response.json({ error: 'This address is not allowed to use the game.' }, { status: 403 });
     }
+
+    const history = await apiRoute(request, env);
+    if (history) return history;
 
     if (pathname === '/api/rooms' && request.method === 'POST') return createRoom(request, env);
 
