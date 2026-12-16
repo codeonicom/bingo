@@ -16,6 +16,7 @@ export { Room } from './room';
 
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
+  TICKET_PUBLIC_KEY?: string;
 }
 
 // Letters and digits that are hard to mix up when read aloud or typed: no i, l, o, 0 or 1.
