@@ -1,11 +1,12 @@
 // What the browser and the room say to each other over the WebSocket. Every
 // message is JSON with a "type".
-import type { Fill, Result, Seat } from './game';
+import type { AccountKind, Fill, Result, Seat } from './game';
 import type { Board } from './rules';
 
 /** From the browser to the room. */
 export type ClientMessage =
-  | { type: 'join'; name: string; secret: string }
+  // ticket: a signed pass from accounts.codeoni.com; the room ignores it until phase 1.
+  | { type: 'join'; name: string; secret: string; ticket?: string }
   | { type: 'place'; board: Board }
   | { type: 'call'; number: number }
   | { type: 'rematch' };
@@ -50,4 +51,6 @@ export interface PlayerState {
   score: number;
   placed: boolean;
   wantsRematch: boolean;
+  /** Which kind of account the player has and its handle. The id is deliberately not sent to the other player. */
+  account: { kind: AccountKind; handle: string | null } | null;
 }

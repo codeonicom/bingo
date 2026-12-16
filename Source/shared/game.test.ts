@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { call, type Game, join, newGame, place, readSettings, rematch, stateFor, TIMEOUTS_TO_FORFEIT, TURN_SECONDS, turnTimedOut } from './game';
+import { call, type Game, join, newGame, type Player, place, readSettings, rematch, stateFor, TIMEOUTS_TO_FORFEIT, TURN_SECONDS, turnTimedOut } from './game';
 
 const NOW = 1_000_000;
 const TURN = TURN_SECONDS * 1000;
@@ -283,5 +283,29 @@ describe('what a player is told', () => {
     expect(view.opponentBoard).toEqual(inOrder(5));
     expect(view.turn).toBeNull();
     expect(view.players[0]!.score).toBe(6); // four rows, the first column and a diagonal
+  });
+});
+
+describe('accounts', () => {
+  const ann = { id: 'acc-ann', kind: 'full' as const, handle: 'ann' };
+
+  it('seats a player with no account as before', () => {
+    const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator' });
+    expect(join(game, 'key-a', 'Ann', NOW)).toBe(0);
+    expect(game.players[0]!.account).toBeNull();
+    expect(stateFor(game, 0, [true, false], NOW).players[0]!.account).toBeNull();
+  });
+
+  it('keeps the account given with a new seat and shows its kind and handle, not its id', () => {
+    const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator' });
+    join(game, 'key-a', 'Ann', NOW, Math.random, ann);
+    expect(game.players[0]!.account).toEqual(ann);
+    expect(stateFor(game, 1, [true, true], NOW).players[0]!.account).toEqual({ kind: 'full', handle: 'ann' });
+  });
+
+  it('reads a player saved before accounts existed as having none', () => {
+    const game = started();
+    delete (game.players[0] as Partial<Player>).account;
+    expect(stateFor(game, 0, [true, true], NOW).players[0]!.account).toBeNull();
   });
 });

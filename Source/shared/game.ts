@@ -23,6 +23,15 @@ export interface Settings {
   starts: Starts;
 }
 
+export type AccountKind = 'guest' | 'full';
+
+/** Who the player is on accounts.codeoni.com; a player with no account has null. */
+export interface PlayerAccount {
+  id: string;
+  kind: AccountKind;
+  handle: string | null;
+}
+
 export interface Player {
   name: string;
   /** A fingerprint of the secret the player's browser keeps. It lets them back into their seat. */
@@ -30,6 +39,8 @@ export interface Player {
   board: Board | null;
   timeouts: number;
   wantsRematch: boolean;
+  /** Optional so a room saved before accounts existed still type-checks; a missing one reads as null. */
+  account?: PlayerAccount | null;
 }
 
 export interface Result {
@@ -116,9 +127,10 @@ function startWhenReady(game: Game, now: number, random: Random): void {
 
 /**
  * Seats a player. Someone who was here before gets their own seat back; a new
- * player gets the free one. Returns the seat, or an error when the room is full.
+ * player gets the free one, and keeps the account given with it (if any).
+ * Returns the seat, or an error when the room is full.
  */
-export function join(game: Game, key: string, name: unknown, now: number, random: Random = Math.random): Seat | string {
+export function join(game: Game, key: string, name: unknown, now: number, random: Random = Math.random, account: PlayerAccount | null = null): Seat | string {
   const existing = game.players.findIndex((player) => player?.key === key);
   if (existing !== -1) return existing as Seat;
 
@@ -130,7 +142,8 @@ export function join(game: Game, key: string, name: unknown, now: number, random
     key,
     board: game.fill === 'random' ? randomBoard(game.n, random) : null,
     timeouts: 0,
-    wantsRematch: false
+    wantsRematch: false,
+    account
   };
   startWhenReady(game, now, random);
   return seat;
@@ -244,7 +257,7 @@ export function stateFor(game: Game, seat: Seat, connected: readonly [boolean, b
     you: seat,
     players: [0, 1].map((index) => {
       const player = game.players[index];
-      return player && { name: player.name, connected: connected[index], score: points[index], placed: player.board !== null, wantsRematch: player.wantsRematch };
+      return player && { name: player.name, connected: connected[index], score: points[index], placed: player.board !== null, wantsRematch: player.wantsRematch, account: player.account ? { kind: player.account.kind, handle: player.account.handle } : null };
     }) as RoomState['players'],
     board: game.players[seat]?.board ?? null,
     opponentBoard: game.phase === 'finished' ? (opponent?.board ?? null) : null,
