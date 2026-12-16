@@ -20,7 +20,7 @@ browser B ──WebSocket──┘
 ## One game, step by step
 
 1. **Starting.** The app posts the settings to `/api/rooms`. The Worker picks a six-character code, asks the Room with that code to create a game, and replies with the code. The app moves to `/r/CODE`.
-2. **Connecting.** The app opens a WebSocket to `/api/rooms/CODE/socket`. The Worker hands it to the Room, which accepts it.
+2. **Connecting.** The app opens a WebSocket to `/api/rooms/CODE/socket`. The Worker first checks that the page asking is the game's own address (or a local one while developing), because a browser sends cookies with a socket from any page and a hostile page must not be able to use them. It then hands the socket to the Room, which accepts it.
 3. **Joining.** The app's first message is `join`, with the player's name and a secret their browser made. The Room takes a fingerprint of the secret (a SHA-256 hash) and seats the player. The secret itself is never stored.
 4. **Telling everyone.** After every change the Room sends each player a `state` message: the whole game from their seat. A player gets their own board, both scores and the called numbers, but not the other board until the game is over.
 5. **A turn.** The player to move sends `call` with a number. The Room checks it is their turn and the number is free, marks it, recounts both players' lines, and either ends the game or passes the turn with a new 30-second deadline.

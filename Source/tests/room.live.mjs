@@ -50,6 +50,18 @@ const step = (text) => console.log('  ' + text);
   step('a code nobody made is refused');
 }
 
+// --- another site ---
+{
+  const made = await fetch(site + '/api/rooms', { method: 'POST', body: '{}', headers: { Origin: 'https://evil.example' } });
+  assert.equal(made.status, 403);
+  const code = await makeRoom();
+  const socket = await fetch(site + '/api/rooms/' + code + '/socket', { headers: { Origin: 'https://evil.example' } });
+  assert.equal(socket.status, 403);
+  const own = await fetch(site + '/api/rooms', { method: 'POST', body: '{}', headers: { Origin: site } });
+  assert.equal(own.status, 200);
+  step('another site can neither make a room nor open its socket');
+}
+
 // --- joining and a full game ---
 const code = await makeRoom({ fill: 'random', starts: 'creator' });
 assert.match(code, /^[a-z0-9]{6}$/);
