@@ -36,8 +36,11 @@ cd Source
 npm install
 npm run build
 cd ..
-npx wrangler dev --port 8788
+cp .dev.vars.example .dev.vars
+npx wrangler dev --port 8788 --local-upstream 127.0.0.1:8788
 ```
+
+`.dev.vars` holds the development ticket key, so a local copy accepts tickets from a local accounts service (and the live test can sign its own). `--local-upstream` makes the game see the local address rather than its live one; without it the development key is refused, and every seat falls back to the browser's secret.
 
 Then open http://127.0.0.1:8788. To play against yourself, open the game's link in a second browser, or in a private window: two tabs of the same browser count as the same player.
 

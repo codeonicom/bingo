@@ -16,8 +16,13 @@ import { call, type Game, join, newGame, place, rematch, type Seat, type Setting
 import type { ClientMessage, ServerMessage } from '../shared/messages';
 import type { Env } from './index';
 import { newSaved, readSaved, type Saved } from './saved';
+import { ticketKeyFor } from './ticket-key';
+import { verifyTicket } from './ticket-verify';
 
 const DAY = 24 * 60 * 60 * 1000;
+
+/** A ticket is about 300 characters; anything far longer is not one, and is not worth checking. */
+const MAX_TICKET_LENGTH = 2000;
 
 /** Where the live copy runs, and where it reports a finished game. A copy running anywhere else reports nothing. */
 const LIVE_ADDRESS = 'https://bingo.codeoni.com';
@@ -110,7 +115,15 @@ export class Room extends DurableObject<Env> {
 
     if (message.type === 'join') {
       if (typeof message.secret !== 'string' || message.secret.length < 16) return;
-      const seat = join(game, await fingerprint(message.secret), message.name, now);
+      // The ticket is checked here with only a public key, so the room never sees the player's sign-in secret.
+      // The key is chosen by the address the room was made from; no key (or the development key on a live
+      // address) means no check, and the player is seated by browser secret as before. A bad ticket does the same.
+      const ticket = typeof message.ticket === 'string' && message.ticket.length <= MAX_TICKET_LENGTH ? message.ticket : null;
+      const key = ticket === null ? undefined : ticketKeyFor(this.env, saved.origin);
+      const claims = ticket === null ? null : await verifyTicket(ticket, key, 'bingo', now);
+      const account = claims ? { id: claims.sub, kind: claims.kind, handle: claims.handle } : null;
+      // The name comes from another service; join() trims and shortens it like any typed name.
+      const seat = join(game, await fingerprint(message.secret), claims ? claims.name : message.name, now, Math.random, account, claims?.merged_from ?? null);
       if (typeof seat === 'string') {
         this.send(socket, { type: 'error', message: seat });
         socket.close(4001, 'full');
