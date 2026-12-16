@@ -373,6 +373,16 @@ describe('a game against the computer, reported by the browser', () => {
     expect((await get('/api/games/computer', ticket)).status).toBe(404);
   });
 
+  it('counts the hour through a merge, so a merged or forgotten id is not unlimited', async () => {
+    const target = { id: 'api-target', kind: 'full', name: 'Target', handle: 'api_target' } as const;
+    for (let i = 0; i < 60; i++) await play(target, null, { mode: 'computer', at: Date.now() - 1000 });
+    await db.prepare("INSERT OR REPLACE INTO merged (from_id, to_id) VALUES ('api-old-guest', 'api-target')").run();
+    const ticket = await signTicket({ sub: 'api-old-guest', kind: 'guest', name: 'Old' });
+    const id = '3b8e7d9f-4a02-4dc4-9f60-7b8c9d0e1f2a';
+    const res = await post('/api/games/computer', JSON.stringify(computerReportFor(realGame(7), id, Date.now())), browser(ticket));
+    expect(res.status).toBe(429);
+  });
+
   it('stops at 60 computer games an hour for one account', async () => {
     const who = { id: 'api-busy', kind: 'guest', name: 'Busy' } as const;
     const ticket = await signTicket({ sub: 'api-busy', kind: 'guest', name: 'Busy' });

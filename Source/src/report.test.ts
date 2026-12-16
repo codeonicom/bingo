@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { realGame } from '../shared/computer.test-helpers';
-import { computerReportFor, reportComputerGame } from './report';
+import { computerReportFor, newGameId, reportComputerGame } from './report';
 import { forgetTickets } from './account';
 
 const UUID = '3f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6b';
@@ -47,5 +47,21 @@ describe('reporting a game', () => {
     vi.stubGlobal('fetch', failing);
     await expect(reportComputerGame(report, 'Ann')).resolves.toBeUndefined();
     vi.unstubAllGlobals();
+  });
+});
+
+describe('a game id', () => {
+  const V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  it('uses randomUUID when there is one', () => {
+    expect(newGameId({ randomUUID: () => UUID, getRandomValues: crypto.getRandomValues.bind(crypto) })).toBe(UUID);
+  });
+  it('builds a v4 id when a plain-http page has no randomUUID', () => {
+    const ids = new Set<string>();
+    for (let i = 0; i < 50; i++) {
+      const id = newGameId({ getRandomValues: crypto.getRandomValues.bind(crypto) });
+      expect(id).toMatch(V4);
+      ids.add(id);
+    }
+    expect(ids.size).toBe(50);
   });
 });

@@ -57,6 +57,7 @@ async function boundedText(request: Request, max: number): Promise<string | null
 }
 
 // A game against the computer was played in the player's browser. The ticket decides whose it is.
+// Rows are stored under the account an id has moved to (see writeRecord), so the hour is counted there too.
 async function computerGame(request: Request, env: Env, db: D1Database): Promise<Response> {
   const unreadable = () => reply({ error: 'That game report could not be read.' }, 400);
   const text = await boundedText(request, MAX_REPORT_BYTES);
@@ -78,7 +79,7 @@ async function computerGame(request: Request, env: Env, db: D1Database): Promise
   const recent = await db
     .prepare(
       `SELECT COUNT(*) AS n FROM game_players p JOIN games g ON g.id = p.game_id
-       WHERE p.account_id = ? AND p.finished_at > ? AND g.mode = 'computer'`
+       WHERE p.account_id = COALESCE((SELECT to_id FROM merged WHERE from_id = ?1), ?1) AND p.finished_at > ?2 AND g.mode = 'computer'`
     )
     .bind(claims.sub, now - 3_600_000)
     .first<{ n: number }>();

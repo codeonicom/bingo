@@ -310,6 +310,40 @@ step('with hand-placed boards the game starts once both are in');
   assert.equal(hook.status, 403);
   step('another site cannot use the test hook');
 
+  // A game against the computer, played here at random, reported the way the app's own fetch sends it.
+  {
+    const lines = [];
+    for (let r = 0; r < 5; r++) lines.push([0, 1, 2, 3, 4].map((c) => r * 5 + c), [0, 1, 2, 3, 4].map((c) => c * 5 + r));
+    lines.push([0, 6, 12, 18, 24], [4, 8, 12, 16, 20]);
+    const shuffled = () => Array.from({ length: 25 }, (_, i) => i + 1).sort(() => Math.random() - 0.5);
+    const boards = [shuffled(), shuffled()];
+    const scoreOf = (board, called) => lines.filter((line) => line.every((i) => called.includes(board[i]))).length;
+    const called = [];
+    let result = null;
+    for (const n of shuffled()) {
+      called.push(n);
+      const [a, b] = boards.map((board) => scoreOf(board, called));
+      if (a >= 5 || b >= 5) {
+        result = a >= 5 && b >= 5 ? { winner: null, reason: 'draw' } : { winner: a >= 5 ? 0 : 1, reason: 'win' };
+        break;
+      }
+    }
+    const report = { id: crypto.randomUUID(), startedAt: Date.now() - 60000, word: 'BINGO', boards, called, result };
+    const guest = await ticketFor(`live-solo-${run}`, 'guest', 'Solo');
+    const send = () =>
+      fetch(site + '/api/games/computer', {
+        method: 'POST',
+        body: JSON.stringify(report),
+        headers: { Origin: site, 'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-Mode': 'cors', 'Content-Type': 'application/json', Authorization: 'Bearer ' + guest }
+      });
+    const played = async () => (await authed('/api/me', guest)).computer.played;
+    const beforeCount = await played();
+    for (let i = 0; i < 2; i++) assert.equal((await send()).status, 200);
+    assert.equal((await played()) - beforeCount, 1);
+    assert.equal((await authed('/api/me', guest)).people.played, 0);
+    step('a game against the computer is counted once');
+  }
+
   for (const p of [first.a, first.b, before.a, before.b, after.a, after.b]) p.socket.close();
 }
 
