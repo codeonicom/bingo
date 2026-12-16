@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { gameRecord } from '../worker/record';
 import { call, type Game, join, newGame, type Player, place, readSettings, rematch, stateFor, TIMEOUTS_TO_FORFEIT, TURN_SECONDS, turnTimedOut } from './game';
 
 const NOW = 1_000_000;
@@ -451,5 +452,54 @@ describe('accounts', () => {
       expect(game.players[0]!.account).toEqual(full);
       expect(game.players[1]).toBeNull();
     });
+  });
+});
+
+describe('a seat held by an account', () => {
+  const ann = (iat?: number, handle = 'ann') => ({ id: 'f-1', kind: 'full' as const, handle, ...(iat === undefined ? {} : { iat }) });
+  const seated = (first = ann(100)) => {
+    const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator' });
+    join(game, 'key-a', 'Ann', NOW, Math.random, first);
+    join(game, 'key-b', 'Bob', NOW);
+    return game;
+  };
+
+  it('takes the name and details of a newer ticket, from any browser', () => {
+    const game = seated();
+    expect(join(game, 'key-c', 'Annie', NOW, Math.random, ann(200, 'annie'))).toBe(0);
+    expect(game.players[0]).toMatchObject({ name: 'Annie', key: 'key-c', account: { handle: 'annie', iat: 200 } });
+  });
+  it('takes them from an equal ticket too, and cleans the name as for a new seat', () => {
+    const game = seated();
+    join(game, 'key-c', '  Annie  ', NOW, Math.random, ann(100, 'annie'));
+    expect(game.players[0]).toMatchObject({ name: 'Annie', account: { handle: 'annie' } });
+  });
+  it('keeps the name and details when an older ticket joins, but still finds the seat', () => {
+    const game = seated(ann(200, 'annie'));
+    game.players[0]!.name = 'Annie';
+    expect(join(game, 'key-c', 'Ann', NOW, Math.random, ann(100, 'ann'))).toBe(0);
+    expect(game.players[0]).toMatchObject({ name: 'Annie', key: 'key-c', account: { handle: 'annie', iat: 200 } });
+  });
+  it('accepts any ticket for a seat whose saved account has no ticket time', () => {
+    const game = seated(ann());
+    join(game, 'key-c', 'Annie', NOW, Math.random, ann(5, 'annie'));
+    expect(game.players[0]).toMatchObject({ name: 'Annie', account: { handle: 'annie', iat: 5 } });
+  });
+  it('follows a merge with the newer name too', () => {
+    const game = seated({ id: 'g-1', kind: 'guest', handle: null, iat: 100 } as never);
+    join(game, 'key-c', 'Ann Full', NOW, Math.random, { id: 'f-1', kind: 'full', handle: 'ann', iat: 200 }, 'g-1');
+    expect(game.players[0]).toMatchObject({ name: 'Ann Full', account: { id: 'f-1', iat: 200 } });
+  });
+  it('leaves the name alone when a browser rejoins by its key without a ticket', () => {
+    const game = seated();
+    expect(join(game, 'key-a', 'Other name', NOW)).toBe(0);
+    expect(game.players[0]).toMatchObject({ name: 'Ann', account: { iat: 100 } });
+  });
+  it('gives a record the new name and ticket time after a rename', () => {
+    const game = seated();
+    join(game, 'key-c', 'Annie', NOW, Math.random, ann(200, 'annie'));
+    game.phase = 'finished';
+    game.result = { winner: 0, reason: 'win' };
+    expect(gameRecord(game, 'u', 9)!.seats[0]).toMatchObject({ name: 'Annie', account: { handle: 'annie', iat: 200 } });
   });
 });

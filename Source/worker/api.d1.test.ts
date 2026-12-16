@@ -345,6 +345,17 @@ describe('a game against the computer, reported by the browser', () => {
     expect(res.headers.get('Access-Control-Allow-Origin')).toBeNull();
   });
 
+  it("dates the player's name by the ticket, so a report sent with an older ticket does not undo a newer name", async () => {
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const newer = await signTicket({ sub: 'api-rep4', kind: 'full', name: 'Rep New', handle: 'api_repnew' }, { issuedAt: nowSeconds - 10 });
+    const older = await signTicket({ sub: 'api-rep4', kind: 'full', name: 'Rep Old', handle: 'api_repold' }, { issuedAt: nowSeconds - 100 });
+    expect((await get('/api/me', newer)).status).toBe(200);
+    const id = '9d4a3f5b-0c6e-4f80-9b2c-3d4e5f6a7b8c';
+    expect((await post('/api/games/computer', JSON.stringify(computerReportFor(realGame(5), id, Date.now())), browser(older))).status).toBe(200);
+    expect(await count('SELECT COUNT(*) AS n FROM games WHERE id = ?', 'c:' + id)).toBe(1);
+    expect(await db.prepare("SELECT name, handle, updated FROM players WHERE account_id = 'api-rep4'").first()).toEqual({ name: 'Rep New', handle: 'api_repnew', updated: (nowSeconds - 10) * 1000 });
+  });
+
   it('records it for the ticket only, never an account named in the body', async () => {
     const ticket = await signTicket({ sub: 'api-rep2', kind: 'guest', name: 'Rep' });
     const id = '7b2e1d3f-8a4c-4d6e-9f0a-1b2c3d4e5f6a';
