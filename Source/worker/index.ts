@@ -8,6 +8,7 @@
 //   GET  /api/me                    the signed-in player's stats (api.ts)
 //   GET  /api/me/games?before=MS    their games, newest first, 20 at a time
 //   GET  /api/players/HANDLE        a full account's public profile
+//   POST /api/rooms/CODE/fail-next-record   local copies only: the live test makes a record write fail
 //
 // A room is a Durable Object (room.ts): one small server per game that both
 // players reach by the room's code, wherever they are.
@@ -63,6 +64,15 @@ export default {
     if (history) return history;
 
     if (pathname === '/api/rooms' && request.method === 'POST') return createRoom(request, env);
+
+    const failing = pathname.match(/^\/api\/rooms\/([a-z0-9]{6})\/fail-next-record$/);
+    if (failing && request.method === 'POST') {
+      if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(request.url).hostname)) return Response.json({ error: 'Not found.' }, { status: 404 });
+      const body = (await request.json().catch(() => null)) as { mode?: unknown } | null;
+      if (body?.mode !== 'before' && body?.mode !== 'after') return Response.json({ error: 'The mode is before or after.' }, { status: 400 });
+      await roomFor(env, failing[1]).failNextRecord(body.mode);
+      return Response.json({ ok: true });
+    }
 
     const socket = pathname.match(/^\/api\/rooms\/([a-z0-9]{6})\/socket$/);
     if (socket && request.method === 'GET') return roomFor(env, socket[1]).fetch(request);

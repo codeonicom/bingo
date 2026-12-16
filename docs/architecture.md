@@ -27,8 +27,9 @@ browser B ──WebSocket──┘
 6. **The clock.** Each time the Room saves the game it sets an alarm for the turn's deadline. If the alarm goes off first, the Room calls a number at random for the slow player. Three in a row forfeit the game.
 7. **Dropping out.** If a connection closes, the other player is told and the game carries on. When the player comes back, the same secret gives the same fingerprint, so they get their seat and the full state.
 8. **The end.** The first player with a line for every letter of the word wins. Both players are sent both boards.
-9. **Again.** When both players send `rematch`, the Room clears the called numbers, makes new boards, and gives the first turn to the other player.
-10. **Cleaning up.** A day after the last change the alarm goes off once more and the Room deletes everything it stored.
+9. **Recording.** When a game finishes (or the clock forfeits it) and a database is bound, the Room keeps a record of the game in its own storage in the same write as the final state. Only then does it tell the players, and afterwards it writes the record to D1, "unless already there", clearing it from storage only once D1 has it. A failure never touches the game: the alarm tries again after 10 seconds, doubling up to an hour. The one alarm serves the turn clock, the retries and the clean-up. A room never deletes itself while a record waits. An unfinished game with both players is recorded as abandoned when the room is cleared. A game with no account in either seat is not recorded.
+10. **Again.** When both players send `rematch`, the Room clears the called numbers, makes new boards, and gives the first turn to the other player.
+11. **Cleaning up.** A day after the last change the alarm goes off once more and the Room deletes everything it stored, once any record it still holds has been written to the database.
 
 ## Why the whole state, every time
 

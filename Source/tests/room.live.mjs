@@ -3,10 +3,11 @@
 // third visitor, the turn clock and a rematch.
 //
 //   cp .dev.vars.example .dev.vars     (once; lets a local copy trust the development ticket key)
+//   npx wrangler d1 migrations apply bingo --local   (in the repo's top folder; once before the first run)
 //   npx wrangler dev --port 8788 --local-upstream 127.0.0.1:8788   (in the repo's top folder)
 //   node tests/room.live.mjs            (in Source; add an address to test another copy)
 //
-// It takes about 35 seconds, because it waits for one turn to run out.
+// It takes about 90 seconds, because it waits for one turn to run out and for the room to retry a record.
 import assert from 'node:assert/strict';
 import { signTestTicket } from './tickets.mjs';
 
@@ -208,6 +209,108 @@ step('with hand-placed boards the game starts once both are in');
   assert.equal(wrong.state.players[0].account, null);
   wrong.socket.close();
   step('a ticket for another game is not taken');
+}
+
+// --- game records ---
+// The local database outlives runs, so every account here is new each run.
+{
+  const run = crypto.randomUUID().slice(0, 8);
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const ticketFor = (sub, kind, name, handle, merged_from) => signTestTicket({ sub, kind, name, handle, ...(merged_from ? { merged_from } : {}) });
+  const authed = (path, ticket) => fetch(site + path, { headers: { Authorization: 'Bearer ' + ticket } }).then((r) => r.json());
+  const games = async (sub, kind, name, handle, merged_from) => (await authed('/api/me/games', await ticketFor(sub, kind, name, handle, merged_from))).games;
+
+  /** Whoever's turn it is calls the first number of their own board that is not called yet, until the game is over. */
+  async function playToEnd(a, b) {
+    const seated = [a, b];
+    while (a.state.phase === 'playing') {
+      const mover = seated[a.state.turn];
+      await mover.until((p) => p.state.turn === p.state.you || p.state.phase !== 'playing', 'the mover to know it is their turn');
+      if (mover.state.phase !== 'playing') break;
+      const count = mover.state.called.length;
+      mover.send({ type: 'call', number: mover.state.board.find((value) => !mover.state.called.includes(value)) });
+      await a.until((p) => p.state.called.length > count || p.state.phase !== 'playing', 'the call to land');
+      await b.until((p) => p.state.called.length > count || p.state.phase !== 'playing', 'the call to land for the second player');
+    }
+    await a.until((p) => p.state.phase === 'finished', 'the end');
+    await b.until((p) => p.state.phase === 'finished', 'the end for the second player');
+  }
+  const failNext = (code, mode) =>
+    fetch(site + '/api/rooms/' + code + '/fail-next-record', { method: 'POST', body: JSON.stringify({ mode }) }).then((r) => assert.equal(r.status, 200));
+  /** A fresh room with a full account in the first seat and a guest in the second. */
+  async function freshGame(tag, fullHandle) {
+    const room = await makeRoom({ fill: 'random', starts: 'creator' });
+    const a = player(room, 'Ann', undefined, await ticketFor(`live-ann${tag}-${run}`, 'full', 'Ann', fullHandle));
+    await a.until((p) => p.state?.phase === 'waiting', 'Ann waiting');
+    const b = player(room, 'Bob', undefined, await ticketFor(`live-bob${tag}-${run}`, 'guest', 'Bob'));
+    await a.until((p) => p.state.phase === 'playing', 'the game to start');
+    await b.until((p) => p.state?.phase === 'playing', 'Bob playing');
+    return { room, a, b };
+  }
+  const outcomeOf = (state, seat) => (state.result.winner === null ? 'draw' : state.result.winner === seat ? 'win' : 'loss');
+
+  const handle = `live_ann_${run}`;
+  const first = await freshGame('', handle);
+  await playToEnd(first.a, first.b);
+  await sleep(1500);
+  let annGames = await games(`live-ann-${run}`, 'full', 'Ann', handle);
+  let bobGames = await games(`live-bob-${run}`, 'guest', 'Bob');
+  assert.equal(annGames.length, 1);
+  assert.equal(annGames[0].opponent.kind, 'guest');
+  assert.equal(annGames[0].opponent.name, 'Bob');
+  assert.equal(annGames[0].outcome, outcomeOf(first.a.state, 0));
+  assert.equal(bobGames.length, 1);
+  assert.equal(bobGames[0].outcome, outcomeOf(first.a.state, 1));
+  step('a finished game is recorded once, for both players');
+
+  first.a.send({ type: 'rematch' });
+  first.b.send({ type: 'rematch' });
+  await first.a.until((p) => p.state.phase === 'playing' && p.state.round === 2, 'round two');
+  await first.b.until((p) => p.state.phase === 'playing' && p.state.round === 2, 'round two for Bob');
+  await playToEnd(first.a, first.b);
+  await sleep(1500);
+  annGames = await games(`live-ann-${run}`, 'full', 'Ann', handle);
+  assert.equal(annGames.length, 2);
+  assert.notEqual(annGames[0].id, annGames[1].id);
+  step('a rematch is a game of its own');
+
+  const before = await freshGame('3', `live_ann3_${run}`);
+  await failNext(before.room, 'before');
+  await playToEnd(before.a, before.b);
+  assert.equal((await games(`live-ann3-${run}`, 'full', 'Ann', `live_ann3_${run}`)).length, 0);
+  let found = 0;
+  for (let i = 0; i < 25 && found !== 1; i++) {
+    await sleep(1000);
+    found = (await games(`live-ann3-${run}`, 'full', 'Ann', `live_ann3_${run}`)).length;
+  }
+  assert.equal(found, 1);
+  step("a failed write is retried by the room's alarm");
+
+  const after = await freshGame('4', `live_ann4_${run}`);
+  await failNext(after.room, 'after');
+  await playToEnd(after.a, after.b);
+  await sleep(25000);
+  assert.equal((await games(`live-ann4-${run}`, 'full', 'Ann', `live_ann4_${run}`)).length, 1);
+  step('a write that succeeded but looked failed is not recorded twice');
+
+  const profile = await fetch(site + '/api/players/' + handle, { headers: { Authorization: 'Bearer ' + (await ticketFor(`live-bob-${run}`, 'guest', 'Bob')) } }).then((r) => r.json());
+  assert.equal(profile.people.played, 2);
+  const mine = bobGames.length ? await games(`live-bob-${run}`, 'guest', 'Bob') : [];
+  const tally = (outcome) => mine.filter((g) => g.outcome === outcome).length;
+  assert.deepEqual(profile.headToHead, { wins: tally('win'), losses: tally('loss'), draws: tally('draw') });
+  assert.equal(profile.headToHead.wins + profile.headToHead.losses + profile.headToHead.draws, 2);
+  step("a signed-in player's profile shows their stats and your record against them");
+
+  const merged = await ticketFor(`live-bobfull-${run}`, 'full', 'Bob', `live_bob_${run}`, `live-bob-${run}`);
+  const me = await authed('/api/me', merged);
+  assert.equal(me.people.played, 2);
+  step('a guest\'s games follow the account it merged into');
+
+  const hook = await fetch(site + '/api/rooms/' + first.room + '/fail-next-record', { method: 'POST', body: JSON.stringify({ mode: 'before' }), headers: { Origin: 'https://evil.example' } });
+  assert.equal(hook.status, 403);
+  step('another site cannot use the test hook');
+
+  for (const p of [first.a, first.b, before.a, before.b, after.a, after.b]) p.socket.close();
 }
 
 for (const p of [ann, bob, dee, eve]) p.socket.close();
