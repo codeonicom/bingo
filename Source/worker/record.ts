@@ -26,7 +26,8 @@ export interface GameRecord {
 
 /**
  * Describes the game as it stands, or null when it is not worth keeping: fewer than
- * two players, or no account in either seat. `uid` names the room for good, so the
+ * two players, or no account in either seat, or a game still waiting to start, or a finished
+ * game that has no result. `uid` names the room for good, so the
  * id stays the same however often the same round is offered.
  */
 export function gameRecord(game: Game, uid: string, now: number): GameRecord | null {
@@ -53,7 +54,7 @@ export function gameRecord(game: Game, uid: string, now: number): GameRecord | n
     account: player.account ?? null,
     name: player.name,
     outcome: outcomeOf(seat),
-    board: player.board
+    board: player.board ? [...player.board] : null
   });
 
   return {

@@ -57,6 +57,19 @@ describe('a game record', () => {
     expect(gameRecord(finishedGame({ winner: 0, reason: 'win' }, null, null), 'u', 9)).toBeNull();
   });
 
+  it('copies the boards, so the record does not change with the game', () => {
+    const game = finishedGame({ winner: 0, reason: 'win' }, full, guest);
+    const record = gameRecord(game, 'u', 9)!;
+    expect(record.seats[0].board).toEqual(game.players[0]!.board);
+    expect(record.seats[0].board).not.toBe(game.players[0]!.board);
+  });
+
+  it('records nothing for a game still waiting for its second player or a finished one with no result', () => {
+    const noResult = finishedGame({ winner: 0, reason: 'win' }, full, guest);
+    noResult.result = null;
+    expect(gameRecord(noResult, 'u', 9)).toBeNull();
+  });
+
   it('names each round apart', () => expect(gameRecord({ ...finishedGame({ winner: 0, reason: 'win' }, full, guest), round: 3 }, 'u', 9)!.id).toBe('u:3'));
 
   it('reads a game saved before start times existed as null', () => {

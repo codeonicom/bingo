@@ -254,7 +254,7 @@ step('with hand-placed boards the game starts once both are in');
   await playToEnd(first.a, first.b);
   await sleep(1500);
   let annGames = await games(`live-ann-${run}`, 'full', 'Ann', handle);
-  let bobGames = await games(`live-bob-${run}`, 'guest', 'Bob');
+  const bobGames = await games(`live-bob-${run}`, 'guest', 'Bob');
   assert.equal(annGames.length, 1);
   assert.equal(annGames[0].opponent.kind, 'guest');
   assert.equal(annGames[0].opponent.name, 'Bob');
@@ -291,11 +291,19 @@ step('with hand-placed boards the game starts once both are in');
   await playToEnd(after.a, after.b);
   await sleep(25000);
   assert.equal((await games(`live-ann4-${run}`, 'full', 'Ann', `live_ann4_${run}`)).length, 1);
-  step('a write that succeeded but looked failed is not recorded twice');
+  // The room must not be stuck on that record: the next round in the same room is recorded too.
+  after.a.send({ type: 'rematch' });
+  after.b.send({ type: 'rematch' });
+  await after.a.until((p) => p.state.phase === 'playing' && p.state.round === 2, 'round two');
+  await after.b.until((p) => p.state.phase === 'playing' && p.state.round === 2, 'round two for Bob');
+  await playToEnd(after.a, after.b);
+  await sleep(1500);
+  assert.equal((await games(`live-ann4-${run}`, 'full', 'Ann', `live_ann4_${run}`)).length, 2);
+  step('a write that succeeded but looked failed is not recorded twice, and does not hold up the next game');
 
   const profile = await fetch(site + '/api/players/' + handle, { headers: { Authorization: 'Bearer ' + (await ticketFor(`live-bob-${run}`, 'guest', 'Bob')) } }).then((r) => r.json());
   assert.equal(profile.people.played, 2);
-  const mine = bobGames.length ? await games(`live-bob-${run}`, 'guest', 'Bob') : [];
+  const mine = await games(`live-bob-${run}`, 'guest', 'Bob');
   const tally = (outcome) => mine.filter((g) => g.outcome === outcome).length;
   assert.deepEqual(profile.headToHead, { wins: tally('win'), losses: tally('loss'), draws: tally('draw') });
   assert.equal(profile.headToHead.wins + profile.headToHead.losses + profile.headToHead.draws, 2);
@@ -306,9 +314,11 @@ step('with hand-placed boards the game starts once both are in');
   assert.equal(me.people.played, 2);
   step('a guest\'s games follow the account it merged into');
 
+  const noRoom = await fetch(site + '/api/rooms/zzzzzz/fail-next-record', { method: 'POST', body: JSON.stringify({ mode: 'before' }) });
+  assert.equal(noRoom.status, 404);
   const hook = await fetch(site + '/api/rooms/' + first.room + '/fail-next-record', { method: 'POST', body: JSON.stringify({ mode: 'before' }), headers: { Origin: 'https://evil.example' } });
   assert.equal(hook.status, 403);
-  step('another site cannot use the test hook');
+  step('another site cannot use the test hook, and a code with no room cannot be given one');
 
   // A game against the computer, played here at random, reported the way the app's own fetch sends it.
   {

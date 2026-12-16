@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { newGame } from '../shared/game';
+import { join, newGame } from '../shared/game';
 import type { GameRecord } from './record';
-import { DAY, mayDelete, newSaved, nextAlarmAt, queueRecord, readSaved, recordFailed, recordWritten, RETRY_FIRST_MS, RETRY_MAX_MS, type Saved } from './saved';
+import { DAY, keepRecord, mayDelete, newSaved, nextAlarmAt, queueRecord, readSaved, recordFailed, recordWritten, RETRY_FIRST_MS, RETRY_MAX_MS, type Saved } from './saved';
 
 const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'random' });
 
@@ -77,5 +77,40 @@ describe('saved room', () => {
     const { saved } = readSaved({ game: at().game, origin: 'x', lastActive: 0, uid: 'u' })!;
     expect(mayDelete(saved, DAY)).toBe(true);
     expect(nextAlarmAt(saved)).toBe(DAY);
+  });
+  it('replaces a waiting record of the same game, so a game that finished replaces the one given up', () => {
+    const s = at();
+    queueRecord(s, { id: 'a', reason: 'abandoned', finishedAt: 1 } as GameRecord);
+    queueRecord(s, rec('b'));
+    queueRecord(s, { id: 'a', reason: 'win', finishedAt: 2 } as GameRecord);
+    expect(s.pending!.map((r) => [r.id, r.reason])).toEqual([['a', 'win'], ['b', undefined]]);
+    queueRecord(s, { id: 'a', reason: 'abandoned', finishedAt: 3 } as GameRecord);
+    expect(s.pending![0]).toMatchObject({ reason: 'win', finishedAt: 2 }); // giving up never replaces a finished game
+  });
+
+  describe('keeping the record of a game', () => {
+    const played = (finish: boolean) => {
+      const s = at();
+      join(s.game, 'a', 'Ann', 1, Math.random, { id: 'f-1', kind: 'full', handle: 'ann' });
+      join(s.game, 'b', 'Bob', 2, Math.random, null);
+      s.game.phase = finish ? 'finished' : 'playing';
+      if (finish) s.game.result = { winner: 0, reason: 'win' };
+      return s;
+    };
+    it('queues nothing when there is no database, so nothing waits for one that is not there', () => {
+      const s = played(true);
+      keepRecord(s, 5, false);
+      expect(s.pending ?? []).toEqual([]);
+      expect(mayDelete(s, DAY)).toBe(true);
+    });
+    it('queues the game when there is a database, and not a game nobody holds an account in', () => {
+      const s = played(true);
+      keepRecord(s, 5, true);
+      expect(s.pending).toHaveLength(1);
+      const nobody = played(true);
+      nobody.game.players[0]!.account = null;
+      keepRecord(nobody, 5, true);
+      expect(nobody.pending ?? []).toEqual([]);
+    });
   });
 });

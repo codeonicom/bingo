@@ -71,8 +71,8 @@ export default {
       if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(request.url).hostname)) return Response.json({ error: 'Not found.' }, { status: 404 });
       const body = (await request.json().catch(() => null)) as { mode?: unknown } | null;
       if (body?.mode !== 'before' && body?.mode !== 'after') return Response.json({ error: 'The mode is before or after.' }, { status: 400 });
-      await roomFor(env, failing[1]).failNextRecord(body.mode);
-      return Response.json({ ok: true });
+      const stored = await roomFor(env, failing[1]).failNextRecord(body.mode);
+      return stored ? Response.json({ ok: true }) : Response.json({ error: 'There is no game with that code.' }, { status: 404 });
     }
 
     const socket = pathname.match(/^\/api\/rooms\/([a-z0-9]{6})\/socket$/);

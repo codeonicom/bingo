@@ -1,7 +1,7 @@
 // What a room keeps in storage, and how it is read back. Kept apart from
 // room.ts so it can be tested without Cloudflare.
 import type { Game } from '../shared/game';
-import type { GameRecord } from './record';
+import { type GameRecord, gameRecord } from './record';
 
 /** A room is cleared this long after its last activity. */
 export const DAY = 86_400_000;
@@ -42,10 +42,19 @@ export function readSaved(raw: unknown): { saved: Saved; changed: boolean } | nu
   return { saved, changed: true };
 }
 
-/** Keeps a record to be written. A game already waiting (same id) is not added again. */
+/**
+ * Keeps a record to be written. A record already waiting for the same game is replaced, in its place
+ * in the queue: a game given up while the database was down and then finished is a finished game.
+ * A record of a game given up never replaces one of a game that finished.
+ */
 export function queueRecord(saved: Saved, record: GameRecord): void {
   const pending = (saved.pending ??= []);
-  if (pending.some((waiting) => waiting.id === record.id)) return;
+  const same = pending.findIndex((waiting) => waiting.id === record.id);
+  if (same !== -1) {
+    if (record.reason === 'abandoned' && pending[same]!.reason !== 'abandoned') return;
+    pending[same] = record;
+    return;
+  }
   if (pending.length === 0) {
     saved.retryAt = null;
     saved.retries = 0;
@@ -86,4 +95,15 @@ export function nextAlarmAt(saved: Saved): number {
 /** A room may delete itself a day after its last activity, but never while a game record waits. */
 export function mayDelete(saved: Saved, now: number): boolean {
   return now >= saved.lastActive + DAY && !waiting(saved);
+}
+
+/**
+ * Keeps the record of the game as it stands (finished, or given up), to be stored with the game. With
+ * no database (a preview) nothing is kept: a record nobody can write would wait for ever, and the
+ * room could never delete itself.
+ */
+export function keepRecord(saved: Saved, now: number, hasDatabase: boolean): void {
+  if (!hasDatabase) return;
+  const record = gameRecord(saved.game, saved.uid, now);
+  if (record) queueRecord(saved, record);
 }

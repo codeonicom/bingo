@@ -16,9 +16,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { call, type Game, join, newGame, place, rematch, type Seat, type Settings, stateFor, turnTimedOut } from '../shared/game';
 import type { ClientMessage, ServerMessage } from '../shared/messages';
 import type { Env } from './index';
-import { gameRecord } from './record';
 import { writeRecord } from './records-db';
-import { DAY, mayDelete, newSaved, nextAlarmAt, queueRecord, readSaved, recordFailed, recordWritten, type Saved } from './saved';
+import { DAY, keepRecord, mayDelete, newSaved, nextAlarmAt, readSaved, recordFailed, recordWritten, type Saved } from './saved';
 import { ticketKeyFor } from './ticket-key';
 import { verifyTicket } from './ticket-verify';
 
@@ -62,13 +61,11 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * Keeps the record of a game that has just finished (or been given up), for save() to store in the
-   * same write as the game. Without a database (a preview) nothing is kept.
+   * Writes the waiting records when it is time to: not while the room is waiting out a retry delay,
+   * so one wake never tries a database that has just failed a second time.
    */
-  private keepRecord(saved: Saved, now: number): void {
-    if (!this.env.DB) return;
-    const record = gameRecord(saved.game, saved.uid, now);
-    if (record) queueRecord(saved, record);
+  private async flushIfDue(saved: Saved): Promise<void> {
+    if (saved.pending?.length && Date.now() >= (saved.retryAt ?? 0)) await this.flush(saved);
   }
 
   /**
@@ -114,8 +111,11 @@ export class Room extends DurableObject<Env> {
   }
 
   /** For the live test: makes the next database write of a record fail, before or after it is made. Answers only a local copy. */
-  async failNextRecord(mode: 'before' | 'after'): Promise<void> {
+  async failNextRecord(mode: 'before' | 'after'): Promise<boolean> {
+    // A code with no room gets nothing stored: a call must not make a room come into being.
+    if (!(await this.load())) return false;
     await this.ctx.storage.put('fail-next-record', mode);
+    return true;
   }
 
   /** Called by the Worker when someone starts a game. False means the code is taken. */
@@ -183,7 +183,7 @@ export class Room extends DurableObject<Env> {
       const ticket = typeof message.ticket === 'string' && message.ticket.length <= MAX_TICKET_LENGTH ? message.ticket : null;
       const key = ticket === null ? undefined : ticketKeyFor(this.env, saved.origin);
       const claims = ticket === null ? null : await verifyTicket(ticket, key, 'bingo', now);
-      const account = claims ? { id: claims.sub, kind: claims.kind, handle: claims.handle } : null;
+      const account = claims ? { id: claims.sub, kind: claims.kind, handle: claims.handle, iat: claims.iat * 1000 } : null;
       // The name comes from another service; join() trims and shortens it like any typed name.
       const seat = join(game, await fingerprint(message.secret), claims ? claims.name : message.name, now, Math.random, account, claims?.merged_from ?? null);
       if (typeof seat === 'string') {
@@ -210,12 +210,12 @@ export class Room extends DurableObject<Env> {
     }
     const finishedNow = !wasFinished && game.phase === 'finished';
     // The record goes into the same write as the final state, so a game is never finished without one.
-    if (finishedNow) this.keepRecord(saved, now);
+    if (finishedNow) keepRecord(saved, now, !!this.env.DB);
     await this.save(saved);
     this.tellEveryone(game);
     if (finishedNow) {
       this.reportFinishedGame(saved);
-      await this.flush(saved);
+      await this.flushIfDue(saved);
     }
   }
 
@@ -228,27 +228,25 @@ export class Room extends DurableObject<Env> {
   async alarm(): Promise<void> {
     const saved = await this.load();
     if (!saved) return;
-    let now = Date.now();
 
-    if (turnTimedOut(saved.game, now)) {
+    // The turn clock goes first and never waits for the database: nothing below runs before it is done.
+    if (turnTimedOut(saved.game, Date.now())) {
       const finished = saved.game.phase === 'finished';
-      if (finished) this.keepRecord(saved, now);
+      if (finished) keepRecord(saved, Date.now(), !!this.env.DB);
       await this.save(saved);
       this.tellEveryone(saved.game);
-      if (finished) {
-        this.reportFinishedGame(saved);
-        await this.flush(saved);
-      }
+      if (finished) this.reportFinishedGame(saved);
     }
 
-    now = Date.now();
-    if (saved.pending?.length && now >= (saved.retryAt ?? 0)) await this.flush(saved);
+    // Then the database: records that are due (a new one, or a retry whose time has come), once.
+    await this.flushIfDue(saved);
 
+    const now = Date.now();
     if (now >= saved.lastActive + DAY) {
       // A game left half-played is recorded as abandoned (a finished one already has its record).
       if (saved.game.phase !== 'finished') {
-        this.keepRecord(saved, now);
-        await this.flush(saved);
+        keepRecord(saved, now, !!this.env.DB);
+        await this.flushIfDue(saved);
       }
       if (mayDelete(saved, Date.now())) {
         for (const socket of this.ctx.getWebSockets()) socket.close(4002, 'expired');
