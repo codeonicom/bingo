@@ -8,6 +8,7 @@
 //   GET  /api/me                    the signed-in player's stats (api.ts)
 //   GET  /api/me/games?before=MS    their games, newest first, 20 at a time
 //   GET  /api/players/HANDLE        a full account's public profile
+//   POST /api/games/computer        a finished game against the computer, to be counted (api.ts)
 //   POST /api/rooms/CODE/fail-next-record   local copies only: the live test makes a record write fail
 //
 // A room is a Durable Object (room.ts): one small server per game that both

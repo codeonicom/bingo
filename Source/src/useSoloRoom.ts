@@ -2,11 +2,12 @@
 //
 // It runs the same rules as a room on the server (shared/game.ts) and gives
 // the screen the same things useRoom does, so the screen does not know the
-// difference. Nothing is sent anywhere and nothing is kept after the page closes.
+// difference. Nothing is kept after the page closes; when a game ends it is reported once so it counts in the player's stats.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { computerPick } from '../shared/computer';
 import { type Game, call, join, newGame, rematch, stateFor, turnTimedOut } from '../shared/game';
 import type { ClientMessage, RoomState } from '../shared/messages';
+import { computerReportFor, reportComputerGame } from './report';
 import type { Connection } from './useRoom';
 
 const ME = 0;
@@ -26,6 +27,10 @@ export function useSoloRoom(name: string) {
   gameRef.current ??= start(name);
   const game = gameRef.current;
 
+  // Each round has its own id, so the server counts it once; the ids already reported keep a re-render from sending twice.
+  const round = useRef({ id: crypto.randomUUID(), startedAt: Date.now() });
+  const reported = useRef(new Set<string>());
+
   const view = useCallback((): RoomState => structuredClone(stateFor(game, ME, [true, true], Date.now())), [game]);
   const [state, setState] = useState(view);
   const [problem, setProblem] = useState('');
@@ -43,6 +48,12 @@ export function useSoloRoom(name: string) {
     return () => clearTimeout(timer);
   }, [state, game, view]);
 
+  useEffect(() => {
+    if (state.phase !== 'finished' || reported.current.has(round.current.id)) return;
+    reported.current.add(round.current.id);
+    void reportComputerGame(computerReportFor(game, round.current.id, round.current.startedAt), name);
+  }, [state.phase, game, name]);
+
   const send = useCallback(
     (message: ClientMessage) => {
       let refused: string | null = null;
@@ -50,6 +61,7 @@ export function useSoloRoom(name: string) {
       if (message.type === 'rematch') {
         rematch(game, COMPUTER, Date.now()); // the computer is always up for another game
         refused = rematch(game, ME, Date.now());
+        if (game.phase === 'playing') round.current = { id: crypto.randomUUID(), startedAt: Date.now() };
       }
       setProblem(refused ?? '');
       setState(view());

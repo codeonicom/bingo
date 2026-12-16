@@ -54,3 +54,16 @@ export interface PlayerState {
   /** Which kind of account the player has and its handle. The id is deliberately not sent to the other player. */
   account: { kind: AccountKind; handle: string | null } | null;
 }
+
+/**
+ * A finished game against the computer, as the browser reports it to the server so it can be counted.
+ * Seat 0 is the player. The server trusts it only for counting (worker/computer-report.ts).
+ */
+export interface ComputerReport {
+  id: string;
+  startedAt: number;
+  word: string;
+  boards: [Board, Board];
+  called: number[];
+  result: Result;
+}

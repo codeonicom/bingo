@@ -1,5 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
+import { realGame } from '../shared/computer.test-helpers';
+import { computerReportFor } from '../shared/computer-report';
 import type { GamesPage, MeReply, ProfileReply } from '../shared/history';
 import type { PlayerAccount } from '../shared/game';
 import { forgetAccount, mergeAccount } from './accounts-db';
@@ -286,5 +288,106 @@ describe('where there is no database, or another site asks', () => {
   it('leaves the room routes alone', async () => {
     expect((await get('/api/me/other')).status).toBe(404);
     expect((await get('/api/unknown')).status).toBe(404);
+  });
+});
+
+// A real browser's own fetch: same-origin, with the site as Origin, and keepalive does not change the headers.
+const post = (path: string, body: string, headers: Record<string, string>, e: Env = env as unknown as Env) =>
+  worker.fetch(new Request('http://127.0.0.1:8788' + path, { method: 'POST', body, headers }), e);
+const browser = (ticket: string, origin = 'http://127.0.0.1:8788') => ({
+  Origin: origin, 'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-Mode': 'cors', 'Content-Type': 'application/json', Authorization: 'Bearer ' + ticket
+});
+const count = async (sql: string, ...args: unknown[]) => (await db.prepare(sql).bind(...args).first<{ n: number }>())!.n;
+const UUID2 = '6a1d0c2e-7f3b-4c5d-8e9f-0a1b2c3d4e5f';
+
+describe('a game against the computer, reported by the browser', () => {
+  it('records a report sent the way the app sends it, once however often it arrives', async () => {
+    const ticket = await signTicket({ sub: 'api-rep', kind: 'guest', name: 'Rep' });
+    const body = JSON.stringify(computerReportFor(realGame(), UUID2, Date.now()));
+    for (let i = 0; i < 2; i++) expect((await post('/api/games/computer', body, browser(ticket))).status).toBe(200);
+    expect(await count('SELECT COUNT(*) AS n FROM games WHERE id = ?', 'c:' + UUID2)).toBe(1);
+    expect(await count("SELECT COUNT(*) AS n FROM game_players WHERE game_id = ? AND account_id = 'api-rep' AND seat = 0", 'c:' + UUID2)).toBe(1);
+    expect(await count('SELECT COUNT(*) AS n FROM game_players WHERE game_id = ? AND account_id IS NULL AND seat = 1', 'c:' + UUID2)).toBe(1);
+    expect(await count("SELECT COUNT(*) AS n FROM players WHERE account_id = 'api-rep'")).toBe(1);
+    const res = await post('/api/games/computer', body, browser(ticket));
+    expect(await res.json()).toEqual({ recorded: true });
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBeNull();
+  });
+
+  it('records it for the ticket only, never an account named in the body', async () => {
+    const ticket = await signTicket({ sub: 'api-rep2', kind: 'guest', name: 'Rep' });
+    const id = '7b2e1d3f-8a4c-4d6e-9f0a-1b2c3d4e5f6a';
+    const body = JSON.stringify({ ...computerReportFor(realGame(2), id, Date.now()), account: { id: 'api-ann' }, accountId: 'api-ann', sub: 'api-ann' });
+    expect((await post('/api/games/computer', body, browser(ticket))).status).toBe(200);
+    expect(await count("SELECT COUNT(*) AS n FROM game_players WHERE game_id = ? AND account_id = 'api-rep2'", 'c:' + id)).toBe(1);
+    expect(await count("SELECT COUNT(*) AS n FROM game_players WHERE game_id = ? AND account_id = 'api-ann'", 'c:' + id)).toBe(0);
+  });
+
+  it('is counted on the computer line of the player', async () => {
+    const ticket = await signTicket({ sub: 'api-rep3', kind: 'guest', name: 'Rep' });
+    const game = realGame(3);
+    const id = '8c3f2e4a-9b5d-4e7f-8a1b-2c3d4e5f6a7b';
+    await post('/api/games/computer', JSON.stringify(computerReportFor(game, id, Date.now())), browser(ticket));
+    const me = await (await get('/api/me', ticket)).json<MeReply>();
+    expect(me.computer.played).toBe(1);
+    expect(me.people.played).toBe(0);
+  });
+
+  it('refuses a report with no ticket, from another site, from a sandboxed page, or too big', async () => {
+    const ticket = await signTicket({ sub: 'api-rep', kind: 'guest', name: 'Rep' });
+    const body = JSON.stringify(computerReportFor(realGame(), UUID2, Date.now()));
+    expect((await post('/api/games/computer', body, { ...browser(ticket), Authorization: '' })).status).toBe(401);
+    expect((await post('/api/games/computer', body, { ...browser(ticket), Authorization: 'Bearer x.y.z' })).status).toBe(401);
+    expect((await post('/api/games/computer', body, browser(ticket, 'https://evil.example'))).status).toBe(403);
+    expect((await post('/api/games/computer', body, browser(ticket, 'null'))).status).toBe(403);
+    const big = await post('/api/games/computer', 'x'.repeat(5000), browser(ticket));
+    expect(big.status).toBe(400);
+    expect(await big.json()).toEqual({ error: 'That game report could not be read.' });
+    // a body of valid JSON that is over the cap is still too big
+    expect((await post('/api/games/computer', JSON.stringify({ pad: 'x'.repeat(5000) }), browser(ticket))).status).toBe(400);
+  });
+
+  it('accepts a request with no Origin (not a browser) when the ticket is good', async () => {
+    const ticket = await signTicket({ sub: 'api-rep4', kind: 'guest', name: 'Rep' });
+    const id = '9d4a3f5b-0c6e-4f80-9b2c-3d4e5f6a7b8c';
+    const body = JSON.stringify(computerReportFor(realGame(4), id, Date.now()));
+    expect((await post('/api/games/computer', body, { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ticket })).status).toBe(200);
+  });
+
+  it('refuses what is not a game, and what a game did not show', async () => {
+    const ticket = await signTicket({ sub: 'api-rep', kind: 'guest', name: 'Rep' });
+    const report = computerReportFor(realGame(), '0e5b4a6c-1d7f-4a91-8c3d-4e5f6a7b8c9d', Date.now());
+    for (const bad of ['not json', '[]', JSON.stringify({ ...report, result: { winner: report.result.winner === 0 ? 1 : 0, reason: 'win' } })]) {
+      const res = await post('/api/games/computer', bad, browser(ticket));
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'That game report could not be read.' });
+    }
+    expect(await count("SELECT COUNT(*) AS n FROM games WHERE id = 'c:0e5b4a6c-1d7f-4a91-8c3d-4e5f6a7b8c9d'")).toBe(0);
+  });
+
+  it('answers 503 without a database, and 404 for other methods', async () => {
+    const noDb = { ...env, DB: undefined } as unknown as Env;
+    const ticket = await signTicket({ sub: 'api-rep', kind: 'guest', name: 'Rep' });
+    const res = await post('/api/games/computer', '{}', browser(ticket), noDb);
+    expect(res.status).toBe(503);
+    expect((await get('/api/games/computer', ticket)).status).toBe(404);
+  });
+
+  it('stops at 60 computer games an hour for one account', async () => {
+    const who = { id: 'api-busy', kind: 'guest', name: 'Busy' } as const;
+    const ticket = await signTicket({ sub: 'api-busy', kind: 'guest', name: 'Busy' });
+    for (let i = 0; i < 59; i++) await play(who, null, { mode: 'computer', at: Date.now() - 1000 });
+    await play(who, null, { mode: 'computer', at: Date.now() - 3_600_001 }); // too old to count
+    await play(who, bob, { mode: 'link', at: Date.now() - 1000 }); // not a computer game
+    const first = '1f6c5b7d-2e80-4ba2-9d4e-5f6a7b8c9d0e';
+    expect((await post('/api/games/computer', JSON.stringify(computerReportFor(realGame(5), first, Date.now())), browser(ticket))).status).toBe(200);
+    const second = '2a7d6c8e-3f91-4cb3-8e5f-6a7b8c9d0e1f';
+    const refused = await post('/api/games/computer', JSON.stringify(computerReportFor(realGame(6), second, Date.now())), browser(ticket));
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toEqual({ error: 'Too many games reported. Try again later.' });
+    expect(await count('SELECT COUNT(*) AS n FROM games WHERE id = ?', 'c:' + second)).toBe(0);
+    // someone else is not held up by it
+    const other = await signTicket({ sub: 'api-calm', kind: 'guest', name: 'Calm' });
+    expect((await post('/api/games/computer', JSON.stringify(computerReportFor(realGame(6), second, Date.now())), browser(other))).status).toBe(200);
   });
 });
