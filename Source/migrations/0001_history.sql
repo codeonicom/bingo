@@ -30,8 +30,10 @@ CREATE TABLE game_players (
 );
 CREATE INDEX game_players_account ON game_players(account_id, finished_at);
 CREATE INDEX game_players_pair ON game_players(account_id, opponent_id);
+CREATE INDEX game_players_opponent ON game_players(opponent_id);
 -- An id that no longer exists, and where its games went: a full account after a merge, or a 'gone-…' id after a deletion or lapse.
 CREATE TABLE merged (from_id TEXT PRIMARY KEY, to_id TEXT NOT NULL);
+CREATE INDEX merged_to ON merged(to_id);
 -- Each account as last seen on a ticket, so a profile can be found by username. Removed when the account is forgotten.
 CREATE TABLE players (
   account_id TEXT PRIMARY KEY,

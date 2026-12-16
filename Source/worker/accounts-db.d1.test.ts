@@ -60,6 +60,15 @@ describe('merging an account', () => {
     expect(await rows('SELECT account_id, name FROM game_players WHERE game_id = ? AND seat = 1', r.id)).toEqual([{ account_id: gone, name: null }]);
   });
 
+  it('never leaves an id merged into itself, when two merges point at each other', async () => {
+    await db.prepare("INSERT INTO players (account_id, kind, name, handle, updated) VALUES ('f-24', 'full', 'Ann', 'ann24', 1)").run();
+    await mergeAccount(db, 'f-25', 'f-24');
+    await mergeAccount(db, 'f-24', 'f-25');
+    await Promise.all([mergeAccount(db, 'f-26', 'f-27'), mergeAccount(db, 'f-27', 'f-26')]);
+    expect(await count("SELECT COUNT(*) AS n FROM players WHERE account_id = 'f-24'")).toBe(1);
+    expect(await count('SELECT COUNT(*) AS n FROM merged WHERE from_id = to_id')).toBe(0);
+  });
+
   it('does nothing when an account is merged into itself', async () => {
     await mergeAccount(db, 'f-23', 'f-23');
     expect(await count("SELECT COUNT(*) AS n FROM merged WHERE from_id = 'f-23'")).toBe(0);

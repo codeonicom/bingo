@@ -21,15 +21,18 @@ export async function mergeAccount(db: D1Database, fromId: string, toId: string)
   if (known?.existing === destination) return;
 
   // Rows that land on a forgotten account lose their name, as they would have been written.
+  // Every statement also needs the target to differ from the source: the check above ran before
+  // this batch, and a merge the other way round may have landed since.
   const to = target(2);
+  const real = `${to} != ?1`;
   await db.batch([
-    db.prepare(`INSERT OR IGNORE INTO merged (from_id, to_id) VALUES (?1, ${to})`).bind(fromId, toId),
+    db.prepare(`INSERT OR IGNORE INTO merged (from_id, to_id) SELECT ?1, ${to} WHERE ${real}`).bind(fromId, toId),
     db
-      .prepare(`UPDATE game_players SET account_id = ${to}, name = CASE WHEN substr(${to}, 1, ?3) = ?4 THEN NULL ELSE name END WHERE account_id = ?1`)
+      .prepare(`UPDATE game_players SET account_id = ${to}, name = CASE WHEN substr(${to}, 1, ?3) = ?4 THEN NULL ELSE name END WHERE account_id = ?1 AND ${real}`)
       .bind(fromId, toId, GONE_PREFIX.length, GONE_PREFIX),
-    db.prepare(`UPDATE game_players SET opponent_id = ${to} WHERE opponent_id = ?1`).bind(fromId, toId),
-    db.prepare(`UPDATE merged SET to_id = ${to} WHERE to_id = ?1`).bind(fromId, toId),
-    db.prepare('DELETE FROM players WHERE account_id = ?1').bind(fromId)
+    db.prepare(`UPDATE game_players SET opponent_id = ${to} WHERE opponent_id = ?1 AND ${real}`).bind(fromId, toId),
+    db.prepare(`UPDATE merged SET to_id = ${to} WHERE to_id = ?1 AND ${real}`).bind(fromId, toId),
+    db.prepare(`DELETE FROM players WHERE account_id = ?1 AND ${real}`).bind(fromId, toId)
   ]);
 }
 

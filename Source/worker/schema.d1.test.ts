@@ -12,3 +12,7 @@ it('refuses a mode, reason or outcome outside the design', async () => {
   await game('ranked', 'resign');
   await expect(env.DB!.prepare("INSERT INTO game_players (game_id, seat, finished_at, outcome) VALUES ('x', 0, 1, 'lost')").run()).rejects.toThrow();
 });
+it('indexes the lookups a merge or a forget makes', async () => {
+  const { results } = await env.DB!.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name IN ('game_players_opponent', 'merged_to')").all();
+  expect(results.map((row) => row.name).sort()).toEqual(['game_players_opponent', 'merged_to']);
+});
