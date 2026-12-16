@@ -53,7 +53,7 @@ A lobby and public challenges, friends, match history, stats, ranking, chat, mor
 
 ## Limits
 
-Cloudflare's free plan allows 100,000 Durable Object requests and 100,000 stored-row writes a day; the live copy is on the paid plan, where use past the included allowance is billed rather than refused. Twenty incoming WebSocket messages count as one request, and a sleeping room is not billed for time. A 5×5 game is about 25 calls and a few connections: a handful of requests and a few dozen writes. On a copy running on the free plan (a preview, say), if a daily limit is passed new moves fail until midnight UTC and nothing stored is lost.
+Cloudflare's free plan allows 100,000 Durable Object requests and 100,000 stored-row writes a day; on the paid plan, which the account needs once sign-in email is switched on, use past the included allowance is billed rather than refused. Twenty incoming WebSocket messages count as one request, and a sleeping room is not billed for time. A 5×5 game is about 25 calls and a few connections: a handful of requests and a few dozen writes. While the account is on the free plan, if a daily limit is passed new moves fail until midnight UTC and nothing stored is lost.
 
 ## How it is checked
 
