@@ -16,13 +16,18 @@ Two players agree on a word; its length sets the size of the board. A five-lette
 
 ## Not in the first version
 
-A lobby and public challenges, friends, match history, stats, ranking, chat, more than two players, and a choice of word or board size in the app. Each can be added without changing the core. Sign-in is optional and comes from the CodeOni CodeOni Passport; what it adds on top (history, stats, friends, lobby, ranking) is not built.
+A lobby and public challenges, friends, ranking, chat, more than two players, and a choice of word or board size in the app. Each can be added without changing the core. Sign-in is optional and comes from the CodeOni Passport. With an account, a player gets their game history and stats (below); friends, the lobby and ranking are not built.
 
 ## What would make it a failure
 
 - A game that gets stuck: a turn that never ends, or a room nobody can rejoin.
 - A game that only lives in memory.
+- A game that is lost from a player's history, or counted twice, because a write failed or was repeated.
 - A design so general that the code for a two-player room is hard to follow.
+
+## History and stats
+
+A game with at least one account in it (a guest counts) leaves a record: when it was played, how it ended, the numbers called, both final boards, and each player's account and the name they played under. Games against the computer, which are played in the browser, are reported once when they end and counted in a line of their own. Two pages show it: **My games** (`/me`) is the player's own numbers and games, with each finished board drawn; a **profile** (`/u/USERNAME`) is a full account's overall numbers, plus the viewer's record against them when the viewer has an account. The list of games is private to its owner. The README says what is kept and what happens when an account is deleted.
 
 ## Rules
 
@@ -51,12 +56,16 @@ A lobby and public challenges, friends, match history, stats, ranking, chat, mor
 
 **Rooms delete themselves.** A day after the last change a room erases everything it stored.
 
+**One record per game, written once.** The room puts the record in the same write as the final state, then writes it to the database "unless already there", and clears it only when the database has it. A failed write is retried, so a record is neither lost nor doubled. A game's result never depends on it.
+
+**People who are gone stay as games, not as names.** When the CodeOni Passport tells the game an account is deleted or a guest lapsed, the games stay so that the other player's history and numbers do not change, but the names go and the opponent is shown as "Deleted player" or "Former guest". The Passport does not send this yet.
+
 ## Limits
 
-Cloudflare's free plan allows 100,000 Durable Object requests and 100,000 stored-row writes a day; on the paid plan, which the account needs once sign-in email is switched on, use past the included allowance is billed rather than refused. Twenty incoming WebSocket messages count as one request, and a sleeping room is not billed for time. A 5×5 game is about 25 calls and a few connections: a handful of requests and a few dozen writes. While the account is on the free plan, if a daily limit is passed new moves fail until midnight UTC and nothing stored is lost.
+Cloudflare's free plan allows 100,000 Durable Object requests and 100,000 stored-row writes a day; on the paid plan, which the account needs once sign-in email is switched on, use past the included allowance is billed rather than refused. Twenty incoming WebSocket messages count as one request, and a sleeping room is not billed for time. A 5×5 game is about 25 calls and a few connections: a handful of requests and a few dozen writes. A finished game adds one batch of writes to the database, and each page of history reads one player's games from an index. While the account is on the free plan, if a daily limit is passed new moves fail until midnight UTC and nothing stored is lost.
 
 ## How it is checked
 
-- Unit tests for the rules and the game in `Source/shared/`.
-- `Source/tests/room.live.mjs` plays as two players against a running copy: joining, a third visitor, a call out of turn, a dropped connection, the turn clock, a full game and a rematch.
+- Unit tests for the rules and the game in `Source/shared/`, and tests of the database, the routes and the `Games` calls that run in a Workers runtime against a local D1 (`npm test` runs both).
+- `Source/tests/room.live.mjs` plays as two players against a running copy: joining, a third visitor, a call out of turn, a dropped connection, the turn clock, a full game, a rematch, and the record each game leaves, including one whose database write fails and is retried.
 - A game by hand in two browsers before a release.

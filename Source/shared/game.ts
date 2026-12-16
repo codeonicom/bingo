@@ -30,6 +30,12 @@ export interface PlayerAccount {
   id: string;
   kind: AccountKind;
   handle: string | null;
+  /**
+   * When the ticket these details came from was issued, in milliseconds. It orders them against other
+   * sightings of the same account, so a game finishing after a rename does not put the old name back.
+   * Never sent to a browser. A room saved earlier lacks it.
+   */
+  iat?: number;
 }
 
 export interface Player {
@@ -67,6 +73,8 @@ export interface Game {
   deadline: number | null;
   result: Result | null;
   round: number;
+  /** When both seats were first filled in this round, in milliseconds since 1970. Optional so a room saved earlier still reads. */
+  startedAt?: number | null;
 }
 
 /** Checks what a browser sent when asking for a room, and fills in what it left out. */
@@ -113,6 +121,7 @@ function otherSeat(seat: Seat): Seat {
 function startWhenReady(game: Game, now: number, random: Random): void {
   const [first, second] = game.players;
   if (!first || !second) return;
+  game.startedAt ??= now;
   if (!first.board || !second.board) {
     game.phase = 'placing';
     return;
@@ -127,7 +136,7 @@ function startWhenReady(game: Game, now: number, random: Random): void {
 
 /**
  * Seats a player. Returns the seat, or an error when the room is full. Rules, in order:
- *  1. Same account id: that account's seat, from any browser. The stored account is refreshed.
+ *  1. Same account id: that account's seat, from any browser. The stored account and name are refreshed by a ticket that is not older.
  *  2. `mergedFrom` (a guest merged into a full account): the seat of the old id moves to the new account.
  *  3. Same browser key: that seat. A seat with no account takes the one given; an account it has is kept.
  *  4. Otherwise the free seat, holding the account (if any); with none free, the room is full.
@@ -146,9 +155,16 @@ export function join(
   // The latest device that proved the account takes over the seat's key. It must be able to
   // reconnect without a ticket when the CodeOni Passport is briefly unreachable; otherwise one
   // network blip would lock the player out ("full"). Not when the other seat holds that key.
+  // The account and name are replaced only by a ticket issued no earlier than the one they came from, so a
+  // stale tab with an older ticket cannot put an old name or username back. A seat moving to another
+  // account (a merge) is always replaced. The name is the ticket's own name when the room has one,
+  // cleaned as when a seat is made; an account holder's typed name is never used.
   const claim = (seat: number): Seat => {
     const player = game.players[seat]!;
-    player.account = account;
+    if (account && (player.account?.id !== account.id || (account.iat ?? 0) >= (player.account?.iat ?? 0))) {
+      player.account = account;
+      player.name = cleanName(name, seat as Seat);
+    }
     if (game.players[seat === 0 ? 1 : 0]?.key !== key) player.key = key;
     return seat as Seat;
   };
@@ -273,6 +289,7 @@ export function rematch(game: Game, seat: Seat, now: number, random: Random = Ma
   game.calledBy = [];
   game.result = null;
   game.round += 1;
+  game.startedAt = null;
   game.firstTurn = otherSeat(game.firstTurn);
   startWhenReady(game, now, random);
   return null;

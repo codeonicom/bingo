@@ -1,22 +1,31 @@
-// The server. It runs on Cloudflare as a Worker and answers two addresses;
+// The server. It runs on Cloudflare as a Worker and answers the addresses below;
 // every other address is a file of the app, which Cloudflare serves itself
-// (see "assets" in wrangler.jsonc). Both routes first check the Origin, so only
+// (see "assets" in wrangler.jsonc). Every route first checks the Origin, so only
 // the game's own page (or a local one while developing) can use them.
 //
 //   POST /api/rooms                 makes a room and replies with its code
 //   GET  /api/rooms/CODE/socket     opens the live connection to that room
+//   GET  /api/me                    the signed-in player's stats (api.ts)
+//   GET  /api/me/games?before=MS    their games, newest first, 20 at a time
+//   GET  /api/players/HANDLE        a full account's public profile
+//   POST /api/games/computer        a finished game against the computer, to be counted (api.ts)
+//   POST /api/rooms/CODE/fail-next-record   local copies only: the live test makes a record write fail
 //
 // A room is a Durable Object (room.ts): one small server per game that both
 // players reach by the room's code, wherever they are.
 import { readSettings } from '../shared/game';
+import { apiRoute } from './api';
 import { originAllowed } from './origins';
 import type { Room } from './room';
 
 export { Room } from './room';
+export { Games } from './passport-calls';
 
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
   TICKET_PUBLIC_KEY?: string;
+  // Game records. Previews have no database, so it is optional and nothing is recorded without it.
+  DB?: D1Database;
 }
 
 // Letters and digits that are hard to mix up when read aloud or typed: no i, l, o, 0 or 1.
@@ -52,7 +61,19 @@ export default {
       return Response.json({ error: 'This address is not allowed to use the game.' }, { status: 403 });
     }
 
+    const history = await apiRoute(request, env);
+    if (history) return history;
+
     if (pathname === '/api/rooms' && request.method === 'POST') return createRoom(request, env);
+
+    const failing = pathname.match(/^\/api\/rooms\/([a-z0-9]{6})\/fail-next-record$/);
+    if (failing && request.method === 'POST') {
+      if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(request.url).hostname)) return Response.json({ error: 'Not found.' }, { status: 404 });
+      const body = (await request.json().catch(() => null)) as { mode?: unknown } | null;
+      if (body?.mode !== 'before' && body?.mode !== 'after') return Response.json({ error: 'The mode is before or after.' }, { status: 400 });
+      const stored = await roomFor(env, failing[1]).failNextRecord(body.mode);
+      return stored ? Response.json({ ok: true }) : Response.json({ error: 'There is no game with that code.' }, { status: 404 });
+    }
 
     const socket = pathname.match(/^\/api\/rooms\/([a-z0-9]{6})\/socket$/);
     if (socket && request.method === 'GET') return roomFor(env, socket[1]).fetch(request);
