@@ -57,5 +57,5 @@ export function useSoloRoom(name: string) {
     [game, view]
   );
 
-  return { state, connection: 'open' as Connection, problem, clockAhead: 0, send, banned: false };
+  return { state, connection: 'open' as Connection, problem, clockAhead: 0, send, banned: false, recordingExpected: false };
 }

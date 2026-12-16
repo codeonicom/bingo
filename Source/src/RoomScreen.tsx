@@ -76,7 +76,7 @@ const CONNECTION_PROBLEMS: Partial<Record<Connection, string>> = {
 };
 
 function Room({ room, code, onLeave }: { room: ReturnType<typeof useRoom>; code: string; onLeave: () => void }) {
-  const { state, connection, problem, clockAhead, send, banned } = room;
+  const { state, connection, problem, clockAhead, send, banned, recordingExpected } = room;
 
   const stopped = CONNECTION_PROBLEMS[connection];
   if (stopped) {
@@ -94,7 +94,7 @@ function Room({ room, code, onLeave }: { room: ReturnType<typeof useRoom>; code:
   const me = state.players[state.you]!;
   const them = state.players[state.you === 0 ? 1 : 0];
   const theirName = them?.name ?? 'the other player';
-  const notice = noticeKind({ seatAccount: state.players[state.you]!.account, banned }, accountsAddress(location.hostname));
+  const notice = noticeKind({ expected: recordingExpected, seatAccount: state.players[state.you]!.account, banned }, accountsAddress(location.hostname));
   const calls: Call[] = state.called.map((number, order) => ({ number, mine: state.calledBy[order] === state.you }));
   const lastCall = calls[calls.length - 1];
 

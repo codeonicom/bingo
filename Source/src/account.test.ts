@@ -138,10 +138,12 @@ describe('nextKnown', () => {
 
 describe('noticeKind', () => {
   const seated = { kind: 'full' as const, handle: 'ann' };
-  it('says nothing where there is no accounts service', () => expect(noticeKind({ seatAccount: null, banned: false }, null)).toBe('none'));
-  it('says nothing when the seat has an account, even after a failed reconnect', () => expect(noticeKind({ seatAccount: seated, banned: false }, 'https://a')).toBe('none'));
-  it('says the service was not reached when the seat has no account and a service exists', () => expect(noticeKind({ seatAccount: null, banned: false }, 'https://a')).toBe('unreached'));
-  it('says the account cannot be used when banned', () => expect(noticeKind({ seatAccount: null, banned: true }, 'https://a')).toBe('banned'));
+  it('says nothing in a game that is never recorded (against the computer), even with a service and no seat account', () =>
+    expect(noticeKind({ expected: false, seatAccount: null, banned: false }, 'https://a')).toBe('none'));
+  it('says nothing where there is no accounts service', () => expect(noticeKind({ expected: true, seatAccount: null, banned: false }, null)).toBe('none'));
+  it('says nothing when the seat has an account, even after a failed reconnect', () => expect(noticeKind({ expected: true, seatAccount: seated, banned: false }, 'https://a')).toBe('none'));
+  it('says the service was not reached when the seat has no account and a service exists', () => expect(noticeKind({ expected: true, seatAccount: null, banned: false }, 'https://a')).toBe('unreached'));
+  it('says the account cannot be used when banned', () => expect(noticeKind({ expected: true, seatAccount: null, banned: true }, 'https://a')).toBe('banned'));
 });
 
 describe('joinMessage', () => {

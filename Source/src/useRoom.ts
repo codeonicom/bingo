@@ -85,5 +85,5 @@ export function useRoom(code: string, name: string) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
   }, []);
 
-  return { state, connection, problem, clockAhead, send, banned };
+  return { state, connection, problem, clockAhead, send, banned, recordingExpected: true };
 }

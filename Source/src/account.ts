@@ -46,11 +46,11 @@ export function nextKnown(previous: Known, incoming: Known): Known {
 }
 
 /**
- * Which notice a game shows. A game is unrecorded when the player's own seat holds no account,
+ * Which notice a game shows. None when no recording is expected (a game against the computer). A game is unrecorded when the player's own seat holds no account,
  * whatever the latest lookup said. None where no accounts service exists (a preview).
  */
-export function noticeKind(room: { seatAccount: object | null; banned: boolean }, accounts: string | null): 'none' | 'unreached' | 'banned' {
-  if (room.seatAccount !== null || accounts === null) return 'none';
+export function noticeKind(room: { expected: boolean; seatAccount: object | null; banned: boolean }, accounts: string | null): 'none' | 'unreached' | 'banned' {
+  if (!room.expected || room.seatAccount !== null || accounts === null) return 'none';
   return room.banned ? 'banned' : 'unreached';
 }
 
