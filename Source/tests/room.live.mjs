@@ -189,7 +189,9 @@ step('with hand-placed boards the game starts once both are in');
   for (const p of [tAnn, tBob, bobAgain]) p.socket.close();
 
   const good = await signTestTicket({ sub: 'live-eve', kind: 'full', name: 'Eve', handle: 'eve' });
-  const tampered = good.slice(0, -1) + (good.endsWith('A') ? 'B' : 'A');
+  // Change a character in the middle of the signature: the last one carries only padding bits.
+  const middle = good.lastIndexOf('.') + 1 + 40; // inside the 86-character signature
+  const tampered = good.slice(0, middle) + (good[middle] === 'A' ? 'B' : 'A') + good.slice(middle + 1);
   const expired = await signTestTicket({ sub: 'live-eve', kind: 'full', name: 'Eve', handle: 'eve' }, { expiresIn: -1 });
   for (const ticket of [tampered, expired]) {
     const fresh = await makeRoom();

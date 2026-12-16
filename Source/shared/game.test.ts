@@ -385,9 +385,48 @@ describe('accounts', () => {
       const other = { id: 'f-2', kind: 'full' as const, handle: 'bob' };
       join(game, 'key-a', 'Ann', NOW, Math.random, full);
       join(game, 'key-b', 'Bob', NOW, Math.random, other);
-      join(game, 'key-a', 'Ann', NOW, Math.random, other);
-      join(game, 'key-b', 'Bob', NOW, Math.random, full, 'f-2');
+      expect(join(game, 'key-a', 'Ann', NOW, Math.random, other)).toBe(1);
+      expect(join(game, 'key-b', 'Bob', NOW, Math.random, full, 'f-2')).toBe(0);
       expect(game.players.map((p) => p!.account!.id)).toEqual(['f-1', 'f-2']);
+    });
+    it('moves the seat key to the latest device that proved the account (rule 1)', () => {
+      const game = fresh();
+      join(game, 'key-a', 'Ann', NOW, Math.random, full);
+      join(game, 'key-b', 'Bob', NOW);
+      expect(join(game, 'key-new', 'Ann', NOW, Math.random, full)).toBe(0);
+      expect(game.players[0]!.key).toBe('key-new');
+      expect(game.players[1]!.key).toBe('key-b');
+    });
+    it('moves the seat key on a merge too (rule 2)', () => {
+      const game = fresh();
+      join(game, 'key-a', 'Ann', NOW, Math.random, { id: 'g-1', kind: 'guest', handle: null });
+      join(game, 'key-b', 'Bob', NOW);
+      expect(join(game, 'key-c', 'Ann', NOW, Math.random, full, 'g-1')).toBe(0);
+      expect(game.players[0]!.key).toBe('key-c');
+    });
+    it('does not move the key when the other seat already holds it', () => {
+      const game = fresh();
+      join(game, 'key-a', 'Ann', NOW, Math.random, full);
+      join(game, 'key-b', 'Bob', NOW);
+      expect(join(game, 'key-b', 'Ann', NOW, Math.random, full)).toBe(0);
+      expect(game.players.map((p) => p!.key)).toEqual(['key-a', 'key-b']);
+    });
+    it('lets the new key back in without a ticket and turns the old key away', () => {
+      const game = fresh();
+      join(game, 'key-a', 'Ann', NOW, Math.random, full);
+      join(game, 'key-b', 'Bob', NOW);
+      join(game, 'key-new', 'Ann', NOW, Math.random, full);
+      expect(join(game, 'key-new', 'Ann', NOW)).toBe(0);
+      expect(join(game, 'key-a', 'Ann', NOW)).toBe('This game already has two players.');
+    });
+    it('answers to the account before the browser key (rule 1 beats rule 3)', () => {
+      const game = fresh();
+      join(game, 'key-a', 'Ann', NOW);
+      join(game, 'key-b', 'Bob', NOW, Math.random, full);
+      expect(join(game, 'key-a', 'Bob', NOW, Math.random, full)).toBe(1);
+      expect(game.players[0]!.key).toBe('key-a');
+      expect(game.players[0]!.account).toBeNull();
+      expect(game.players[1]!.key).toBe('key-b'); // seat 0 holds key-a, so seat 1's key stays
     });
     it('lets a different account sit in the seat of a browser key that holds another account (the brief\'s rule 3)', () => {
       // Presenting X's browser key with account Y returns X's seat; the seat keeps X. A concern, pinned as built.

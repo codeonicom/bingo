@@ -34,8 +34,8 @@ export function RoomScreen({ code, onLeave }: { code: string; onLeave: () => voi
 
 /** A game against the computer. It needs no room on the server. */
 export function SoloScreen({ onLeave }: { onLeave: () => void }) {
-  const { known, looked } = useAccount();
-  if (!looked) return <p className="status">Connecting…</p>;
+  // Never waits on the accounts service: a name already known may be used, the stored name otherwise.
+  const { known } = useAccount();
   return <Solo name={fullAccount(known)?.name ?? (myName() || 'Player')} onLeave={onLeave} />;
 }
 
@@ -76,7 +76,7 @@ const CONNECTION_PROBLEMS: Partial<Record<Connection, string>> = {
 };
 
 function Room({ room, code, onLeave }: { room: ReturnType<typeof useRoom>; code: string; onLeave: () => void }) {
-  const { state, connection, problem, clockAhead, send, unrecorded, banned } = room;
+  const { state, connection, problem, clockAhead, send, banned } = room;
 
   const stopped = CONNECTION_PROBLEMS[connection];
   if (stopped) {
@@ -94,7 +94,7 @@ function Room({ room, code, onLeave }: { room: ReturnType<typeof useRoom>; code:
   const me = state.players[state.you]!;
   const them = state.players[state.you === 0 ? 1 : 0];
   const theirName = them?.name ?? 'the other player';
-  const notice = noticeKind({ unrecorded, banned }, accountsAddress(location.hostname));
+  const notice = noticeKind({ seatAccount: state.players[state.you]!.account, banned }, accountsAddress(location.hostname));
   const calls: Call[] = state.called.map((number, order) => ({ number, mine: state.calledBy[order] === state.you }));
   const lastCall = calls[calls.length - 1];
 

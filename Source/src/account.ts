@@ -5,6 +5,8 @@
 // be reached, the game goes ahead and simply is not recorded. A ticket is kept in memory only,
 // never in storage, the address or a log.
 
+import type { ClientMessage } from '../shared/messages';
+
 export interface TicketAccount {
   id: string;
   kind: 'guest' | 'full';
@@ -43,10 +45,19 @@ export function nextKnown(previous: Known, incoming: Known): Known {
   return incoming === null ? previous : incoming;
 }
 
-/** Which notice a game shows: none where no accounts service exists (a preview), or when it is recorded. */
-export function noticeKind(room: { unrecorded: boolean; banned: boolean }, accounts: string | null): 'none' | 'unreached' | 'banned' {
-  if (!room.unrecorded || accounts === null) return 'none';
+/**
+ * Which notice a game shows. A game is unrecorded when the player's own seat holds no account,
+ * whatever the latest lookup said. None where no accounts service exists (a preview).
+ */
+export function noticeKind(room: { seatAccount: object | null; banned: boolean }, accounts: string | null): 'none' | 'unreached' | 'banned' {
+  if (room.seatAccount !== null || accounts === null) return 'none';
   return room.banned ? 'banned' : 'unreached';
+}
+
+/** The join message: the ticket goes along only when there is one (not when unreachable, nobody, or banned). */
+export function joinMessage(name: string, secret: string, reply: Known): ClientMessage {
+  const ticket = reply && !isBanned(reply) ? reply.ticket : null;
+  return { type: 'join', name, secret, ...(ticket ? { ticket } : {}) };
 }
 
 const AUDIENCE = 'bingo';

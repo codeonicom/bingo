@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { accountLink, accountsAddress, forgetTickets, getTicket, nextKnown, noticeKind, onAccountChange, ticketStillGood } from './account';
+import { accountLink, accountsAddress, forgetTickets, getTicket, joinMessage, nextKnown, noticeKind, onAccountChange, ticketStillGood } from './account';
 
 const ANN = { id: 'a1', kind: 'guest' as const, name: 'Ann', handle: null };
 const okReply = (account: object | null = ANN, ticket: string | null = 'tkt', expires: number | null = 600_000) =>
@@ -137,8 +137,22 @@ describe('nextKnown', () => {
 });
 
 describe('noticeKind', () => {
-  it('says nothing where there is no accounts service', () => expect(noticeKind({ unrecorded: true, banned: false }, null)).toBe('none'));
-  it('says nothing when the game is recorded', () => expect(noticeKind({ unrecorded: false, banned: false }, 'https://a')).toBe('none'));
-  it('says the service could not be reached when one exists but failed', () => expect(noticeKind({ unrecorded: true, banned: false }, 'https://a')).toBe('unreached'));
-  it('says the account cannot be used when banned', () => expect(noticeKind({ unrecorded: true, banned: true }, 'https://a')).toBe('banned'));
+  const seated = { kind: 'full' as const, handle: 'ann' };
+  it('says nothing where there is no accounts service', () => expect(noticeKind({ seatAccount: null, banned: false }, null)).toBe('none'));
+  it('says nothing when the seat has an account, even after a failed reconnect', () => expect(noticeKind({ seatAccount: seated, banned: false }, 'https://a')).toBe('none'));
+  it('says the service was not reached when the seat has no account and a service exists', () => expect(noticeKind({ seatAccount: null, banned: false }, 'https://a')).toBe('unreached'));
+  it('says the account cannot be used when banned', () => expect(noticeKind({ seatAccount: null, banned: true }, 'https://a')).toBe('banned'));
+});
+
+describe('joinMessage', () => {
+  const account = { id: 'a1', kind: 'full' as const, name: 'Ann', handle: 'ann' };
+  it('has no ticket key when unreachable, nobody, or banned', () => {
+    for (const reply of [null, { ticket: null, expires: null, account: null }, { banned: true as const }]) {
+      const message = joinMessage('Ann', 's', reply);
+      expect(message).toEqual({ type: 'join', name: 'Ann', secret: 's' });
+      expect('ticket' in message).toBe(false);
+    }
+  });
+  it('carries the ticket when there is one', () =>
+    expect(joinMessage('Ann', 's', { ticket: 'tkt', expires: 1, account })).toEqual({ type: 'join', name: 'Ann', secret: 's', ticket: 'tkt' }));
 });
