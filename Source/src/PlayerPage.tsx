@@ -1,9 +1,9 @@
 // /u/HANDLE: a full account's public profile. Overall numbers only; the game list is private to its owner.
 // A viewer with an account also sees how they have done against this player.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ProfileReply } from '../shared/history';
 import { isBanned } from './account';
-import { fetchProfile } from './history';
+import { fetchProfile, whoIsSignedIn } from './history';
 import { Link } from './Link';
 import { StatsBlocks } from './StatsBlocks';
 import { useAccount } from './WhoAmI';
@@ -14,19 +14,23 @@ export function PlayerPage({ handle }: { handle: string }) {
   const { known, looked } = useAccount();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const ticket = known && !isBanned(known) ? known.ticket : null;
+  // A renewed ticket for the same viewer must not reload the page, so the load reads the latest ticket from here.
+  const latest = useRef(ticket);
+  latest.current = ticket;
+  const who = whoIsSignedIn(known);
 
   useEffect(() => {
     // Wait for the first look at who is viewing, so head-to-head is not missed.
     if (!looked) return;
     let current = true;
     setLoad({ state: 'loading' });
-    void fetchProfile(handle, ticket).then((found) => {
+    void fetchProfile(handle, latest.current).then((found) => {
       if (current) setLoad(found === null ? { state: 'failed' } : found === 'missing' ? { state: 'missing' } : { state: 'ready', profile: found });
     });
     return () => {
       current = false;
     };
-  }, [handle, ticket, looked]);
+  }, [handle, who, looked]);
 
   if (load.state === 'loading') return <p className="status">Loading…</p>;
   if (load.state === 'missing') {

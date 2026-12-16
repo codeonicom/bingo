@@ -9,7 +9,7 @@ import { Board } from './Board';
 import { StatsBlocks } from './StatsBlocks';
 import { useAccount } from './WhoAmI';
 
-type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; me: MeReply; games: HistoryGame[]; next: number | null };
+type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; owner: string; me: MeReply; games: HistoryGame[]; next: number | null };
 
 const date = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -65,20 +65,24 @@ function Game({ game }: { game: HistoryGame }) {
 
 export function MyGames() {
   const { known, looked } = useAccount();
-  const [load, setLoad] = useState<Load>({ state: 'loading' });
+  const [loaded, setLoad] = useState<Load>({ state: 'loading' });
   const [more, setMore] = useState<'idle' | 'busy' | 'failed'>('idle');
   const ticket = known && !isBanned(known) ? known.ticket : null;
   // A renewed ticket for the same player must not reload the list, so the load reads the latest ticket from here.
   const latest = useRef(ticket);
   latest.current = ticket;
   const who = whoIsSignedIn(known);
+  // A list loaded for another player is never shown, not even for the moment before the new one starts loading.
+  const load: Load = loaded.state === 'ready' && loaded.owner !== who ? { state: 'loading' } : loaded;
 
   useEffect(() => {
     const ticket = latest.current;
+    setLoad({ state: 'loading' });
+    setMore('idle');
     if (!who || !ticket) return;
     let current = true;
     void Promise.all([fetchMine(ticket), fetchGames(ticket, null)]).then(([me, page]) => {
-      if (current) setLoad(me && page ? { state: 'ready', me, games: page.games, next: page.next } : { state: 'failed' });
+      if (current) setLoad(me && page ? { state: 'ready', owner: who, me, games: page.games, next: page.next } : { state: 'failed' });
     });
     return () => {
       current = false;
@@ -91,7 +95,7 @@ export function MyGames() {
     const fresh = await getTicket(false);
     const page: GamesPage | null = fresh && !isBanned(fresh) && fresh.ticket ? await fetchGames(fresh.ticket, before) : null;
     if (!page) return setMore('failed');
-    setLoad((was) => (was.state === 'ready' ? { ...was, games: [...was.games, ...page.games], next: page.next } : was));
+    setLoad((was) => (was.state === 'ready' && was.owner === who ? { ...was, games: [...was.games, ...page.games], next: page.next } : was));
     setMore('idle');
   }
 

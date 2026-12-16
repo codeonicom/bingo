@@ -49,7 +49,7 @@ What is kept is listed in the README ("What it keeps"). This is how it is read a
 | `GET /api/players/HANDLE` | A full account's public profile: overall numbers only, and, if the viewer has an account, their record against that player. Guests have no profile. |
 | `POST /api/games/computer` | A finished game against the computer, played in the browser. The server checks that the boards and calls make a game that could have been played, and keeps at most 60 a hour per account. |
 
-Any visit to `/api/me` or `/api/me/games`, and each computer report, also notes the player's latest name and username, and follows a merge the ticket names. A game between two seats that turn out to be one account (a guest later merged into the full account it played) is left out of stats and history.
+Any visit to `/api/me` or `/api/me/games`, and each computer report, also notes the player's latest name and username, and follows a merge the ticket names. A game between two seats that turn out to be one account (a guest later merged into the full account it played) is left out of stats and history. A history shows each opponent as they were in that game: a guest who later became a full account stays "Name (guest)", with no username or link. The name a finished game leaves behind is dated by the ticket the room saw when the player joined, not by the game, so a game that ends after a rename never puts the old name back.
 
 **The `Games` calls.** `Games` (`Source/worker/passport-calls.ts`) is a second entrypoint of the Worker. Only Workers on the same Cloudflare account that hold a service binding to it can call it; it has no public address. Each call can be repeated, and the second time changes nothing, because the CodeOni Passport retries until it hears back.
 
