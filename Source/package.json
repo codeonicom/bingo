@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "test": "vitest run",
+    "test": "vitest run && vitest run --config vitest.workers.config.ts",
     "typecheck": "tsc -b"
   },
   "dependencies": {
@@ -15,12 +15,13 @@
     "react-dom": "^19.2.4"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.12.1",
     "@cloudflare/workers-types": "^4.20260601.0",
     "@types/react": "^19.2.10",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.2",
     "typescript": "^5.9.3",
     "vite": "^7.3.1",
-    "vitest": "^4.0.18"
+    "vitest": "^4.1.12"
   }
 }
