@@ -9,8 +9,8 @@ const db = env.DB!;
 const count = async (sql: string, ...args: unknown[]) => (await db.prepare(sql).bind(...args).first<number>('n'))!;
 
 /** Ann (full, f-1, @ann) wins against Bob (guest, g-1); ids and names can be swapped per test. */
-function record(o: { fullId?: string; guestId?: string; finishedAt?: number; annName?: string; bobAccount?: PlayerAccount | null } = {}): GameRecord {
-  const ann: PlayerAccount = { id: o.fullId ?? 'f-1', kind: 'full', handle: 'ann' };
+function record(o: { fullId?: string; guestId?: string; finishedAt?: number; annName?: string; annHandle?: string; annIat?: number; bobAccount?: PlayerAccount | null } = {}): GameRecord {
+  const ann: PlayerAccount = { id: o.fullId ?? 'f-1', kind: 'full', handle: o.annHandle ?? 'ann', ...(o.annIat === undefined ? {} : { iat: o.annIat }) };
   const bob: PlayerAccount | null = o.bobAccount === undefined ? { id: o.guestId ?? 'g-1', kind: 'guest', handle: null } : o.bobAccount;
   const board = Array.from({ length: 25 }, (_, i) => i + 1);
   return {
@@ -54,10 +54,32 @@ describe('writing a record', () => {
     expect(await count("SELECT COUNT(*) AS n FROM players WHERE account_id IN ('f-3', 'gone-abc')")).toBe(0);
   });
 
-  it('keeps the newest name for a player, and an older record does not overwrite it', async () => {
-    await writeRecord(db, record({ fullId: 'f-4', guestId: 'g-4', finishedAt: T + 10, annName: 'Ann2' }));
-    await writeRecord(db, record({ fullId: 'f-4', guestId: 'g-4', finishedAt: T, annName: 'Ann' }));
-    expect(await db.prepare("SELECT name, handle, kind, updated FROM players WHERE account_id = 'f-4'").first()).toEqual({ name: 'Ann2', handle: 'ann', kind: 'full', updated: T + 10 });
+  // The room took the name and username from a ticket when the player joined; a game can finish long after a rename.
+  const player = (id: string) => db.prepare('SELECT name, handle, kind, updated FROM players WHERE account_id = ?').bind(id).first();
+  const seen = (id: string, name: string, handle: string, at: number) =>
+    db.prepare("INSERT INTO players (account_id, kind, name, handle, updated) VALUES (?, 'full', ?, ?, ?)").bind(id, name, handle, at).run();
+
+  it('does not put an old name back when the record carries an older ticket than the one seen', async () => {
+    await seen('f-4', 'Ann New', 'annnew', T + 20);
+    await writeRecord(db, record({ fullId: 'f-4', guestId: 'g-4', finishedAt: T + 99, annIat: T + 10 }));
+    expect(await player('f-4')).toEqual({ name: 'Ann New', handle: 'annnew', kind: 'full', updated: T + 20 });
+  });
+
+  it('takes the details of a record whose ticket is newer', async () => {
+    await seen('f-6', 'Ann', 'ann', T);
+    await writeRecord(db, record({ fullId: 'f-6', guestId: 'g-6', annName: 'Ann2', annHandle: 'ann2', annIat: T + 10 }));
+    expect(await player('f-6')).toEqual({ name: 'Ann2', handle: 'ann2', kind: 'full', updated: T + 10 });
+  });
+
+  it('leaves an existing player alone when the record has no ticket time', async () => {
+    await seen('f-7', 'Ann New', 'annnew', T);
+    await writeRecord(db, record({ fullId: 'f-7', guestId: 'g-7', finishedAt: T + 99 }));
+    expect(await player('f-7')).toEqual({ name: 'Ann New', handle: 'annnew', kind: 'full', updated: T });
+  });
+
+  it('adds a missing player even with no ticket time, so any ticket can improve it later', async () => {
+    await writeRecord(db, record({ fullId: 'f-8', guestId: 'g-8', finishedAt: T + 99 }));
+    expect(await player('f-8')).toEqual({ name: 'Ann', handle: 'ann', kind: 'full', updated: 0 });
   });
 
   it('keeps a seat with no account by name only', async () => {

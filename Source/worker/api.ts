@@ -73,7 +73,7 @@ async function computerGame(request: Request, env: Env, db: D1Database): Promise
   if (!claims) return reply({ error: 'Play a game or sign in first.' }, 401);
 
   const now = Date.now();
-  const checked = checkComputerReport(input, { account: { id: claims.sub, kind: claims.kind, handle: claims.handle }, name: claims.name }, now);
+  const checked = checkComputerReport(input, { account: { id: claims.sub, kind: claims.kind, handle: claims.handle, iat: claims.iat * 1000 }, name: claims.name }, now);
   if (typeof checked === 'string') return reply({ error: checked }, 400);
 
   const recent = await db

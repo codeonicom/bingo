@@ -127,6 +127,18 @@ describe('history', () => {
     expect(games.map((g) => [g.opponent.name, g.opponent.kind, g.opponent.handle])).toEqual([['Dee Now', 'full', 'api_dee'], ['Dee Then', 'full', 'api_dee']]);
   });
 
+  it('shows an opponent as they were in that game: a guest who later became a full account has no handle or link', async () => {
+    const hal = { id: 'api-hal', kind: 'full', name: 'Hal', handle: 'api_hal' } as const;
+    const gus = { id: 'api-gust', kind: 'guest', name: 'Gus' } as const;
+    const gusFull = { id: 'api-gustfull', kind: 'full', name: 'Gus', handle: 'api_gust' } as const;
+    await play(hal, gus, { at: T + 300 });
+    await play(hal, gusFull, { at: T + 400 });
+    await mergeAccount(db, 'api-gust', 'api-gustfull');
+    const ticket = await signTicket({ sub: 'api-hal', kind: 'full', name: 'Hal', handle: 'api_hal' });
+    const games = (await (await get('/api/me/games', ticket)).json<GamesPage>()).games;
+    expect(games.map((g) => [g.opponent.name, g.opponent.kind, g.opponent.handle])).toEqual([['Gus', 'full', 'api_gust'], ['Gus', 'guest', null]]);
+  });
+
   it('names a forgotten opponent by what they were', async () => {
     const cat = { id: 'api-cat', kind: 'full', name: 'Cat', handle: 'api_cat' } as const;
     const dan = { id: 'api-dan', kind: 'guest', name: 'Dan' } as const;
@@ -149,28 +161,47 @@ describe('history', () => {
   });
 });
 
+describe('the test hook', () => {
+  it('is refused on the live address, with the live page as its origin', async () => {
+    const ask = (host: string) =>
+      worker.fetch(new Request(host + '/api/rooms/abcdef/fail-next-record', { method: 'POST', body: JSON.stringify({ mode: 'before' }), headers: { Origin: host } }), env as unknown as Env);
+    const live = await ask('https://bingo.codeoni.com');
+    expect(live.status).toBe(404);
+    expect(await live.json()).toEqual({ error: 'Not found.' });
+    expect((await ask('https://abc.workers.dev')).status).toBe(404);
+  });
+});
+
 describe('profiles', () => {
+  // Seeded here, so the test does not depend on what an earlier test wrote.
+  const pann = { id: 'api-pann', kind: 'full', name: 'Ann', handle: 'api_pann' } as const;
+  const pbob = { id: 'api-pbob', kind: 'guest', name: 'Bob' } as const;
+
   it("shows a full account's profile to anyone, with head-to-head only for a viewer who has played them", async () => {
-    const anyone = await get('/api/players/API_ANN');
+    await play(pann, pbob, { at: T + 1, winner: 0 });
+    await play(pann, pbob, { at: T + 2, winner: 0 });
+    await play(pann, pbob, { at: T + 3, winner: 1 });
+    const anyone = await get('/api/players/API_PANN');
     expect(anyone.status).toBe(200);
     const profile = await anyone.json<ProfileReply>();
     expect(profile.headToHead).toBeNull();
-    expect(profile.player).toEqual({ name: 'Ann', handle: 'api_ann' });
+    expect(profile.player).toEqual({ name: 'Ann', handle: 'api_pann' });
     expect(profile.people.played).toBe(3);
-    expect(JSON.stringify(profile)).not.toMatch(/api-ann|"games"|called/);
-    const bobTicket = await signTicket({ sub: 'api-bob', kind: 'guest', name: 'Bob' });
-    expect((await (await get('/api/players/api_ann', bobTicket)).json<ProfileReply>()).headToHead).toEqual({ wins: 1, losses: 2, draws: 0 });
-    const annTicket = await signTicket({ sub: 'api-ann', kind: 'full', name: 'Ann', handle: 'api_ann' });
-    expect((await (await get('/api/players/api_ann', annTicket)).json<ProfileReply>()).headToHead).toBeNull();
+    expect(JSON.stringify(profile)).not.toMatch(/api-pann|"games"|called/);
+    const bobTicket = await signTicket({ sub: 'api-pbob', kind: 'guest', name: 'Bob' });
+    expect((await (await get('/api/players/api_pann', bobTicket)).json<ProfileReply>()).headToHead).toEqual({ wins: 1, losses: 2, draws: 0 });
+    const annTicket = await signTicket({ sub: 'api-pann', kind: 'full', name: 'Ann', handle: 'api_pann' });
+    expect((await (await get('/api/players/api_pann', annTicket)).json<ProfileReply>()).headToHead).toBeNull();
     expect((await get('/api/players/nobody_here')).status).toBe(404);
   });
 
   it('counts head-to-head without abandoned games', async () => {
-    const gus = { id: 'api-gus', kind: 'guest', name: 'Gus' } as const;
-    await play(gus, ann, { at: T + 300, winner: 0 });
-    await play(gus, ann, { at: T + 301, winner: 0, reason: 'abandoned' });
-    const ticket = await signTicket({ sub: 'api-gus', kind: 'guest', name: 'Gus' });
-    const record = (await (await get('/api/players/api_ann', ticket)).json<ProfileReply>()).headToHead;
+    const host = { id: 'api-host', kind: 'full', name: 'Host', handle: 'api_host' } as const;
+    const visitor = { id: 'api-visitor', kind: 'guest', name: 'Visitor' } as const;
+    await play(visitor, host, { at: T + 300, winner: 0 });
+    await play(visitor, host, { at: T + 301, winner: 0, reason: 'abandoned' });
+    const ticket = await signTicket({ sub: 'api-visitor', kind: 'guest', name: 'Visitor' });
+    const record = (await (await get('/api/players/api_host', ticket)).json<ProfileReply>()).headToHead;
     expect(record).toEqual({ wins: 1, losses: 0, draws: 0 });
   });
 

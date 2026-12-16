@@ -11,7 +11,6 @@ export const GONE_PREFIX = 'gone-';
 const mapped = (n: number) => `CASE WHEN EXISTS (SELECT 1 FROM merged WHERE from_id = ?${n}) THEN (SELECT to_id FROM merged WHERE from_id = ?${n}) ELSE ?${n} END`;
 
 export async function writeRecord(db: D1Database, record: GameRecord): Promise<void> {
-  const [first, second] = record.seats;
   const statements = [
     db
       .prepare('INSERT OR IGNORE INTO games (id, started_at, finished_at, mode, word, fill, reason, winner_seat, calls, called) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -32,7 +31,11 @@ export async function writeRecord(db: D1Database, record: GameRecord): Promise<v
 
   // The name last seen for an account, so a profile can be found by username. An id that
   // was merged or forgotten gets no row: its old name must not overwrite the one it moved to.
-  for (const seat of [first, second]) {
+  // The details come from a ticket seen when the player joined, which may be older than a rename
+  // that has happened since. They are dated by that ticket (`iat`), not by the game, so a newer
+  // sighting wins. A record with no ticket time can add a missing row (dated 0, so any ticket
+  // improves it) but never changes an existing one.
+  for (const seat of record.seats) {
     if (!seat.account) continue;
     statements.push(
       db
@@ -40,9 +43,9 @@ export async function writeRecord(db: D1Database, record: GameRecord): Promise<v
           `INSERT INTO players (account_id, kind, name, handle, updated)
            SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM merged WHERE from_id = ?1)
            ON CONFLICT(account_id) DO UPDATE SET kind = excluded.kind, name = excluded.name, handle = excluded.handle, updated = excluded.updated
-           WHERE excluded.updated >= players.updated`
+           WHERE ?6 AND excluded.updated >= players.updated`
         )
-        .bind(seat.account.id, seat.account.kind, seat.name, seat.account.handle, record.finishedAt)
+        .bind(seat.account.id, seat.account.kind, seat.name, seat.account.handle, seat.account.iat ?? 0, seat.account.iat === undefined ? 0 : 1)
     );
   }
 

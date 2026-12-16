@@ -38,7 +38,6 @@ interface GameRow {
   opponent_id: string | null;
   opponent_account_kind: 'guest' | 'full' | null;
   opponent_name: string | null;
-  player_kind: 'guest' | 'full' | null;
   player_handle: string | null;
 }
 
@@ -46,7 +45,9 @@ function opponentOf(row: GameRow): Opponent {
   if (row.mode === 'computer') return { kind: 'computer', name: row.opponent_name, handle: null };
   if (row.opponent_id === null) return { kind: 'none', name: row.opponent_name, handle: null };
   if (row.opponent_id.startsWith(GONE_PREFIX)) return { kind: row.opponent_account_kind === 'full' ? 'deleted' : 'former_guest', name: null, handle: null };
-  const kind = row.player_kind ?? row.opponent_account_kind ?? 'guest';
+  // As they were in that game: a guest who has since become a full account stays a guest here, with
+  // no username and so no link to a profile. Only a full account of that game shows its current username.
+  const kind = row.opponent_account_kind ?? 'guest';
   return { kind, name: row.opponent_name, handle: kind === 'full' ? row.player_handle : null };
 }
 
@@ -59,7 +60,7 @@ export async function gamesPage(db: D1Database, accountId: string, before: numbe
     .prepare(
       `SELECT g.id, g.started_at, g.finished_at, g.mode, g.word, g.reason, mine.outcome, g.calls, g.called, mine.board,
               theirs.board AS opponent_board, theirs.account_id AS opponent_id, theirs.account_kind AS opponent_account_kind, theirs.name AS opponent_name,
-              p.kind AS player_kind, p.handle AS player_handle
+              p.handle AS player_handle
        FROM game_players mine
        JOIN games g ON g.id = mine.game_id
        LEFT JOIN game_players theirs ON theirs.game_id = mine.game_id AND theirs.seat = 1 - mine.seat

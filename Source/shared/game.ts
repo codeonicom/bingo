@@ -30,6 +30,12 @@ export interface PlayerAccount {
   id: string;
   kind: AccountKind;
   handle: string | null;
+  /**
+   * When the ticket these details came from was issued, in milliseconds. It orders them against other
+   * sightings of the same account, so a game finishing after a rename does not put the old name back.
+   * Never sent to a browser. A room saved earlier lacks it.
+   */
+  iat?: number;
 }
 
 export interface Player {
