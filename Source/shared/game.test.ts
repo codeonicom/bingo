@@ -264,6 +264,20 @@ describe('a rematch', () => {
   });
 });
 
+describe('start time', () => {
+  it('starts the clock when both players are seated, and again at a rematch', () => {
+    const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator' });
+    join(game, 'key-a', 'Ann', 100);
+    expect(game.startedAt ?? null).toBeNull();
+    join(game, 'key-b', 'Bob', 200);
+    expect(game.startedAt).toBe(200);
+    while (game.phase === 'playing') call(game, game.turn, inOrder(5).find((number) => !game.called.includes(number))!, 300);
+    rematch(game, 0, 900);
+    rematch(game, 1, 1000);
+    expect(game.startedAt).toBe(1000);
+  });
+});
+
 describe('what a player is told', () => {
   it('includes their own board but not the other player\'s while the game is on', () => {
     const game = started();

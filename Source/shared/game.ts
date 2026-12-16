@@ -67,6 +67,8 @@ export interface Game {
   deadline: number | null;
   result: Result | null;
   round: number;
+  /** When both seats were first filled in this round, in milliseconds since 1970. Optional so a room saved earlier still reads. */
+  startedAt?: number | null;
 }
 
 /** Checks what a browser sent when asking for a room, and fills in what it left out. */
@@ -113,6 +115,7 @@ function otherSeat(seat: Seat): Seat {
 function startWhenReady(game: Game, now: number, random: Random): void {
   const [first, second] = game.players;
   if (!first || !second) return;
+  game.startedAt ??= now;
   if (!first.board || !second.board) {
     game.phase = 'placing';
     return;
@@ -273,6 +276,7 @@ export function rematch(game: Game, seat: Seat, now: number, random: Random = Ma
   game.calledBy = [];
   game.result = null;
   game.round += 1;
+  game.startedAt = null;
   game.firstTurn = otherSeat(game.firstTurn);
   startWhenReady(game, now, random);
   return null;

@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { call, type Game, join, newGame, type PlayerAccount, type Seat } from '../shared/game';
+import { gameRecord } from './record';
+
+const full: PlayerAccount = { id: 'f-1', kind: 'full', handle: 'ann' };
+const guest: PlayerAccount = { id: 'g-1', kind: 'guest', handle: null };
+
+/** Both players seated with the given accounts and the game over, as if called through to the result. */
+function finishedGame(result: { winner: Seat | null; reason: 'win' | 'draw' | 'forfeit' }, a: PlayerAccount | null, b: PlayerAccount | null): Game {
+  const game = newGame('abc234', { word: 'BINGO', fill: 'manual', starts: 'creator' });
+  join(game, 'a', 'Ann', 100, Math.random, a);
+  join(game, 'b', 'Bob', 200, Math.random, b);
+  const board = Array.from({ length: 25 }, (_, index) => index + 1);
+  game.players[0]!.board = board;
+  game.players[1]!.board = [...board].reverse();
+  game.startedAt = 200;
+  game.called = Array.from({ length: 12 }, (_, index) => index + 1);
+  game.phase = 'finished';
+  game.result = result;
+  return game;
+}
+
+describe('a game record', () => {
+  it('records a won game for both seats', () => {
+    const game = finishedGame({ winner: 0, reason: 'win' }, full, guest);
+    expect(gameRecord(game, 'room-uid', 5000)).toEqual({
+      id: 'room-uid:1', startedAt: 200, finishedAt: 5000, mode: 'link', word: 'BINGO', fill: 'manual', reason: 'win', winnerSeat: 0, called: game.called,
+      seats: [{ account: full, name: 'Ann', outcome: 'win', board: game.players[0]!.board }, { account: guest, name: 'Bob', outcome: 'loss', board: game.players[1]!.board }]
+    });
+  });
+
+  it('records a loss on the clock as a forfeit, and a draw for both', () => {
+    expect(gameRecord(finishedGame({ winner: 1, reason: 'forfeit' }, full, guest), 'u', 1)!.seats.map((s) => s.outcome)).toEqual(['loss', 'win']);
+    const draw = gameRecord(finishedGame({ winner: null, reason: 'draw' }, full, guest), 'u', 1)!;
+    expect([draw.winnerSeat, draw.seats[0].outcome, draw.seats[1].outcome]).toEqual([null, 'draw', 'draw']);
+  });
+
+  it('records an unfinished game with both players as abandoned', () => {
+    const game = newGame('abc234', { word: 'BINGO', fill: 'manual', starts: 'creator' });
+    join(game, 'a', 'Ann', 1, Math.random, full);
+    join(game, 'b', 'Bob', 2);
+    expect(gameRecord(game, 'u', 9)).toMatchObject({ reason: 'abandoned', winnerSeat: null, seats: [{ outcome: 'abandoned', board: null }, { outcome: 'abandoned', account: null }] });
+  });
+
+  it('records an unfinished game that is being played as abandoned', () => {
+    const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator' });
+    join(game, 'a', 'Ann', 1, Math.random, full);
+    join(game, 'b', 'Bob', 2);
+    call(game, game.turn, 7, 3);
+    expect(gameRecord(game, 'u', 9)).toMatchObject({ reason: 'abandoned', winnerSeat: null, called: [7] });
+  });
+
+  it('records nothing with one player, or with no account in either seat', () => {
+    const alone = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator' });
+    join(alone, 'a', 'Ann', 1, Math.random, full);
+    expect(gameRecord(alone, 'u', 9)).toBeNull();
+    expect(gameRecord(finishedGame({ winner: 0, reason: 'win' }, null, null), 'u', 9)).toBeNull();
+  });
+
+  it('names each round apart', () => expect(gameRecord({ ...finishedGame({ winner: 0, reason: 'win' }, full, guest), round: 3 }, 'u', 9)!.id).toBe('u:3'));
+
+  it('reads a game saved before start times existed as null', () => {
+    const game = finishedGame({ winner: 0, reason: 'win' }, full, guest);
+    delete game.startedAt;
+    expect(gameRecord(game, 'u', 9)!.startedAt).toBeNull();
+  });
+});
