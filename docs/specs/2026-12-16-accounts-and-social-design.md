@@ -156,7 +156,7 @@ The research behind these choices, with sources, is in `tasks/2026-12-16-account
 |---|---|---|
 | **CodeOni Passport** | New public repo `codeonicom/codeoni-passport`, at `passport.codeoni.com`. A Worker with its own D1 database. | Guest and full accounts, sign-in, sessions, passes, profile, friends, blocks |
 | **Bingo** | This repo. Adds a D1 database, a `Lobby` Durable Object, and a link to the CodeOni Passport. | Games, ratings, activity, the lobby, the dashboard |
-| **Email** | Cloudflare Email Service, called from the accounts Worker through its email binding, sending from `sign-in@codeoni.com` (needs the Workers Paid plan) | Magic links only |
+| **Email** | Cloudflare Email Service, called from the accounts Worker through its email binding, sending from `sign-in@mail.codeoni.com` (needs the Workers Paid plan) | Magic links only |
 
 ### Identity
 
