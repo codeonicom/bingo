@@ -37,10 +37,11 @@ npm install
 npm run build
 cd ..
 cp .dev.vars.example .dev.vars
+npx wrangler d1 migrations apply bingo --local
 npx wrangler dev --port 8788 --local-upstream 127.0.0.1:8788
 ```
 
-`.dev.vars` holds the development ticket key, so a local copy accepts tickets from a local CodeOni Passport (and the live test can sign its own). `--local-upstream` makes the game see the local address rather than its live one; without it the development key is refused, and every seat falls back to the browser's secret.
+`.dev.vars` holds the development ticket key, so a local copy accepts tickets from a local CodeOni Passport (and the live test can sign its own). The migration makes the local copy of the game-record database, once; without it, games played locally cannot be recorded and the history pages report an error. `--local-upstream` makes the game see the local address rather than its live one; without it the development key is refused, and every seat falls back to the browser's secret.
 
 Then open http://127.0.0.1:8788. To play against yourself, open the game's link in a second browser, or in a private window: two tabs of the same browser count as the same player.
 
@@ -70,9 +71,11 @@ In development mode the CodeOni Passport accepts any `http://` game origin on a 
 
 ```sh
 cd Source
-npm test                    # the rules and the game
-node tests/room.live.mjs    # two players against a running copy; takes about 35 seconds
+npm test                    # two suites: the rules and the game, then the database tests, which run against a local D1
+node tests/room.live.mjs    # two players against a running copy; takes about 90 seconds
 ```
+
+The live test records games, so a local copy needs `npx wrangler d1 migrations apply bingo --local` (from the top folder) once before the first run.
 
 ## Deploy
 
@@ -84,11 +87,23 @@ This builds the app and publishes the Worker. Change the address under `routes` 
 
 ## What it sends
 
-You can play as a guest, or sign in at [passport.codeoni.com](https://passport.codeoni.com). A guest is an account made for that browser when you start or join a game. When you join, the app asks the CodeOni Passport who you are and gets a short-lived signed ticket, which it hands to the game; the game never sees your sign-in secret. If the CodeOni Passport cannot be reached, the game still works and says it is not being recorded. Opening the page asks the CodeOni Passport who you are, with its cookie; that never makes an account. The name you type is sent to the CodeOni Passport each time you open a game, so a guest account can carry it. The ticket is kept in memory only. More in the accounts [privacy notes](https://passport.codeoni.com/privacy).
+You can play as a guest, or sign in at [passport.codeoni.com](https://passport.codeoni.com). A guest is an account made for that browser when you start or join a game. When you join, the app asks the CodeOni Passport who you are and gets a short-lived signed ticket, which it hands to the game; the game never sees your sign-in secret. If the CodeOni Passport cannot be reached, the game still works and says it is not being recorded. Opening the page asks the CodeOni Passport who you are, with its cookie; that never makes an account. The name you type is sent to the CodeOni Passport each time you open a game, so a guest account can carry it. The ticket is kept in memory only. The pages that show your games send it to the game's own server, and so does a finished game against the computer, which is reported once so it counts in your stats. More in the accounts [privacy notes](https://passport.codeoni.com/privacy).
 
 Your browser also keeps the name you typed and a random secret that lets you back into your seat; the room stores only a fingerprint of that secret, and the room is deleted a day after its last move.
 
 The copy at bingo.codeoni.com adds one to two public totals on codeoni.com: one when the app is opened, and one when a game is finished. Each request carries the name of the total and nothing else. A copy running anywhere else sends nothing. The code is in `Source/src/report.ts` and `Source/worker/room.ts`.
+
+## What it keeps
+
+For each game that has at least one account in it (a guest counts), Bingo keeps a record in its database: when it was played, the type (a link game or a game against the computer), how it ended, the numbers called in order, both final boards, and, for each player, their account id, whether it was a guest or a full account, and the name they played under. A game with no account in either seat is not kept. When someone with no account finishes a game against the computer, a guest account is made for them then, so that the game counts. A game left half-played is kept as "not finished" when its room is cleared a day later.
+
+It also keeps each player's latest name and, for a full account, username, so that a profile can be found at `/u/USERNAME`. A profile shows overall numbers only; the list of games is visible only to the player.
+
+When it is told an account was deleted, or that a guest lapsed, Bingo removes the names: the account id in their games is replaced by one that belongs to nobody, the name in each game is erased and the saved name and username are dropped. The games stay, for the other player's history and numbers, as "Deleted player" or "Former guest". When it is told a guest became a full account, the guest's games move to it. It can also hand an account's own games to the CodeOni Passport for a data export. Those calls come only from the CodeOni Passport, over a private connection that has no public address. The CodeOni Passport does not yet send them, so for now nothing is removed or moved on its say-so; a ticket also names the guest it came from, so the games of a merged guest are moved when the account next opens its history or finishes a game against the computer.
+
+A copy of the game with no database, such as a preview of a branch, keeps nothing.
+
+More in the accounts [privacy notes](https://passport.codeoni.com/privacy).
 
 ## Licence
 

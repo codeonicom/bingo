@@ -10,12 +10,17 @@ browser A ──WebSocket──┐
 browser B ──WebSocket──┘
         │
         └── POST /api/rooms ── Worker ── makes the Room
+                                  │
+                                  └── history routes ── D1 database ◄── Room (a record per finished game)
+                                                              ▲
+                              CodeOni Passport ── Games ──────┘
 ```
 
-- **The Worker** (`Source/worker/index.ts`) answers two addresses. Everything else is a file of the app, which Cloudflare serves without running any code.
+- **The Worker** (`Source/worker/index.ts`) answers the addresses under `/api`, listed below. Everything else is a file of the app, which Cloudflare serves without running any code.
 - **The Room** (`Source/worker/room.ts`) is a Durable Object. Cloudflare creates one for each room code and sends every request for that code to the same one, wherever the players are.
 - **The game** (`Source/shared/game.ts` and `rules.ts`) is plain data and functions. The Room calls them; so do the tests.
-- **The app** (`Source/src/`) draws what the Room tells it.
+- **The database** is a D1 database named `bingo` (`Source/migrations/0001_history.sql`). It holds the record of each finished game; the Room writes to it, and the history routes and the `Games` calls read and change it. Previews have none, and keep nothing.
+- **The app** (`Source/src/`) draws what the Room tells it, and the player's own pages from the history routes.
 
 ## One game, step by step
 
@@ -30,6 +35,29 @@ browser B ──WebSocket──┘
 9. **Recording.** When a game finishes (or the clock forfeits it) and a database is bound, the Room keeps a record of the game in its own storage in the same write as the final state. Only then does it tell the players, and afterwards it writes the record to D1, "unless already there", clearing it from storage only once D1 has it. A failure never touches the game: the alarm tries again after 10 seconds, doubling up to an hour. The one alarm serves the turn clock, the retries and the clean-up. A room never deletes itself while a record waits. An unfinished game with both players is recorded as abandoned when the room is cleared. A game with no account in either seat is not recorded.
 10. **Again.** When both players send `rematch`, the Room clears the called numbers, makes new boards, and gives the first turn to the other player.
 11. **Cleaning up.** A day after the last change the alarm goes off once more and the Room deletes everything it stored, once any record it still holds has been written to the database.
+
+## History and stats
+
+What is kept is listed in the README ("What it keeps"). This is how it is read and changed.
+
+**Routes.** `Source/worker/api.ts` answers these, each checked for the game's own origin first. Who is asking is whoever the Passport ticket in `Authorization: Bearer` says; an account id is never taken from an address or a body. Replies that depend on a ticket are sent with `Cache-Control: no-store`. Without a database they answer 503.
+
+| Route | Answer |
+|---|---|
+| `GET /api/me` | The signed-in player's name and two stats lines: against people, and against the computer. |
+| `GET /api/me/games?before=MS` | Their games, newest first, 20 at a time, with the boards and the numbers called. `before` is a finish time; the reply's `next` is the value for the next page. |
+| `GET /api/players/HANDLE` | A full account's public profile: overall numbers only, and, if the viewer has an account, their record against that player. Guests have no profile. |
+| `POST /api/games/computer` | A finished game against the computer, played in the browser. The server checks that the boards and calls make a game that could have been played, and keeps at most 60 a hour per account. |
+
+Any visit to `/api/me` or `/api/me/games`, and each computer report, also notes the player's latest name and username, and follows a merge the ticket names. A game between two seats that turn out to be one account (a guest later merged into the full account it played) is left out of stats and history.
+
+**The `Games` calls.** `Games` (`Source/worker/passport-calls.ts`) is a second entrypoint of the Worker. Only Workers on the same Cloudflare account that hold a service binding to it can call it; it has no public address. Each call can be repeated, and the second time changes nothing, because the CodeOni Passport retries until it hears back.
+
+- `mergeAccount(fromId, toId)` moves a guest's games to the account it became, and remembers the move in the `merged` table so a game still to be recorded lands in the right place.
+- `forgetAccount(id)` replaces the id, in the games and among the opponents, by one that belongs to nobody (`gone-` and a random id, the same one every time), erases the name in each game and drops the saved name and username.
+- `exportAccount(id)` returns an account's own games, with only what kind of opponent (a person or the computer) and nothing that names them.
+
+The CodeOni Passport does not call these yet. Until it does, no merge, deletion or lapse reaches the database from there; the only merge is the one a ticket's `merged_from` brings.
 
 ## Why the whole state, every time
 
