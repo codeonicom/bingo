@@ -13,6 +13,7 @@ import { originAllowed } from './origins';
 import type { Room } from './room';
 
 export { Room } from './room';
+export { Games } from './passport-calls';
 
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
