@@ -6,7 +6,7 @@
 
 **Architecture:** Two codebases. `D:\Code\GitHub\accounts` (new) is a TypeScript Worker with its own D1 database; it owns sessions (a host-only cookie on accounts.codeoni.com), sign-in pages and ticket signing with an Ed25519 private key. Bingo (`D:\Code\GitHub\bingo-nxn`) fetches a ticket from the browser with `credentials: 'include'`, sends it in `join`, and the room verifies it with the public key and a byte-identical copy of the accounts repo's `ticket-verify.ts`. With no ticket, a seat falls back to today's browser secret.
 
-**Tech Stack:** TypeScript 5.9, Cloudflare Workers, D1, Durable Objects, WebCrypto Ed25519, Vitest (+ `@cloudflare/vitest-plugin` in the accounts repo), Resend's HTTP API, Google OAuth 2.0 code flow with PKCE, React 19 (Bingo app), Node 22 for live tests.
+**Tech Stack:** TypeScript 5.9, Cloudflare Workers, D1, Durable Objects, WebCrypto Ed25519, Vitest (+ `@cloudflare/vitest-plugin` in the accounts repo), Cloudflare Email Service (the `send_email` Worker binding; needs the Workers Paid plan), Google OAuth 2.0 code flow with PKCE, React 19 (Bingo app), Node 22 for live tests.
 
 **Spec:** `D:\Code\GitHub\bingo-nxn\docs\specs\2026-12-16-accounts-and-social-design.md`. Phase 0 (`docs/plans/2026-12-16-phase-0-groundwork.md`) must be merged into Bingo's `main` first: it provides `PlayerAccount`, `Player.account`, `PlayerState.account`, `join(..., account)` and `ticket?` on the join message.
 
@@ -16,22 +16,22 @@
 - Commit messages: `feat:` / `fix:` / `chore:` / `docs:` + plain lowercase sentence. No tool or AI attribution in commits, code, comments, docs or PR text.
 - House style: small single-purpose files, plain-language comments saying *why*, vitest for units, a live `.mjs` test against a running copy.
 - Accounts repo layout: `README.md`, `LICENSE` (MIT, "Copyright (c) 2026 CodeOni", same text as Bingo's), `.gitignore` (copy Bingo's), `wrangler.jsonc`, `docs/architecture.md`, `Source/` (package, configs, `worker/`, `shared/`, `migrations/`, `scripts/`, `tests/`).
-- Dependencies, accounts repo: devDependencies only — `typescript`, `@cloudflare/workers-types`, `vitest`, `@cloudflare/vitest-plugin` (runs tests inside the real Workers runtime with a real local D1, so SQL and Ed25519 are tested where they run). Install the plugin first and pin `vitest` to the range its peer dependency names. No runtime dependencies: Google sign-in, sessions, tickets and the Resend call are hand-written. Bingo: no new dependencies.
+- Dependencies, accounts repo: devDependencies only — `typescript`, `@cloudflare/workers-types`, `vitest`, `@cloudflare/vitest-plugin` (runs tests inside the real Workers runtime with a real local D1, so SQL and Ed25519 are tested where they run). Install the plugin first and pin `vitest` to the range its peer dependency names. No runtime dependencies: Google sign-in, sessions and tickets are hand-written, and email goes through Cloudflare's own binding. Bingo: no new dependencies.
 - **Ticket format (pinned; Ed25519 confirmed):** Cloudflare's Web Crypto page lists standard `Ed25519` (Secure Curves) for sign/verify, generateKey, importKey and exportKey (checked 16 Dec 2026). Its key formats are not listed, so keys are JWK and Task 2's tests, which run in workerd, prove JWK import there; Node 22 runs Bingo's unit tests and supports the same. A ticket is a compact JWT: `base64url(header).base64url(payload).base64url(signature)`, header exactly `{"alg":"EdDSA","typ":"JWT"}`, signed over the ASCII of the first two parts.
 - **Ticket claims, in this order:** `iss` = `"https://accounts.codeoni.com"`, `aud` (game name, `"bingo"`), `sub` (account id), `kind` (`"guest"` | `"full"`), `name` (display name), `handle` (string or `null`), `iat`, `exp` (seconds; `exp = iat + 600`), `merged_from` (only present when set). Valid iff signature verifies, `alg` is `EdDSA`, `iss` and `aud` match, `exp * 1000 > now`, `iat * 1000 <= now + 60000`, and `sub`, `kind`, `name` have the right types.
 - **Times:** D1 columns hold milliseconds since 1970 (`Date.now()`); ticket `iat`/`exp` are seconds.
 - **Account ids:** `crypto.randomUUID()`.
 - **Cookies:** on `https:` the names are `__Host-session` and `__Host-oauth`, with `Path=/; HttpOnly; Secure; SameSite=Lax`; on `http:` (local only) `dev-session` and `dev-oauth`, same flags without `Secure`. Session cookie `Max-Age=34560000` (400 days); oauth cookie `Max-Age=600`. The cookie holds 32 random bytes as 64 hex characters; D1 stores only its SHA-256 hex.
-- **Env (accounts):** `DB: D1Database`; `TICKET_PRIVATE_KEY` (secret, private JWK as JSON text); `GOOGLE_CLIENT_ID` (var, may be empty); `GOOGLE_CLIENT_SECRET` (secret, optional); `RESEND_API_KEY` (secret, optional); `MAIL_FROM` (var, `"CodeOni <sign-in@mail.codeoni.com>"`); `DEV_MODE` (only in `.dev.vars`, `"yes"`).
+- **Env (accounts):** `DB: D1Database`; `TICKET_PRIVATE_KEY` (secret, private JWK as JSON text); `GOOGLE_CLIENT_ID` (var, may be empty); `GOOGLE_CLIENT_SECRET` (secret, optional); `EMAIL` (optional `send_email` binding to Cloudflare Email Service, declared in `wrangler.jsonc` from Task 9; there is no email key or secret); `MAIL_FROM` (var, the bare sender address `"sign-in@codeoni.com"`; the display name "CodeOni" is set in code because the binding takes `{ email, name }`); `DEV_MODE` (only in `.dev.vars`, `"yes"`). (Tasks 1–8 built `RESEND_API_KEY?` and `MAIL_FROM = "CodeOni <sign-in@mail.codeoni.com>"`; Task 9 replaces them.)
 - **Env (Bingo):** `TICKET_PUBLIC_KEY` (var, public JWK as JSON text; `""` until the owner's key exists).
-- **Development mode** is on only when `DEV_MODE === "yes"` **and** the request host is `localhost`, `127.0.0.1` or `[::1]`. It adds: a "sign in without email" form, magic links printed to the console when `RESEND_API_KEY` is absent, and local `http://` origins accepted for CORS and return addresses. Local `wrangler dev` uses a local D1, so it never writes to the live database. A dev key pair is committed in `Source/tests/dev-ticket-key.json` in both repos and is never trusted live (the live key is a secret, set by the owner). Bingo previews on workers.dev get no `TICKET_PUBLIC_KEY` and no accounts address, so they play as today with the "won't be recorded" notice.
+- **Development mode** is on only when `DEV_MODE === "yes"` **and** the request host is `localhost`, `127.0.0.1` or `[::1]`. It adds: a "sign in without email" form, magic links printed to the console instead of sent (local `wrangler dev` only simulates the email binding anyway: it logs and saves the message but delivers nothing, and we never set `remote: true`), and local `http://` origins accepted for CORS and return addresses. Local `wrangler dev` uses a local D1, so it never writes to the live database. A dev key pair is committed in `Source/tests/dev-ticket-key.json` in both repos and is never trusted live (the live key is a secret, set by the owner). Bingo previews on workers.dev get no `TICKET_PUBLIC_KEY` and no accounts address, so they play as today with the "won't be recorded" notice.
 - **Allowed game origins:** `{ bingo: ['https://bingo.codeoni.com'] }`; in development mode any `http://` origin on a local host, for any audience.
 - **Return addresses:** absolute `https:` URLs whose host is `codeoni.com` or ends with `.codeoni.com`, with no user or password part; in development mode also `http:` URLs on a local host. Anything else becomes `/account`.
-- **Rate limits** (fixed windows aligned to the window size, e.g. a UTC hour or UTC day): magic link 3 per email per hour, 10 per IP per hour, 80 per day in total; tickets 120 per account per hour; new guests 20 per IP per hour. Limit keys hash emails and IPs (SHA-256 hex); no raw email or IP is stored in `limits`.
+- **Rate limits** (fixed windows aligned to the window size, e.g. a UTC hour or UTC day): magic link 3 per email per hour, 10 per IP per hour, 300 per day in total (Workers Paid includes 3,000 emails a month, then $0.35 per 1,000; 300 a day caps a month at about 9,300, so the worst-case extra cost is about $2.20 a month while leaving room to grow; Google sign-in costs nothing and is not counted; Cloudflare also applies its own account daily quota, which starts low and is not published); tickets 120 per account per hour; new guests 20 per IP per hour. Limit keys hash emails and IPs (SHA-256 hex); no raw email or IP is stored in `limits`.
 - **Usernames:** 3–20 of `a-z 0-9 _`, stored lowercase, unique case-insensitively; reserved: `admin administrator codeoni guest support help root system moderator mod staff official bingo accounts api null undefined deleted former_guest me you`; a blocklist of about 20 common English profanities and slurs matched as substrings; one change every 30 days (the first choice counts); a deleted account's handle is held 90 days.
 - Display names: trimmed, at most 20 characters, empty → `"Player"`.
 - The daily guest-lapse sweep, `BINGO.forgetAccount` / `mergeAccount` / `exportAccount`, friends, blocks and passkeys are **not** in this phase.
-- Secrets (Google, Resend, signing key) are set by the owner. Every task is testable without them: dev mode, the committed dev key, and injected `fetch`.
+- Secrets (Google, signing key) and the email sending domain are set up by the owner. Every task is testable without them: dev mode, the committed dev key, and injected `fetch` and `sendEmail`.
 
 ## Review Focus
 
@@ -642,23 +642,39 @@ it('finishes a merge with a new session whose tickets name the guest', async () 
 
 **Files:**
 - Create: `Source/worker/email.ts`
+- Modify: `Source/worker/env.ts` (drop `RESEND_API_KEY`; add `EmailBinding` and `EMAIL?`)
+- Modify: `wrangler.jsonc` (`send_email` binding; `MAIL_FROM`; the comment on `vars` no longer mentions Resend)
+- Modify: `Source/worker/limits.ts` (`magicPerDay.max` 80 → 300; see Global Constraints)
 - Modify: `Source/worker/pages.ts` (`signInPage`, `checkEmailPage`, `confirmEmailPage`)
-- Modify: `Source/worker/index.ts` (routes below)
+- Modify: `Source/worker/index.ts` (`Deps.sendEmail`; routes below)
+- Modify: `Source/tests/helpers.ts` (`call`'s default `sendEmail`)
 - Test: `Source/tests/email.test.ts`
 
 **Interfaces:**
-- Consumes: `hit`, `LIMITS`, `sha256Hex` (Task 3); `formPostAllowed`, `safeReturn`, `isDevMode`, `clientIp` (Task 4); `findSession` (Task 5); `finishSignIn`, `Identity` (Task 8); `page`, `messagePage`, `escapeHtml` (Task 7); `Deps` (Task 6).
+- Consumes: `hit`, `LIMITS`, `sha256Hex` (Task 3); `formPostAllowed`, `safeReturn`, `isDevMode`, `clientIp`, `readBodyText` (Task 4); `findSession` (Task 5); `finishSignIn`, `Identity` (Task 8); `page`, `messagePage`, `escapeHtml` (Task 7); `Deps` (Task 6); test helper `call` (Task 6; its `env` option already overrides bindings).
+- Cloudflare's send call (Email Service Workers API, checked 16 Dec 2026): `env.EMAIL.send({ to, from, subject, text, html })` returns `Promise<{ messageId: string }>`; `from` is a string or `{ email, name }`; failures are **thrown** as an `Error` with a string `code` (e.g. `E_SENDER_NOT_VERIFIED`, `E_RATE_LIMIT_EXCEEDED`, `E_DAILY_LIMIT_EXCEEDED`, `E_DELIVERY_FAILED`), and a malformed message throws a `TypeError` with no `code`. The docs do not say what the Vitest integration does with a `send_email` binding, so tests never touch the binding: the route calls `deps.sendEmail`, and the binding call is tested against a fake object.
+- Changes, `Source/worker/env.ts`: remove `RESEND_API_KEY?: string`; keep `MAIL_FROM: string` (now a bare address); add, with a comment saying it covers only the call this service makes (so the code does not lean on a `workers-types` name that may change):
+  - `export interface EmailBinding { send(message: { from: { email: string; name: string }; to: string; subject: string; text: string; html: string }): Promise<{ messageId: string }> }`
+  - `EMAIL?: EmailBinding` on `Env` (optional: absent in a copy with no binding).
+  `Source/tests/env.d.ts` needs no change (it extends `Env`).
+- Changes, `wrangler.jsonc`: add `"send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["sign-in@codeoni.com"] }]` with a comment (the allowlist means a bug cannot send as any other address; no `remote: true`, so `wrangler dev` never delivers mail); `vars.MAIL_FROM` → `"sign-in@codeoni.com"`; the `vars` comment says secrets are the signing key and the Google secret. `.dev.vars.example` and `vitest.config.ts` need no change. Run the existing suite once right after adding the binding: if `@cloudflare/vitest-plugin` rejects the `send_email` entry, stop and report rather than working around it.
+- Changes, `Source/worker/index.ts`: `Deps` gains `sendEmail: (env: Env, message: MailMessage) => Promise<void>`; the default export passes `sendEmail: sendWithCloudflare`. Changes, `Source/tests/helpers.ts`: `call`'s default deps gain `sendEmail: () => { throw new Error('unexpected email'); }` next to the throwing `fetch`, so a test that sends mail without injecting a sender fails loudly.
 - Produces, `Source/worker/email.ts`:
   - `export const LINK_MINUTES = 15`
+  - `export interface MailMessage { to: string; subject: string; text: string; html: string }`
   - `export function checkEmail(input: unknown): string | null` — trimmed, lowercased, at most 254 characters, `/^[^\s@]+@[^\s@]+\.[^\s@]+$/`; else `null`.
   - `export function createLoginToken(db: D1Database, email: string, now: number): Promise<string>` — 64-hex token; stores its hash, `expires = now + 15 min`.
   - `export function useLoginToken(db: D1Database, token: string, now: number): Promise<string | null>` — one `UPDATE … SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires > ? RETURNING email`; the email, or `null`.
-  - `export function sendMagicLink(env: Env, to: string, link: string, dev: boolean, fetchImpl: typeof fetch): Promise<boolean>` — with `RESEND_API_KEY`: `POST https://api.resend.com/emails`, `Authorization: Bearer <key>`, JSON `{ from: env.MAIL_FROM, to: [to], subject: 'Sign in to CodeOni', text }`, `true` on a 2xx. Without a key: in dev, `console.log` the link and return `true`; otherwise `false`.
+  - `export function magicLinkMessage(to: string, link: string): MailMessage` — subject `'Sign in to CodeOni'`; the text and HTML below.
+  - `export async function sendWithCloudflare(env: Env, message: MailMessage): Promise<void>` — no `env.EMAIL` → throw `Error('email is not set up here')`; else `await env.EMAIL.send({ from: { email: env.MAIL_FROM, name: 'CodeOni' }, ...message })`.
+  - `export async function sendMagicLink(env: Env, to: string, link: string, dev: boolean, send: Deps['sendEmail']): Promise<boolean>` — in dev, `console.log` the link and return `true` without sending; otherwise `await send(env, magicLinkMessage(to, link))` and return `true`; a throw → `console.error` with the error's `code` (or `message`), never the address, and return `false`.
   - Email text (exact): `Press the link to sign in to CodeOni. It works once, within 15 minutes.\n\n{link}\n\nIf you did not ask for this, you can ignore this email.`
+  - Email HTML (exact, `{link}` passed through `escapeHtml`): `<p>Press the link to sign in to CodeOni. It works once, within 15 minutes.</p><p><a href="{link}">Sign in to CodeOni</a></p><p>If you did not ask for this, you can ignore this email.</p>`
 - Produces, `Source/worker/pages.ts`: `signInPage(opts: { returnTo: string; dev: boolean; googleEnabled: boolean; current: AccountRow | null; problem?: string }): Response` — a "Continue with Google" link to `/auth/google?return=` when `googleEnabled`; an email form posting `email` and `return` to `/auth/email`; in dev, a "Sign in without email (development)" form posting `email` and `return` to `/auth/dev`; when `current` is full, a line "Signed in as @handle" with a link back. `checkEmailPage(dev)`, `confirmEmailPage(token, returnTo, dev)` (a form posting `token` and `return` to `/auth/email/confirm` with one "Sign in" button).
 - Routes:
   - `GET /sign-in?return=` → `signInPage` (`googleEnabled = !!env.GOOGLE_CLIENT_ID`).
-  - `POST /auth/email` (form) → bad email → sign-in page `400` "That does not look like an email address."; limits in order `magicPerEmail` (key `magic-email:` + hash), `magicPerIp` (key `magic-ip:` + hash of IP), `magicPerDay` (key `magic-all`) — any refusal → sign-in page `429` "Too many sign-in emails. Try again later, or continue with Google."; create token; link `${origin}/auth/email/confirm?token=…&return=…`; send failed → `503` "We could not send the email just now. Try again later, or continue with Google."; else `checkEmailPage`.
+  - Every form POST below reads its fields the way `POST /choose-username` does: `formPostAllowed` (else `403`), then `application/x-www-form-urlencoded` through `readBodyText(request, 4096)` into `URLSearchParams` (wrong type or too big → `messagePage('Bad request', 'That form could not be read.', dev, 400)`).
+  - `POST /auth/email` (form) → bad email → sign-in page `400` "That does not look like an email address."; limits in order `magicPerEmail` (key `magic-email:` + hash), `magicPerIp` (key `magic-ip:` + hash of IP), `magicPerDay` (key `magic-all`) — any refusal → sign-in page `429` "Too many sign-in emails. Try again later, or continue with Google."; create token; link `${origin}/auth/email/confirm?token=…&return=…`; `sendMagicLink(env, email, link, dev, deps.sendEmail)` false → `503` "We could not send the email just now. Try again later, or continue with Google."; else `checkEmailPage`.
   - `GET /auth/email/confirm` → `confirmEmailPage` (does **not** use the token: email scanners open links).
   - `POST /auth/email/confirm` (form) → `useLoginToken`; `null` → `messagePage('This link has expired', 'It was already used, or is more than 15 minutes old. Ask for a new one.', dev, 400)`; else `finishSignIn({ provider: 'email', subject: email, email, name: null })`.
   - `POST /auth/dev` (form; `404` unless dev mode) → `finishSignIn` with the typed email as an email identity.
@@ -666,20 +682,17 @@ it('finishes a merge with a new session whose tickets name the guest', async () 
 - [ ] **Step 1: Write the failing tests**
 
 ```ts
-const sent: Request[] = [];
-const resend = (async (input: RequestInfo, init?: RequestInit) => { sent.push(new Request(input, init)); return new Response('{"id":"x"}'); }) as typeof fetch;
-const live = { ...env, RESEND_API_KEY: 're_test' };
+const sent: MailMessage[] = [];
+const sender: Deps['sendEmail'] = async (_env, message) => { sent.push(message); };
 
-it('sends one email through Resend with a link that signs in once', async () => {
+it('sends one email with a link that signs in once', async () => {
   const form = new URLSearchParams({ email: 'Link@Example.com', return: 'https://bingo.codeoni.com/' });
-  const asked = await callWith(live, '/auth/email', { method: 'POST', body: form, headers: { Origin: 'https://accounts.codeoni.com' } }, { fetch: resend });
+  const asked = await call('/auth/email', { method: 'POST', body: form, headers: { Origin: 'https://accounts.codeoni.com' } }, { sendEmail: sender });
   expect(asked.status).toBe(200);
   const mail = sent.at(-1)!;
-  expect(mail.url).toBe('https://api.resend.com/emails');
-  expect(mail.headers.get('Authorization')).toBe('Bearer re_test');
-  const body = await mail.json<{ from: string; to: string[]; subject: string; text: string }>();
-  expect(body).toMatchObject({ from: env.MAIL_FROM, to: ['link@example.com'], subject: 'Sign in to CodeOni' });
-  const link = new URL(body.text.match(/https:\/\/\S+/)![0]);
+  expect(mail).toMatchObject({ to: 'link@example.com', subject: 'Sign in to CodeOni' });
+  const link = new URL(mail.text.match(/https:\/\/\S+/)![0]);
+  expect(mail.html).toContain(`href="${escapeHtml(link.href)}"`);
   expect(link.pathname).toBe('/auth/email/confirm');
 
   expect((await call(link.pathname + link.search)).status).toBe(200); // a scanner's GET uses nothing
@@ -689,12 +702,24 @@ it('sends one email through Resend with a link that signs in once', async () => 
   expect(first.headers.get('Set-Cookie')).toMatch(/^__Host-session=/);
   expect((await confirm()).status).toBe(400);
 });
-it('refuses a fourth email to one address within the hour', async () => { /* three 200s, then 429; Resend called three times */ });
+it('refuses a fourth email to one address within the hour', async () => { /* three 200s, then 429; sender called three times */ });
 it('refuses a link older than 15 minutes', async () => {
   const token = await createLoginToken(env.DB, 'old@example.com', T);
   expect(await useLoginToken(env.DB, token, T + 15 * 60_000)).toBeNull();
 });
-it('says it could not send when Resend fails, and when no key is set outside development', async () => { /* fetch → 500 gives 503; no key, https base gives 503 */ });
+it('says it could not send when sending throws', async () => { /* sendEmail throws Object.assign(new Error('x'), { code: 'E_DAILY_LIMIT_EXCEEDED' }) → 503 */ });
+it('hands Cloudflare the sender, the recipient and both bodies, and refuses without a binding', async () => {
+  const seen: unknown[] = [];
+  const EMAIL: EmailBinding = { send: async (m) => { seen.push(m); return { messageId: 'm1' }; } };
+  const message = magicLinkMessage('a@example.com', 'https://accounts.codeoni.com/auth/email/confirm?token=ab');
+  await sendWithCloudflare({ ...env, EMAIL }, message);
+  expect(seen).toEqual([{ from: { email: env.MAIL_FROM, name: 'CodeOni' }, ...message }]);
+  await expect(sendWithCloudflare({ ...env, EMAIL: undefined }, message)).rejects.toThrow();
+});
+it('prints the link instead of sending in development mode', async () => {
+  // POST /auth/email with base and Origin http://127.0.0.1:8789, no sendEmail injected (the default throws):
+  // 200, and console.log (spied) was called with a string containing /auth/email/confirm?token=
+});
 it('signs in without email only in development mode', async () => {
   const form = new URLSearchParams({ email: 'dev@example.com', return: 'http://127.0.0.1:8788/' });
   const dev = await call('/auth/dev', { base: 'http://127.0.0.1:8789', method: 'POST', headers: { Origin: 'http://127.0.0.1:8789' }, body: form });
@@ -708,7 +733,7 @@ it('checks email addresses', () => {
 });
 ```
 
-(Add `callWith(envOverride, path, init, deps)` to `tests/helpers.ts`. Write out the bodies given as comments.)
+(Write out the bodies given as comments. Env overrides go through `call`'s existing `env` option; there is no separate helper.)
 
 - [ ] **Step 2: Run** — Expected: FAIL.
 - [ ] **Step 3: Implement** per Interfaces.
@@ -725,7 +750,7 @@ it('checks email addresses', () => {
 - Test: `Source/tests/google.test.ts`
 
 **Interfaces:**
-- Consumes: `cookieName`, `readCookie`, `setCookie`, `clearCookie`, `safeReturn`, `isDevMode` (Task 4); `newSecret` (Task 5); `base64UrlEncode`, `base64UrlDecode` (Task 2); `finishSignIn` (Task 8); `messagePage` (Task 7); `Deps` (Task 6); test helpers `call` (Task 6) and `callWith(env, path, init, deps)` (Task 9).
+- Consumes: `cookieName`, `readCookie`, `setCookie`, `clearCookie`, `safeReturn`, `isDevMode` (Task 4); `newSecret` (Task 5); `base64UrlEncode`, `base64UrlDecode` (Task 2); `finishSignIn` (Task 8); `messagePage` (Task 7); `Deps` (Task 6); test helper `call` (Task 6), whose `env` option overrides bindings.
 - Produces, `Source/worker/google.ts`:
   - `export const GOOGLE_AUTH = 'https://accounts.google.com/o/oauth2/v2/auth'`, `export const GOOGLE_TOKEN = 'https://oauth2.googleapis.com/token'`
   - `export interface GoogleProfile { subject: string; email: string; emailVerified: boolean; name: string | null }`
@@ -733,8 +758,8 @@ it('checks email addresses', () => {
   - `export function googleAuthUrl(clientId: string, redirectUri: string, state: string, challenge: string): string` — params `client_id`, `redirect_uri`, `response_type=code`, `scope=openid email profile`, `state`, `code_challenge`, `code_challenge_method=S256`, `prompt=select_account`.
   - `export function exchangeGoogleCode(input: { clientId: string; clientSecret: string; code: string; verifier: string; redirectUri: string }, fetchImpl: typeof fetch, now: number): Promise<GoogleProfile | null>` — form POST to `GOOGLE_TOKEN` with `grant_type=authorization_code`; reads `id_token`'s payload. The signature is not checked: the token came straight from Google over TLS in reply to our own request (OpenID Connect Core 3.1.3.7). It checks `aud === clientId`, `iss` is `https://accounts.google.com` or `accounts.google.com`, `exp * 1000 > now`. Any failure → `null`.
 - Routes:
-  - `GET /auth/google?return=` — no `GOOGLE_CLIENT_ID` → `messagePage('Google sign-in is not set up here', …, 404)`. Else `state = newSecret()`, `verifier = newSecret()`, oauth cookie value `base64url(JSON {state, verifier, return})`, `302` to `googleAuthUrl` with `redirectUri = origin + '/auth/google/callback'`.
-  - `GET /auth/google/callback?code&state` — cookie missing or `state` differs → `400` "Sign-in took too long or was started elsewhere. Please try again."; exchange fails → `502` "Google did not confirm the sign-in. Please try again."; `emailVerified` false → `403` "Google has not confirmed this email address."; else clear the oauth cookie and `finishSignIn({ provider: 'google', subject, email, name })` with the cookie's return address.
+  - `GET /auth/google?return=` — no `GOOGLE_CLIENT_ID` → `messagePage('Google sign-in is not set up here', …, 404)`. Else `state = newSecret()`, `verifier = newSecret()`, `returnTo = safeReturn(return, dev)` (longer than 1,000 characters → `/account`, so the cookie stays well under the 4,096-byte browser limit; game addresses are short), oauth cookie value `state + verifier + hex(UTF-8 of returnTo)` — all lowercase hex, so `setCookie` takes it unchanged — `302` to `googleAuthUrl` with `redirectUri = origin + '/auth/google/callback'`.
+  - `GET /auth/google/callback?code&state` — the cookie is split as 64 characters of state, 64 of verifier, and the rest decoded from hex and passed through `safeReturn` again; cookie missing, shorter than 128 characters, not even-length lowercase hex, or `state` differs → `400` "Sign-in took too long or was started elsewhere. Please try again."; exchange fails → `502` "Google did not confirm the sign-in. Please try again."; `emailVerified` false → `403` "Google has not confirmed this email address."; else clear the oauth cookie and `finishSignIn({ provider: 'google', subject, email, name })` with the cookie's return address.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -748,7 +773,7 @@ const fakeGoogle = (claims: object, seen: Request[] = []) => (async (input: Requ
 const good = { iss: 'https://accounts.google.com', aud: 'client-1', sub: 'g-77', email: 'Gee@Example.com', email_verified: true, name: 'Gee', exp: 1_800_000_600 };
 
 it('sends the player to Google with PKCE and remembers where to come back to', async () => {
-  const start = await callWith(googleEnv, '/auth/google?return=' + encodeURIComponent('https://bingo.codeoni.com/'));
+  const start = await call('/auth/google?return=' + encodeURIComponent('https://bingo.codeoni.com/'), { env: googleEnv });
   expect(start.status).toBe(302);
   const to = new URL(start.headers.get('Location')!);
   expect(to.origin + to.pathname).toBe(GOOGLE_AUTH);
@@ -848,13 +873,25 @@ it('serves the privacy page to anyone', async () => expect((await call('/privacy
 
 - [ ] **Step 2: Run it** — shell 1: `cp .dev.vars.example .dev.vars && npx wrangler dev --port 8789` (repo root); shell 2: `cd Source && node tests/accounts.live.mjs`. Expected: `All checks passed.` and a magic-link line is not needed (dev sign-in used).
 
-- [ ] **Step 3: Write `docs/architecture.md`** — a walk like Bingo's: the parts; a guest made at a game's first `create`; the cookie and what D1 keeps; a ticket (claims, Ed25519, 10 minutes, how a game checks it with `ticket-verify.ts` and why it never sees the cookie); signing in (upgrade, merge, `merged_from`); magic link (why the link opens a page with a button); Google (PKCE, why the id token's signature is not checked); development mode; limits; what is not here yet (lapsing, friends, passkeys, the calls to games).
+- [ ] **Step 3: Write `docs/architecture.md`** — a walk like Bingo's: the parts; a guest made at a game's first `create`; the cookie and what D1 keeps; a ticket (claims, Ed25519, 10 minutes, how a game checks it with `ticket-verify.ts` and why it never sees the cookie); signing in (upgrade, merge, `merged_from`); magic link (why the link opens a page with a button; sent through Cloudflare Email Service's `EMAIL` binding from `sign-in@codeoni.com`, which needs the Workers Paid plan; printed to the console instead in development mode; the 300-a-day ceiling and why); Google (PKCE, why the id token's signature is not checked); development mode; limits; what is not here yet (lapsing, friends, passkeys, the calls to games).
 
 - [ ] **Step 4: Commit** — `git add -A && git commit -m "docs: explain the accounts service, and test it live"`
 
 ---
 
 ## Part 2: Bingo (`D:\Code\GitHub\bingo-nxn`, branch `features/sign-in` from `main` after phase 0)
+
+**What building Part 1 taught us — every Part 2 task must respect these:**
+
+- **Replies from `/api/ticket`.** `200` is `{ ticket, expires, account }` (all `null` when nobody is signed in and `create` was not asked). Errors are JSON `{ error }` with CORS: `403` for a banned account, `429` over a limit, `500`. A `400` sent before the game is known carries no CORS headers, so `fetch` rejects. The app treats a banned reply as its own case, not as "could not reach accounts".
+- **The request allows only the `Content-Type` header** and needs `credentials: 'include'`. Add no custom headers.
+- **A signed-in account can have `handle: null`** (the person left the username step). Labels must cope.
+- **New signed-in accounts start with the display name `Player`.** Sending `name` in a ticket request renames a *guest* every time, even with `create: false`; it never renames a signed-in account.
+- **`merged_from` rides on every ticket** for the life of the session (up to 400 days). Moving a seat or a record from the old id must be safe to repeat.
+- **Tickets are not withdrawn.** After a ban or a deletion, a ticket still checks out for up to 10 minutes.
+- **The development key must never be trusted live.** `Source/shared/ticket-verify.ts` exports `DEV_TICKET_KEY_X`; the game refuses a public key with that `x` unless the request host is `localhost`, `127.0.0.1` or `[::1]`. `shared/ticket-vector.json` is a validly signed development ticket.
+- **Running both locally.** Accounts: `npx wrangler dev --port 8789 --local-upstream 127.0.0.1:8789` (without the flag Wrangler gives the Worker its live host name and development mode stays off). Open the game on the **same host name** as the accounts address it calls (`127.0.0.1` with `127.0.0.1`): `localhost` and `127.0.0.1` are different sites, and the cookie would not be sent. Check whether Bingo's own `wrangler dev` needs the same flag.
+- **Names come from other people.** Render display names and usernames inside `<bdi>` so a name cannot reorder the text around it.
 
 ### Task 13: Check tickets in Bingo
 
@@ -1049,7 +1086,7 @@ it('marks guests and shows usernames', () => {
   - [ ] A presses "Sign in", uses "Sign in without email (development)", picks a username, and is sent back to the room: A keeps seat and game; B now sees A as "Name @handle".
   - [ ] A opens the same room in a third browser profile, signed in with the same email: it takes A's seat; A's first window says the game is open elsewhere.
   - [ ] B (guest) signs in with the same email A used: back in the room, B's seat follows the merged account (header shows @handle). (Both seats now belong to one account; that is expected in this contrived check.)
-  - [ ] Magic link: with no `RESEND_API_KEY`, ask for an email link; the link is printed in the accounts console; opening it shows a "Sign in" page; pressing it signs in; pressing again on a reloaded page says the link expired.
+  - [ ] Magic link: ask for an email link; in development mode it is printed in the accounts console, not sent; opening it shows a "Sign in" page; pressing it signs in; pressing again on a reloaded page says the link expired.
   - [ ] Stop the accounts service; B starts a new game: it plays normally and shows the "won't be recorded" notice; restart the service.
   - [ ] A signs out from the header: header shows "Sign in"; the next game makes a new guest.
   - [ ] A (signed in) downloads their data (a JSON file) and deletes the account; signing in again makes a new account; the old username is refused.
@@ -1066,7 +1103,7 @@ These need the owner's own accounts or approval. The builder prepares commands a
 2. **Create the D1 database:** `npx wrangler d1 create accounts`, and give the builder the id for `wrangler.jsonc`.
 3. **Make the live ticket key:** `node Source/scripts/make-ticket-key.mjs` in the accounts repo; `npx wrangler secret put TICKET_PRIVATE_KEY` with the private JWK (accounts Worker); give the builder the **public** JWK for Bingo's `wrangler.jsonc` `vars.TICKET_PUBLIC_KEY`. Do not reuse the dev key.
 4. **Google sign-in client** (Google Cloud console): a Web application OAuth client; authorised redirect URI `https://accounts.codeoni.com/auth/google/callback`; scopes `openid`, `email`, `profile`; consent screen with app name "CodeOni" and the privacy page `https://accounts.codeoni.com/privacy`. Put the client id in `wrangler.jsonc` `vars.GOOGLE_CLIENT_ID` (the builder can commit it; it is public) and `npx wrangler secret put GOOGLE_CLIENT_SECRET`.
-5. **Resend:** create the account; add the domain `mail.codeoni.com` and its DNS records in Cloudflare; create a sending-only API key; `npx wrangler secret put RESEND_API_KEY`.
+5. **Email sending (Cloudflare):** (a) move the Cloudflare account to **Workers Paid** ($5 a month; on the free plan the binding can only mail the account's own verified addresses). (b) Before onboarding, check whether `codeoni.com` already has a `_dmarc` TXT record: if none exists, onboarding adds `v=DMARC1; p=reject;`, which makes receivers reject any other mail sent as `@codeoni.com` that is not properly signed (for example from another mail provider set up later), so decide the DMARC policy first. (c) Dashboard → **Compute** → **Email Service** → **Email Sending** → **Onboard Domain** → `codeoni.com` (the domain must use Cloudflare DNS, which it does), and let it add its records: `MX` and SPF `TXT` on `cf-bounce.codeoni.com`, DKIM `TXT` on `cf-bounce._domainkey.codeoni.com`, and `_dmarc` only if missing. (d) Wait until the domain shows as verified. No key or secret is needed: the Worker's `EMAIL` binding is the permission. New accounts start with a low daily quota that Cloudflare raises over time; ask for more under **Manage account** → **Limits** if sign-in emails start failing with "could not send".
 6. **Approve the first deploy** of the accounts service (which also creates `accounts.codeoni.com` through `custom_domain: true`) and then the Bingo deploy.
 
 ### Task 18: Deploy (only after the owner's go-ahead for each step)
@@ -1078,7 +1115,7 @@ These need the owner's own accounts or approval. The builder prepares commands a
 - [ ] **Step 1: Wait** for Owner steps 1–5 and an explicit "deploy accounts" from the owner. Do not run any command below before that.
 - [ ] **Step 2: Fill in and commit** the database id and Google client id on `features/accounts-service`: `git commit -m "chore: point the accounts service at its live database"`; merge the PR as the owner directs.
 - [ ] **Step 3: Migrate and deploy accounts** — `npx wrangler d1 migrations apply accounts --remote`, then `npx wrangler deploy`. Expected: both succeed.
-- [ ] **Step 4: Smoke-check accounts** — `curl -s -o /dev/null -w "%{http_code}" https://accounts.codeoni.com/privacy` → `200`; `curl -s -X POST https://accounts.codeoni.com/api/ticket -H "Origin: https://evil.example" -H "Content-Type: application/json" -d '{"aud":"bingo"}' -o /dev/null -w "%{http_code}"` → `403`; `/sign-in` shows the Google button and no development form.
+- [ ] **Step 4: Smoke-check accounts** — `curl -s -o /dev/null -w "%{http_code}" https://accounts.codeoni.com/privacy` → `200`; `curl -s -X POST https://accounts.codeoni.com/api/ticket -H "Origin: https://evil.example" -H "Content-Type: application/json" -d '{"aud":"bingo"}' -o /dev/null -w "%{http_code}"` → `403`; `/sign-in` shows the Google button and no development form; ask for an email link to an address the owner reads: it arrives from `sign-in@codeoni.com` within a minute (if the page says it could not send, `npx wrangler tail` shows the error code, e.g. `E_SENDER_NOT_VERIFIED` means Owner step 5 is not finished).
 - [ ] **Step 5: Wait** for an explicit "deploy Bingo".
 - [ ] **Step 6: Bingo** — on `features/sign-in`, set `vars.TICKET_PUBLIC_KEY` to the owner's public JWK; `git commit -m "chore: trust the live accounts service's tickets"`; after the PR is merged, `npx wrangler deploy` from `main`.
-- [ ] **Step 7: Live check** — on bingo.codeoni.com in two browsers: a guest game between both; one signs in with Google and returns to the same seat; the other signs in with an email link that arrives from `mail.codeoni.com`; the signed-in player continues the game from a second device.
+- [ ] **Step 7: Live check** — on bingo.codeoni.com in two browsers: a guest game between both; one signs in with Google and returns to the same seat; the other signs in with an email link that arrives from `sign-in@codeoni.com`; the signed-in player continues the game from a second device.

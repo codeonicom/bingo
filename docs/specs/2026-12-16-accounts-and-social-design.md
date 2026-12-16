@@ -24,7 +24,7 @@ The account is not Bingo's. It is a **CodeOni account**, valid in every game on 
 - Every player sees their own history, overall stats and head-to-head records.
 - There is a leaderboard.
 - The owner has a private dashboard of game-wide numbers.
-- Everything stays on Cloudflare's free plan, under codeoni.com.
+- Everything runs on Cloudflare, under codeoni.com, on the Workers Paid plan ($5 a month). Magic-link email needs it: on the free plan Cloudflare only sends to the account's own verified addresses. The plan also replaces the free daily caps with larger allowances, billed beyond them instead of stopping.
 
 ## Not in this work
 
@@ -41,7 +41,7 @@ The account is not Bingo's. It is a **CodeOni account**, valid in every game on 
 - A finished game is lost, or recorded twice.
 - A sign-in secret reaches a game's code or database.
 - The dashboard's numbers can't be trusted, or the owner can't tell guests from signed-in players in them.
-- The free plan's daily limits are passed at ordinary hobby-scale use.
+- Ordinary hobby-scale use costs more than the $5 plan, or passes what it includes.
 - A third-party analytics script is added.
 
 ## How players and accounts behave
@@ -123,7 +123,7 @@ A private dashboard, reached through the same owner sign-in (Cloudflare Access) 
 - **Coming back:** of the players new on a day, how many played again 1, 7 and 30 days later.
 - **Games:** per day by type (computer, link, casual, ranked); games per active player; length in calls and in minutes.
 - **Trouble:** games abandoned before the end, games lost on the clock, quick-match waiting time, searches that found nobody.
-- **Load:** peak players online per day, and an estimate of how close the day came to the free plan's limits. The estimate is worked out from the game's own counts (games, connections, rows written) and labelled as an estimate; exact figures stay in Cloudflare's own dashboard. *(my call: exact figures would need a Cloudflare API token kept as a new secret)*
+- **Load:** peak players online per day, and an estimate of how close the day came to what the plan includes. The estimate is worked out from the game's own counts (games, connections, rows written) and labelled as an estimate; exact figures stay in Cloudflare's own dashboard. *(my call: exact figures would need a Cloudflare API token kept as a new secret)*
 
 ### Moderation
 
@@ -154,7 +154,7 @@ The research behind these choices, with sources, is in `tasks/2026-12-16-account
 |---|---|---|
 | **Accounts service** | New public repo `codeonicom/accounts`, at `accounts.codeoni.com`. A Worker with its own D1 database. | Guest and full accounts, sign-in, sessions, passes, profile, friends, blocks |
 | **Bingo** | This repo. Adds a D1 database, a `Lobby` Durable Object, and a link to the accounts service. | Games, ratings, activity, the lobby, the dashboard |
-| **Email** | Resend, sending from a subdomain such as `mail.codeoni.com` | Magic links only |
+| **Email** | Cloudflare Email Service, called from the accounts Worker through its email binding, sending from `sign-in@codeoni.com` (needs the Workers Paid plan) | Magic links only |
 
 ### Identity
 
@@ -229,16 +229,18 @@ A player's stats and head-to-head are worked out by queries over `game_players`.
 
 ### Limits against abuse
 
-- **Magic links:** 3 per email per hour, 10 per address per hour, 80 a day in total (Resend's free plan allows 100). Only the hash of a link's token is stored.
+- **Magic links:** 3 per email per hour, 10 per address per hour, 300 a day in total. The plan includes 3,000 emails a month, then $0.35 per 1,000, so the daily ceiling holds the worst month to about $2 extra. Only the hash of a link's token is stored.
 - **Usernames:** 3 to 20 characters from `a-z 0-9 _`, not case-sensitive; reserved words such as admin, codeoni, guest; a small blocklist; one change every 30 days.
 - **Tickets, friend requests and challenges** are rate-limited per account.
 
-### Free plan fit
+### Plan fit
 
-- A finished game is about 10 database rows written. D1 allows 100,000 a day.
+Magic-link email moves the account to the Workers Paid plan ($5 a month). The numbers below were sized against the free plan's daily caps; the paid plan's allowances are larger, so they fit with room to spare. The difference is that going past an allowance is now billed, not refused, which is one more reason the dashboard estimates load.
+
+- A finished game is about 10 database rows written. The free plan's D1 allows 100,000 a day.
 - A day's activity is one row per player.
-- Rooms and the lobby share the Durable Object allowance of 100,000 requests and 100,000 rows written a day; sleeping sockets and outgoing messages cost nothing.
-- Magic links are capped at 100 a day by Resend. If that pinches, Cloudflare's paid plan ($5 a month) includes its own email sending.
+- Rooms and the lobby share the free plan's Durable Object allowance of 100,000 requests and 100,000 rows written a day; sleeping sockets and outgoing messages cost nothing.
+- Email: 3,000 a month included, then $0.35 per 1,000. The service's own ceiling of 300 a day keeps the bill small. Cloudflare also sets its own daily sending quota per account, which starts low for a new account and rises with good sending; a higher one can be asked for in the dashboard. Google sign-in sends no email.
 
 ## Build order
 
@@ -262,8 +264,9 @@ Account merging ships with phase 1, because signing in needs it. Guest lapsing s
 These need the owner's own accounts and can't be done for them:
 
 - Create a Google sign-in client (Google Cloud console) for `accounts.codeoni.com`.
-- Create a Resend account and add its DNS records for the sending subdomain.
-- Put the Google and Resend secrets into the accounts service's settings.
+- Move the Cloudflare account to the Workers Paid plan ($5 a month).
+- Onboard `codeoni.com` for email sending in Cloudflare (Email Service), which adds its DNS records. Check the domain's DMARC record first: if there is none, Cloudflare adds a strict one.
+- Put the Google secret into the accounts service's settings. Email needs no secret.
 - Add the Bingo dashboard address to Cloudflare Access.
 - Approve each first deploy and the new public repo.
 
@@ -272,7 +275,7 @@ These need the owner's own accounts and can't be done for them:
 1. **A guest's cookie is lost** (Safari may shorten cookie life in some cases; a player clears their browser). The guest loses their history. Signing in is the answer, and the app says so where a guest sees their stats.
 2. **The exactly-once record and the room's self-delete interact.** A mistake loses games. It has its own test.
 3. **Deleting an account must reach every game.** Each game has to offer the calls above.
-4. **Email cap** of 100 magic links a day. Google is offered first.
+4. **Email delivery.** A new Cloudflare sending account starts with a low daily quota that is not published, and a new sender's mail can land in spam. When sending fails the page says so and offers Google, which is shown first. Each email past the included 3,000 a month costs money; the 300-a-day ceiling bounds it.
 5. **Thin queues.** With few players, ranked search may find nobody; the dashboard counts those searches.
 
 ## Left to the builder
