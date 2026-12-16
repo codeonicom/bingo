@@ -35,6 +35,20 @@ export function fullAccount(known: Known): TicketAccount | null {
   return known && !isBanned(known) && known.account?.kind === 'full' ? known.account : null;
 }
 
+/**
+ * What the app believes after a lookup. "Could not reach accounts just now" (null) must never
+ * erase an account the app already knew; only a real reply, a "no one" included, or a ban does.
+ */
+export function nextKnown(previous: Known, incoming: Known): Known {
+  return incoming === null ? previous : incoming;
+}
+
+/** Which notice a game shows: none where no accounts service exists (a preview), or when it is recorded. */
+export function noticeKind(room: { unrecorded: boolean; banned: boolean }, accounts: string | null): 'none' | 'unreached' | 'banned' {
+  if (!room.unrecorded || accounts === null) return 'none';
+  return room.banned ? 'banned' : 'unreached';
+}
+
 const AUDIENCE = 'bingo';
 const FAILURE_MEMORY = 30_000;
 const TIMEOUT = 4_000;

@@ -3,13 +3,13 @@
 // Names come from other people, so every one is drawn inside <bdi>. The sign-in, account and
 // sign-out links all carry this page's address, so the player lands back where they were.
 import { useEffect, useState } from 'react';
-import { type Known, accountLink, accountsAddress, getTicket, isBanned, onAccountChange } from './account';
+import { type Known, accountLink, accountsAddress, getTicket, isBanned, nextKnown, onAccountChange } from './account';
 
 /** What is known about the player, and whether the first look has finished. */
 export function useAccount(): { known: Known; looked: boolean } {
   const [state, setState] = useState<{ known: Known; looked: boolean }>({ known: null, looked: false });
   useEffect(() => {
-    const stop = onAccountChange((known) => setState({ known, looked: true }));
+    const stop = onAccountChange((known) => setState((before) => ({ known: nextKnown(before.known, known), looked: true })));
     void getTicket(false);
     return stop;
   }, []);

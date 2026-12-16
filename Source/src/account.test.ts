@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { accountLink, accountsAddress, forgetTickets, getTicket, onAccountChange, ticketStillGood } from './account';
+import { accountLink, accountsAddress, forgetTickets, getTicket, nextKnown, noticeKind, onAccountChange, ticketStillGood } from './account';
 
 const ANN = { id: 'a1', kind: 'guest' as const, name: 'Ann', handle: null };
 const okReply = (account: object | null = ANN, ticket: string | null = 'tkt', expires: number | null = 600_000) =>
@@ -121,4 +121,24 @@ describe('getTicket', () => {
     await getTicket(true, 'Ann', deps(fetch));
     expect(heard).toHaveLength(2);
   });
+});
+
+describe('nextKnown', () => {
+  const full = { ticket: 't', expires: 1, account: { id: 'f', kind: 'full' as const, name: 'Fay', handle: 'fay' } };
+  const guest = { ticket: 't', expires: 1, account: ANN };
+  const noOne = { ticket: null, expires: null, account: null };
+  it('keeps a known account when the service cannot be reached just now', () => {
+    expect(nextKnown(full, null)).toBe(full);
+    expect(nextKnown({ banned: true }, null)).toEqual({ banned: true });
+  });
+  it('takes a real "no one" reply', () => expect(nextKnown(full, noOne)).toBe(noOne));
+  it('takes a failure when nothing was known', () => expect(nextKnown(null, null)).toBeNull());
+  it('takes a new account over an old one', () => expect(nextKnown(guest, full)).toBe(full));
+});
+
+describe('noticeKind', () => {
+  it('says nothing where there is no accounts service', () => expect(noticeKind({ unrecorded: true, banned: false }, null)).toBe('none'));
+  it('says nothing when the game is recorded', () => expect(noticeKind({ unrecorded: false, banned: false }, 'https://a')).toBe('none'));
+  it('says the service could not be reached when one exists but failed', () => expect(noticeKind({ unrecorded: true, banned: false }, 'https://a')).toBe('unreached'));
+  it('says the account cannot be used when banned', () => expect(noticeKind({ unrecorded: true, banned: true }, 'https://a')).toBe('banned'));
 });

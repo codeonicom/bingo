@@ -3,11 +3,11 @@
 // The room on the server decides what is happening and sends the whole state
 // after every change (see shared/messages.ts). This screen only draws that
 // state and sends the player's actions.
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { RoomState } from '../shared/messages';
 import { Board, type Call } from './Board';
 import { Fireworks } from './Fireworks';
-import { fullAccount } from './account';
+import { accountsAddress, fullAccount, noticeKind } from './account';
 import { playerLabel } from './labels';
 import { myName, rememberName } from './me';
 import { PlaceBoard } from './PlaceBoard';
@@ -18,13 +18,18 @@ import { useAccount } from './WhoAmI';
 export function RoomScreen({ code, onLeave }: { code: string; onLeave: () => void }) {
   const [name, setName] = useState(myName);
   const { known, looked } = useAccount();
-  // A signed-in player already has a name, and changes it on their account page.
-  if (!looked) return <p className="status">Connecting…</p>;
-  const account = fullAccount(known);
-  if (account) return <Online code={code} name={account.name} onLeave={onLeave} />;
-  // Someone who opened a shared link has not been asked for a name yet.
-  if (!name) return <AskName onDone={setName} />;
-  return <Online code={code} name={name} onLeave={onLeave} />;
+  // The name a game was joined under stays for this screen: a later change in what we know about the
+  // account must not restart the connection or swap the live game for the name question.
+  const joinedAs = useRef<string | null>(null);
+  if (joinedAs.current === null) {
+    // A signed-in player already has a name, and changes it on their account page.
+    if (!looked) return <p className="status">Connecting…</p>;
+    const account = fullAccount(known);
+    // Someone who opened a shared link has not been asked for a name yet.
+    if (!account && !name) return <AskName onDone={setName} />;
+    joinedAs.current = account ? account.name : name;
+  }
+  return <Online code={code} name={joinedAs.current} onLeave={onLeave} />;
 }
 
 /** A game against the computer. It needs no room on the server. */
@@ -89,6 +94,7 @@ function Room({ room, code, onLeave }: { room: ReturnType<typeof useRoom>; code:
   const me = state.players[state.you]!;
   const them = state.players[state.you === 0 ? 1 : 0];
   const theirName = them?.name ?? 'the other player';
+  const notice = noticeKind({ unrecorded, banned }, accountsAddress(location.hostname));
   const calls: Call[] = state.called.map((number, order) => ({ number, mine: state.calledBy[order] === state.you }));
   const lastCall = calls[calls.length - 1];
 
@@ -118,11 +124,11 @@ function Room({ room, code, onLeave }: { room: ReturnType<typeof useRoom>; code:
         )}
       </div>
 
-      {unrecorded && (
+      {notice !== 'none' && (
         <p className="notice" role="status">
-          {banned
+          {notice === 'banned'
             ? 'This account cannot be used, so this game is not being recorded. The game itself works.'
-            : "This game will not be saved to your history because your account could not be reached. The game itself works."}
+            : 'This game will not be saved to your history because your account could not be reached. The game itself works.'}
         </p>
       )}
 
