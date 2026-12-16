@@ -1,9 +1,9 @@
 // /me: the player's own stats and games. Only the player sees the list: the server answers it to
 // the ticket's owner alone. Opening this page never makes a guest; with no account there is nothing to show.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GamesPage, HistoryGame, MeReply } from '../shared/history';
 import { accountLink, accountsAddress, getTicket, isBanned } from './account';
-import { fetchGames, fetchMine, howItEnded, opponentLabel, outcomeWord } from './history';
+import { fetchGames, fetchMine, howItEnded, opponentLabel, outcomeWord, whoIsSignedIn } from './history';
 import { Link } from './Link';
 import { Board } from './Board';
 import { StatsBlocks } from './StatsBlocks';
@@ -68,9 +68,14 @@ export function MyGames() {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [more, setMore] = useState<'idle' | 'busy' | 'failed'>('idle');
   const ticket = known && !isBanned(known) ? known.ticket : null;
+  // A renewed ticket for the same player must not reload the list, so the load reads the latest ticket from here.
+  const latest = useRef(ticket);
+  latest.current = ticket;
+  const who = whoIsSignedIn(known);
 
   useEffect(() => {
-    if (!ticket) return;
+    const ticket = latest.current;
+    if (!who || !ticket) return;
     let current = true;
     void Promise.all([fetchMine(ticket), fetchGames(ticket, null)]).then(([me, page]) => {
       if (current) setLoad(me && page ? { state: 'ready', me, games: page.games, next: page.next } : { state: 'failed' });
@@ -78,7 +83,7 @@ export function MyGames() {
     return () => {
       current = false;
     };
-  }, [ticket]);
+  }, [who]);
 
   async function showMore(before: number) {
     setMore('busy');
@@ -94,6 +99,8 @@ export function MyGames() {
   let body;
   if (!looked) {
     body = <p className="status">Loading your games…</p>;
+  } else if (known === null && accounts === null) {
+    body = <p className="status">Game history is not kept on this copy of the game.</p>;
   } else if (known === null) {
     body = <p className="status">Your account could not be reached just now, so your games cannot be shown. Please try again in a moment.</p>;
   } else if (isBanned(known)) {

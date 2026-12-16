@@ -163,9 +163,10 @@ path.strike.drawn { animation-duration: 0.24s; animation-delay: 0.3s; }
 .history { display: grid; gap: 14px; }
 .games { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .games li { background: var(--card); border: 1.5px solid var(--edge); border-radius: 14px; padding: 12px 14px; min-width: 0; }
-.games summary { cursor: pointer; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.games summary { cursor: pointer; display: grid; gap: 2px; overflow-wrap: anywhere; position: relative; padding-right: 22px; }
+.games summary::after { content: ""; position: absolute; right: 4px; top: 0.55em; width: 0.5em; height: 0.5em; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.games details[open] > summary::after { transform: rotate(-135deg); top: 0.8em; }
 .games .outcome { font-weight: 800; }
-.games .outcome.win { color: var(--ink); }
 .games .detail { color: var(--soft); font-size: 0.9rem; }
 .games details[open] > summary { margin-bottom: 12px; }
 .games .profile-link { margin-top: 8px; font-size: 0.92rem; }

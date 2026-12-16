@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Reason } from '../shared/history';
-import { fetchGames, fetchMine, fetchProfile, howItEnded, opponentLabel, outcomeWord, percent } from './history';
+import { fetchGames, fetchMine, fetchProfile, howItEnded, opponentLabel, outcomeWord, percent, whoIsSignedIn } from './history';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -55,4 +55,13 @@ it('tells an unknown handle from a failure, and sends the ticket to a profile on
   expect(seen[0]![0]).toBe('/api/players/nobody');
   expect(new Headers(seen[0]![1]?.headers).get('Authorization')).toBeNull();
   expect(new Headers(seen[1]![1]!.headers).get('Authorization')).toBe('Bearer tkt');
+});
+
+it('keeps the loaded games when a ticket renews, and reloads for another account', () => {
+  const known = (id: string, ticket: string) => ({ ticket, expires: 1, account: { id, kind: 'full' as const, name: 'Ann', handle: 'ann' } });
+  expect(whoIsSignedIn(known('a', 'one'))).toBe(whoIsSignedIn(known('a', 'two')));
+  expect(whoIsSignedIn(known('a', 'one'))).not.toBe(whoIsSignedIn(known('b', 'one')));
+  expect(whoIsSignedIn({ ticket: null, expires: null, account: null })).toBeNull();
+  expect(whoIsSignedIn({ banned: true })).toBeNull();
+  expect(whoIsSignedIn(null)).toBeNull();
 });

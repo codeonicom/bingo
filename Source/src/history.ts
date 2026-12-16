@@ -1,4 +1,6 @@
 // Words and requests for the player's pages. The API answers are typed in shared/history.ts.
+import type { Known } from './account';
+import { isBanned } from './account';
 import type { GamesPage, MeReply, Opponent, ProfileReply, Reason, SeatOutcome } from '../shared/history';
 
 /** How an opponent is named. Names are as they were in that game; the callers draw them inside <bdi>. */
@@ -49,4 +51,9 @@ export async function fetchProfile(handle: string, ticket: string | null): Promi
   const found = await get<ProfileReply>('/api/players/' + encodeURIComponent(handle), ticket);
   if (!found) return null;
   return found.status === 404 ? 'missing' : found.body;
+}
+
+/** Who is signed in, as a value that stays the same when only their ticket renews. The first load of a page of games depends on this, not on the ticket. */
+export function whoIsSignedIn(known: Known): string | null {
+  return known && !isBanned(known) && known.ticket && known.account ? known.account.id : null;
 }
