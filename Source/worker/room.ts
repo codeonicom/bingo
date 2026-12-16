@@ -15,19 +15,13 @@ import { DurableObject } from 'cloudflare:workers';
 import { call, type Game, join, newGame, place, rematch, type Seat, type Settings, stateFor, turnTimedOut } from '../shared/game';
 import type { ClientMessage, ServerMessage } from '../shared/messages';
 import type { Env } from './index';
+import { newSaved, readSaved, type Saved } from './saved';
 
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Where the live copy runs, and where it reports a finished game. A copy running anywhere else reports nothing. */
 const LIVE_ADDRESS = 'https://bingo.codeoni.com';
 const COUNTS_ADDRESS = 'https://codeoni.com/api/counts';
-
-interface Saved {
-  game: Game;
-  /** The address the room was made from, such as https://bingo.codeoni.com. */
-  origin: string;
-  lastActive: number;
-}
 
 /** The secret itself is never kept, only this fingerprint of it. */
 async function fingerprint(secret: string): Promise<string> {
@@ -39,7 +33,13 @@ export class Room extends DurableObject<Env> {
   private saved: Saved | null | undefined;
 
   private async load(): Promise<Saved | null> {
-    if (this.saved === undefined) this.saved = (await this.ctx.storage.get<Saved>('room')) ?? null;
+    if (this.saved === undefined) {
+      const read = readSaved(await this.ctx.storage.get('room'));
+      this.saved = read ? read.saved : null;
+      // Store a newly given id at once, and not through save() (which would move lastActive and the alarm).
+      // A sleeping room wakes many times; an id made on each wake and never stored would differ every time.
+      if (read?.changed) await this.ctx.storage.put('room', read.saved);
+    }
     return this.saved;
   }
 
@@ -54,7 +54,7 @@ export class Room extends DurableObject<Env> {
   /** Called by the Worker when someone starts a game. False means the code is taken. */
   async create(code: string, settings: Settings, origin: string): Promise<boolean> {
     if (await this.load()) return false;
-    await this.save({ game: newGame(code, settings), origin, lastActive: Date.now() });
+    await this.save(newSaved(newGame(code, settings), origin, Date.now()));
     return true;
   }
 
