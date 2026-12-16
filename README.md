@@ -17,7 +17,7 @@ The game itself is not tied to 5: the board is as wide as the word is long, from
 
 ## How it is built
 
-The whole thing runs on Cloudflare's free plan. There are three parts, all in `Source/`.
+The whole thing runs on Cloudflare Workers; the game itself fits well inside the included allowances. There are three parts, all in `Source/`.
 
 | Folder | What it is |
 |---|---|
@@ -84,7 +84,7 @@ This builds the app and publishes the Worker. Change the address under `routes` 
 
 ## What it sends
 
-You can play as a guest, or sign in at [accounts.codeoni.com](https://accounts.codeoni.com). A guest is an account made for that browser when you start or join a game. When you join, the app asks the accounts service who you are and gets a short-lived signed ticket, which it hands to the game; the game never sees your sign-in secret. If the accounts service cannot be reached, the game still works and says it is not being recorded. Opening the page asks the accounts service who you are, with its cookie; that never makes an account. The name you type is sent to the accounts service when you start or join a game, so a guest account can carry it. The ticket is kept in memory only. More in the accounts [privacy notes](https://accounts.codeoni.com/privacy).
+You can play as a guest, or sign in at [accounts.codeoni.com](https://accounts.codeoni.com). A guest is an account made for that browser when you start or join a game. When you join, the app asks the accounts service who you are and gets a short-lived signed ticket, which it hands to the game; the game never sees your sign-in secret. If the accounts service cannot be reached, the game still works and says it is not being recorded. Opening the page asks the accounts service who you are, with its cookie; that never makes an account. The name you type is sent to the accounts service each time you open a game, so a guest account can carry it. The ticket is kept in memory only. More in the accounts [privacy notes](https://accounts.codeoni.com/privacy).
 
 Your browser also keeps the name you typed and a random secret that lets you back into your seat; the room stores only a fingerprint of that secret, and the room is deleted a day after its last move.
 

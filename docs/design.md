@@ -9,14 +9,14 @@ Two players agree on a word; its length sets the size of the board. A five-lette
 ## Goals
 
 - Two people can play a full game in real time by sharing a link, on a phone or a desktop.
-- It runs on Cloudflare's free plan, with nothing to look after.
+- It runs on Cloudflare Workers, and the game itself fits well inside the included allowances, with nothing to look after.
 - The server is the referee: the rules, the turns and the clock run there, so a browser cannot cheat.
 - A dropped connection or a refresh resumes the game.
 - The code is small enough to read in one sitting, as an example of a real-time game room on Cloudflare.
 
 ## Not in the first version
 
-A lobby and public challenges, friends, accounts, match history, chat, more than two players, and a choice of word or board size in the app. Each can be added without changing the core.
+A lobby and public challenges, friends, match history, stats, ranking, chat, more than two players, and a choice of word or board size in the app. Each can be added without changing the core. Sign-in is optional and comes from the CodeOni accounts service; what it adds on top (history, stats, friends, lobby, ranking) is not built.
 
 ## What would make it a failure
 
@@ -45,7 +45,7 @@ A lobby and public challenges, friends, accounts, match history, chat, more than
 
 **The rules as plain functions.** `shared/` knows nothing about Cloudflare, sockets or time; the current time and the source of randomness are passed in. That makes every rule testable in a few lines, and lets the app reuse the same code to draw finished lines.
 
-**No accounts.** A browser makes a random secret and keeps it. The room stores a fingerprint of it against a seat. That is enough to give a player their seat back, and there is nothing to sign up for, reset or leak.
+**A browser secret, plus an optional signed ticket from the accounts service.** A browser makes a random secret and keeps it. The room stores a fingerprint of it against a seat, which is enough to give a player their seat back with nothing to sign up for. A player who signs in also brings a signed ticket from the accounts service; the room checks it with a public key and never sees a sign-in secret.
 
 **The room's own alarm as the clock.** A turn's deadline is enforced by the room, not by either browser, so closing the tab does not stop the clock, and a slow player cannot hold the game up.
 
@@ -53,7 +53,7 @@ A lobby and public challenges, friends, accounts, match history, chat, more than
 
 ## Limits
 
-Cloudflare's free plan allows 100,000 Durable Object requests and 100,000 stored-row writes a day. Twenty incoming WebSocket messages count as one request, and a sleeping room is not billed for time. A 5×5 game is about 25 calls and a few connections: a handful of requests and a few dozen writes. If a daily limit is passed, new moves fail until midnight UTC and nothing stored is lost.
+Cloudflare's free plan allows 100,000 Durable Object requests and 100,000 stored-row writes a day; the live copy is on the paid plan, where use past the included allowance is billed rather than refused. Twenty incoming WebSocket messages count as one request, and a sleeping room is not billed for time. A 5×5 game is about 25 calls and a few connections: a handful of requests and a few dozen writes. On a copy running on the free plan (a preview, say), if a daily limit is passed new moves fail until midnight UTC and nothing stored is lost.
 
 ## How it is checked
 
