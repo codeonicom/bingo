@@ -1,30 +1,32 @@
-# Phase 1: CodeOni Accounts Implementation Plan
+# Phase 1: CodeOni Passport Implementation Plan
+
+> Note: the service was named "accounts" while it was being built and is now CodeOni Passport (repo and Worker `codeoni-passport`, at `passport.codeoni.com`).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A new accounts service at `accounts.codeoni.com` gives every player a guest account when they start or join a game, lets them sign in with Google or an email magic link, and hands games short-lived signed tickets; Bingo checks those tickets, keys a seat by account, and shows the player who they are.
+**Goal:** A new CodeOni Passport at `passport.codeoni.com` gives every player a guest account when they start or join a game, lets them sign in with Google or an email magic link, and hands games short-lived signed tickets; Bingo checks those tickets, keys a seat by account, and shows the player who they are.
 
-**Architecture:** Two codebases. `D:\Code\GitHub\accounts` (new) is a TypeScript Worker with its own D1 database; it owns sessions (a host-only cookie on accounts.codeoni.com), sign-in pages and ticket signing with an Ed25519 private key. Bingo (`D:\Code\GitHub\bingo-nxn`) fetches a ticket from the browser with `credentials: 'include'`, sends it in `join`, and the room verifies it with the public key and a byte-identical copy of the accounts repo's `ticket-verify.ts`. With no ticket, a seat falls back to today's browser secret.
+**Architecture:** Two codebases. `D:\Code\GitHub\codeoni-passport` (new) is a TypeScript Worker with its own D1 database; it owns sessions (a host-only cookie on passport.codeoni.com), sign-in pages and ticket signing with an Ed25519 private key. Bingo (`D:\Code\GitHub\bingo-nxn`) fetches a ticket from the browser with `credentials: 'include'`, sends it in `join`, and the room verifies it with the public key and a byte-identical copy of the codeoni-passport repo's `ticket-verify.ts`. With no ticket, a seat falls back to today's browser secret.
 
-**Tech Stack:** TypeScript 5.9, Cloudflare Workers, D1, Durable Objects, WebCrypto Ed25519, Vitest (+ `@cloudflare/vitest-plugin` in the accounts repo), Cloudflare Email Service (the `send_email` Worker binding; needs the Workers Paid plan), Google OAuth 2.0 code flow with PKCE, React 19 (Bingo app), Node 22 for live tests.
+**Tech Stack:** TypeScript 5.9, Cloudflare Workers, D1, Durable Objects, WebCrypto Ed25519, Vitest (+ `@cloudflare/vitest-plugin` in the codeoni-passport repo), Cloudflare Email Service (the `send_email` Worker binding; needs the Workers Paid plan), Google OAuth 2.0 code flow with PKCE, React 19 (Bingo app), Node 22 for live tests.
 
 **Spec:** `D:\Code\GitHub\bingo-nxn\docs\specs\2026-12-16-accounts-and-social-design.md`. Phase 0 (`docs/plans/2026-12-16-phase-0-groundwork.md`) must be merged into Bingo's `main` first: it provides `PlayerAccount`, `Player.account`, `PlayerState.account`, `join(..., account)` and `ticket?` on the join message.
 
 ## Global Constraints
 
-- Branches: accounts repo `features/accounts-service`; Bingo `features/sign-in` (cut from `main` after phase 0 is merged). No commits to `main` except the accounts repo's empty root commit in Task 1 (a pull request needs a base).
+- Branches: codeoni-passport repo `features/accounts-service`; Bingo `features/sign-in` (cut from `main` after phase 0 is merged). No commits to `main` except the codeoni-passport repo's empty root commit in Task 1 (a pull request needs a base).
 - Commit messages: `feat:` / `fix:` / `chore:` / `docs:` + plain lowercase sentence. No tool or AI attribution in commits, code, comments, docs or PR text.
 - House style: small single-purpose files, plain-language comments saying *why*, vitest for units, a live `.mjs` test against a running copy.
 - Accounts repo layout: `README.md`, `LICENSE` (MIT, "Copyright (c) 2026 CodeOni", same text as Bingo's), `.gitignore` (copy Bingo's), `wrangler.jsonc`, `docs/architecture.md`, `Source/` (package, configs, `worker/`, `shared/`, `migrations/`, `scripts/`, `tests/`).
-- Dependencies, accounts repo: devDependencies only — `typescript`, `@cloudflare/workers-types`, `vitest`, `@cloudflare/vitest-plugin` (runs tests inside the real Workers runtime with a real local D1, so SQL and Ed25519 are tested where they run). Install the plugin first and pin `vitest` to the range its peer dependency names. No runtime dependencies: Google sign-in, sessions and tickets are hand-written, and email goes through Cloudflare's own binding. Bingo: no new dependencies.
+- Dependencies, codeoni-passport repo: devDependencies only — `typescript`, `@cloudflare/workers-types`, `vitest`, `@cloudflare/vitest-plugin` (runs tests inside the real Workers runtime with a real local D1, so SQL and Ed25519 are tested where they run). Install the plugin first and pin `vitest` to the range its peer dependency names. No runtime dependencies: Google sign-in, sessions and tickets are hand-written, and email goes through Cloudflare's own binding. Bingo: no new dependencies.
 - **Ticket format (pinned; Ed25519 confirmed):** Cloudflare's Web Crypto page lists standard `Ed25519` (Secure Curves) for sign/verify, generateKey, importKey and exportKey (checked 16 Dec 2026). Its key formats are not listed, so keys are JWK and Task 2's tests, which run in workerd, prove JWK import there; Node 22 runs Bingo's unit tests and supports the same. A ticket is a compact JWT: `base64url(header).base64url(payload).base64url(signature)`, header exactly `{"alg":"EdDSA","typ":"JWT"}`, signed over the ASCII of the first two parts.
-- **Ticket claims, in this order:** `iss` = `"https://accounts.codeoni.com"`, `aud` (game name, `"bingo"`), `sub` (account id), `kind` (`"guest"` | `"full"`), `name` (display name), `handle` (string or `null`), `iat`, `exp` (seconds; `exp = iat + 600`), `merged_from` (only present when set). Valid iff signature verifies, `alg` is `EdDSA`, `iss` and `aud` match, `exp * 1000 > now`, `iat * 1000 <= now + 60000`, and `sub`, `kind`, `name` have the right types.
+- **Ticket claims, in this order:** `iss` = `"https://passport.codeoni.com"`, `aud` (game name, `"bingo"`), `sub` (account id), `kind` (`"guest"` | `"full"`), `name` (display name), `handle` (string or `null`), `iat`, `exp` (seconds; `exp = iat + 600`), `merged_from` (only present when set). Valid iff signature verifies, `alg` is `EdDSA`, `iss` and `aud` match, `exp * 1000 > now`, `iat * 1000 <= now + 60000`, and `sub`, `kind`, `name` have the right types.
 - **Times:** D1 columns hold milliseconds since 1970 (`Date.now()`); ticket `iat`/`exp` are seconds.
 - **Account ids:** `crypto.randomUUID()`.
 - **Cookies:** on `https:` the names are `__Host-session` and `__Host-oauth`, with `Path=/; HttpOnly; Secure; SameSite=Lax`; on `http:` (local only) `dev-session` and `dev-oauth`, same flags without `Secure`. Session cookie `Max-Age=34560000` (400 days); oauth cookie `Max-Age=600`. The cookie holds 32 random bytes as 64 hex characters; D1 stores only its SHA-256 hex.
-- **Env (accounts):** `DB: D1Database`; `TICKET_PRIVATE_KEY` (secret, private JWK as JSON text); `GOOGLE_CLIENT_ID` (var, may be empty); `GOOGLE_CLIENT_SECRET` (secret, optional); `EMAIL` (optional `send_email` binding to Cloudflare Email Service, declared in `wrangler.jsonc` from Task 9; there is no email key or secret); `MAIL_FROM` (var, the bare sender address `"sign-in@codeoni.com"`; the display name "CodeOni" is set in code because the binding takes `{ email, name }`); `DEV_MODE` (only in `.dev.vars`, `"yes"`). (Tasks 1–8 built `RESEND_API_KEY?` and `MAIL_FROM = "CodeOni <sign-in@mail.codeoni.com>"`; Task 9 replaces them.)
+- **Env (accounts):** `DB: D1Database`; `TICKET_PRIVATE_KEY` (secret, private JWK as JSON text); `GOOGLE_CLIENT_ID` (var, may be empty); `GOOGLE_CLIENT_SECRET` (secret, optional); `EMAIL` (optional `send_email` binding to Cloudflare Email Service, declared in `wrangler.jsonc` from Task 9; there is no email key or secret); `MAIL_FROM` (var, the bare sender address `"no-reply@mail.codeoni.com"`; the display name "CodeOni" is set in code because the binding takes `{ email, name }`); `DEV_MODE` (only in `.dev.vars`, `"yes"`). (Tasks 1–8 built `RESEND_API_KEY?` and `MAIL_FROM = "CodeOni <no-reply@mail.codeoni.com>"`; Task 9 replaces them.)
 - **Env (Bingo):** `TICKET_PUBLIC_KEY` (var, public JWK as JSON text; `""` until the owner's key exists).
-- **Development mode** is on only when `DEV_MODE === "yes"` **and** the request host is `localhost`, `127.0.0.1` or `[::1]`. It adds: a "sign in without email" form, magic links printed to the console instead of sent (local `wrangler dev` only simulates the email binding anyway: it logs and saves the message but delivers nothing, and we never set `remote: true`), and local `http://` origins accepted for CORS and return addresses. Local `wrangler dev` uses a local D1, so it never writes to the live database. A dev key pair is committed in `Source/tests/dev-ticket-key.json` in both repos and is never trusted live (the live key is a secret, set by the owner). Bingo previews on workers.dev get no `TICKET_PUBLIC_KEY` and no accounts address, so they play as today with the "won't be recorded" notice.
+- **Development mode** is on only when `DEV_MODE === "yes"` **and** the request host is `localhost`, `127.0.0.1` or `[::1]`. It adds: a "sign in without email" form, magic links printed to the console instead of sent (local `wrangler dev` only simulates the email binding anyway: it logs and saves the message but delivers nothing, and we never set `remote: true`), and local `http://` origins accepted for CORS and return addresses. Local `wrangler dev` uses a local D1, so it never writes to the live database. A dev key pair is committed in `Source/tests/dev-ticket-key.json` in both repos and is never trusted live (the live key is a secret, set by the owner). Bingo previews on workers.dev get no `TICKET_PUBLIC_KEY` and no accounts address, so they play as today and show no notice (nothing is expected to be recorded there).
 - **Allowed game origins:** `{ bingo: ['https://bingo.codeoni.com'] }`; in development mode any `http://` origin on a local host, for any audience.
 - **Return addresses:** absolute `https:` URLs whose host is `codeoni.com` or ends with `.codeoni.com`, with no user or password part; in development mode also `http:` URLs on a local host. Anything else becomes `/account`.
 - **Rate limits** (fixed windows aligned to the window size, e.g. a UTC hour or UTC day): magic link 3 per email per hour, 10 per IP per hour, 300 per day in total (Workers Paid includes 3,000 emails a month, then $0.35 per 1,000; 300 a day caps a month at about 9,300, so the worst-case extra cost is about $2.20 a month while leaving room to grow; Google sign-in costs nothing and is not counted; Cloudflare also applies its own account daily quota, which starts low and is not published); tickets 120 per account per hour; new guests 20 per IP per hour. Limit keys hash emails and IPs (SHA-256 hex); no raw email or IP is stored in `limits`.
@@ -35,7 +37,7 @@
 
 ## Review Focus
 
-- The post-sign-in redirect from a form POST to a game on another subdomain: Chrome applies CSP `form-action` to redirects after a form, so `form-action 'self'` alone would strand players on accounts.codeoni.com. Test in Task 4.
+- The post-sign-in redirect from a form POST to a game on another subdomain: Chrome applies CSP `form-action` to redirects after a form, so `form-action 'self'` alone would strand players on passport.codeoni.com. Test in Task 4.
 - Hostile return addresses (`https://codeoni.com.evil.example`, `//evil.example`, `https://evil.example/?a=.codeoni.com`, `https://x@evil.example`, `javascript:alert(1)`, `http://bingo.codeoni.com`) must all become `/account`. Test in Task 4.
 - The same email through Google and through a magic link, differing only in letter case, must reach one account. Test in Task 8.
 - A magic link opened by an email scanner (a GET) must not use it up, and a second press of "Sign in" must fail cleanly. Test in Task 9.
@@ -43,7 +45,7 @@
 
 ---
 
-## Part 1: the accounts service (`D:\Code\GitHub\accounts`, branch `features/accounts-service`)
+## Part 1: the CodeOni Passport (`D:\Code\GitHub\codeoni-passport`, branch `features/accounts-service`)
 
 ### Task 1: The repository, Worker config and schema
 
@@ -62,7 +64,7 @@
 - [ ] **Step 1: Start the repository**
 
 ```bash
-mkdir D:/Code/GitHub/accounts && cd D:/Code/GitHub/accounts
+mkdir D:/Code/GitHub/codeoni-passport && cd D:/Code/GitHub/codeoni-passport
 git init -b main
 git commit --allow-empty -m "chore: start the repository"
 git checkout -b features/accounts-service
@@ -70,9 +72,9 @@ git checkout -b features/accounts-service
 
 - [ ] **Step 2: Write `wrangler.jsonc`**
 
-`name: "accounts"`, `main: "Source/worker/index.ts"`, `compatibility_date: "2026-06-01"`, `routes: [{ "pattern": "accounts.codeoni.com", "custom_domain": true }]`, `workers_dev: false` (a workers.dev copy could never share the cookie with games), `d1_databases: [{ "binding": "DB", "database_name": "accounts", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "Source/migrations" }]` (comment: the real id is pasted in at the first deploy; local runs ignore it), `vars: { "MAIL_FROM": "CodeOni <sign-in@mail.codeoni.com>", "GOOGLE_CLIENT_ID": "" }`. Comment each block in plain language as Bingo's file does.
+`name: "codeoni-passport"`, `main: "Source/worker/index.ts"`, `compatibility_date: "2026-06-01"`, `routes: [{ "pattern": "passport.codeoni.com", "custom_domain": true }]`, `workers_dev: false` (a workers.dev copy could never share the cookie with games), `d1_databases: [{ "binding": "DB", "database_name": "accounts", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "Source/migrations" }]` (comment: the real id is pasted in at the first deploy; local runs ignore it), `vars: { "MAIL_FROM": "CodeOni <no-reply@mail.codeoni.com>", "GOOGLE_CLIENT_ID": "" }`. Comment each block in plain language as Bingo's file does.
 
-- [ ] **Step 3: Write `Source/package.json`** — `"name": "accounts"`, `"private": true`, `"type": "module"`, scripts `"test": "vitest run"`, `"typecheck": "tsc --noEmit"`. Install the devDependencies named in Global Constraints. `tsconfig.json`: as Bingo's `tsconfig.worker.json` but `include: ["worker", "shared", "tests", "scripts"]`, `resolveJsonModule: true`, `types: ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"]` (use the types entry the plugin documents).
+- [ ] **Step 3: Write `Source/package.json`** — `"name": "codeoni-passport"`, `"private": true`, `"type": "module"`, scripts `"test": "vitest run"`, `"typecheck": "tsc --noEmit"`. Install the devDependencies named in Global Constraints. `tsconfig.json`: as Bingo's `tsconfig.worker.json` but `include: ["worker", "shared", "tests", "scripts"]`, `resolveJsonModule: true`, `types: ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"]` (use the types entry the plugin documents).
 
 - [ ] **Step 4: Write `Source/vitest.config.ts`** — `defineConfig` from `vitest/config` with `plugins: [cloudflareTest({ wrangler: { configPath: '../wrangler.jsonc' }, miniflare: { bindings: { TEST_MIGRATIONS: await readD1Migrations('./migrations'), TICKET_PRIVATE_KEY: <privateKey from tests/dev-ticket-key.json as JSON text>, DEV_MODE: 'yes' } } })]`, `test.setupFiles: ['./tests/apply-migrations.ts']`. If option names differ in the installed plugin version, follow the D1 recipe in the workers-sdk repository; the bindings and their values are what matter. (`dev-ticket-key.json` arrives in Task 2; until then pass `TICKET_PRIVATE_KEY: ''`.)
 
@@ -142,7 +144,7 @@ CREATE TABLE limits (key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, n INTE
 
 - [ ] **Step 9: README and LICENSE** — README: what the service is (one CodeOni account for every game; guests made automatically; Google and email sign-in; games get short-lived signed tickets), the table of folders, "Run it locally" (`cp .dev.vars.example .dev.vars`, `npx wrangler dev --port 8789`), "Tests", "Deploy" (owner's), and "What it keeps" (email for full accounts, username, display name; no analytics). Keep it the length of Bingo's README.
 
-- [ ] **Step 10: Commit** — `git add -A && git commit -m "chore: set up the accounts service and its database"`
+- [ ] **Step 10: Commit** — `git add -A && git commit -m "chore: set up the CodeOni Passport and its database"`
 
 ---
 
@@ -158,7 +160,7 @@ CREATE TABLE limits (key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, n INTE
 
 **Interfaces:**
 - Produces, `Source/shared/ticket-verify.ts` (imports nothing; runs in Workers and Node 22):
-  - `export const TICKET_ISSUER = 'https://accounts.codeoni.com'`
+  - `export const TICKET_ISSUER = 'https://passport.codeoni.com'`
   - `export interface TicketClaims { iss: string; aud: string; sub: string; kind: 'guest' | 'full'; name: string; handle: string | null; iat: number; exp: number; merged_from?: string }`
   - `export function verifyTicket(ticket: unknown, publicKeyJwk: string | undefined, audience: string, now: number): Promise<TicketClaims | null>` — never throws; `null` for anything not valid per Global Constraints, for a ticket longer than 4096 characters, or an empty/absent key.
   - `export function base64UrlEncode(bytes: Uint8Array): string`, `export function base64UrlDecode(text: string): Uint8Array`
@@ -301,18 +303,18 @@ it('allows only each game its own origin, plus local ones in development', () =>
 });
 it('is in development mode only when asked and local', () => {
   expect(isDevMode({ DEV_MODE: 'yes' }, new URL('http://127.0.0.1:8789/'))).toBe(true);
-  expect(isDevMode({ DEV_MODE: 'yes' }, new URL('https://accounts.codeoni.com/'))).toBe(false);
+  expect(isDevMode({ DEV_MODE: 'yes' }, new URL('https://passport.codeoni.com/'))).toBe(false);
   expect(isDevMode({}, new URL('http://localhost:8789/'))).toBe(false);
 });
 it('names and flags cookies by scheme', () => {
-  const live = new URL('https://accounts.codeoni.com/');
+  const live = new URL('https://passport.codeoni.com/');
   expect(setCookie(live, 'session', 'abc', 34560000)).toBe('__Host-session=abc; Path=/; Max-Age=34560000; HttpOnly; Secure; SameSite=Lax');
   expect(setCookie(new URL('http://127.0.0.1:8789/'), 'session', 'abc', 10)).toBe('dev-session=abc; Path=/; Max-Age=10; HttpOnly; SameSite=Lax');
   expect(readCookie(new Request(live, { headers: { Cookie: 'a=1; __Host-session=abc' } }), '__Host-session')).toBe('abc');
 });
 it('accepts a form post only from its own origin', () => {
-  const post = (origin: string | null) => new Request('https://accounts.codeoni.com/sign-out', { method: 'POST', headers: origin ? { Origin: origin } : {} });
-  expect(formPostAllowed(post('https://accounts.codeoni.com'))).toBe(true);
+  const post = (origin: string | null) => new Request('https://passport.codeoni.com/sign-out', { method: 'POST', headers: origin ? { Origin: origin } : {} });
+  expect(formPostAllowed(post('https://passport.codeoni.com'))).toBe(true);
   expect(formPostAllowed(post('https://bingo.codeoni.com'))).toBe(false);
   expect(formPostAllowed(post(null))).toBe(false);
 });
@@ -422,7 +424,7 @@ it('writes last_seen at most once a day', async () => {
     - `hit(ticketsPerAccount)` refused → `429 { error: 'Too many requests. Try again in a while.' }`;
     - a guest whose `name` differs from its display name gets it updated (full accounts keep theirs);
     - ticket claims from `ticketClaims(account, aud, now, session.mergedFrom)`. Every ticket issued counts toward `ticketsPerAccount`, the first one included.
-- Produces, `Source/tests/helpers.ts`: `export const T = 1_800_000_000_000` (the tests' clock; every test file uses it); `export function call(path: string, init?: RequestInit & { cookie?: string; base?: string }, deps?: Partial<Deps>): Promise<Response>` (default base `https://accounts.codeoni.com`, default `now` = `1_800_000_000_000`, default `fetch` throws); `export function sessionCookie(response: Response): string` (the `name=value` pair to send back).
+- Produces, `Source/tests/helpers.ts`: `export const T = 1_800_000_000_000` (the tests' clock; every test file uses it); `export function call(path: string, init?: RequestInit & { cookie?: string; base?: string }, deps?: Partial<Deps>): Promise<Response>` (default base `https://passport.codeoni.com`, default `now` = `1_800_000_000_000`, default `fetch` throws); `export function sessionCookie(response: Response): string` (the `name=value` pair to send back).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -508,7 +510,7 @@ it('stops after 120 tickets an hour for one account', async () => {
   - `export function setHandle(db: D1Database, account: AccountRow, input: unknown, now: number): Promise<string | null>` — `null` on success (sets `handle` and `handle_changed = now`); problems: guest → `'Sign in before choosing a username.'`; taken or held (`held_handles.until > now`) → `'That username is not available.'`; changed less than 30 days ago → `'You can change your username once every 30 days.'`
 - Produces, `Source/worker/pages.ts`:
   - `export function escapeHtml(text: string): string`
-  - `export function page(title: string, body: string, dev: boolean, status?: number): Response` — the plain CodeOni layout (system font, one centred column, a "CodeOni accounts" heading), with `pageHeaders(dev)`.
+  - `export function page(title: string, body: string, dev: boolean, status?: number): Response` — the plain CodeOni layout (system font, one centred column, a "CodeOni Passport" heading), with `pageHeaders(dev)`.
   - `export function messagePage(title: string, text: string, dev: boolean, status?: number): Response`
   - `export function chooseUsernamePage(returnTo: string, dev: boolean, problem?: string): Response` — form posting `handle` and `return` to `/choose-username`.
 - Routes: `GET /choose-username?return=` — no full account → `303 /sign-in?return=`; else the page. `POST /choose-username` (form, `formPostAllowed` else `403`) — `setHandle`; problem → page again with `400`; success → `303` to `safeReturn(return)`.
@@ -542,7 +544,7 @@ it('refuses a guest and a held handle', async () => {
 it('takes a username through the form and sends the player back', async () => {
   const cookie = await signedInCookie(); // inserts a full account and a session, returns the cookie pair
   const form = new URLSearchParams({ handle: 'cat', return: 'https://bingo.codeoni.com/' });
-  const response = await call('/choose-username', { method: 'POST', body: form, headers: { Origin: 'https://accounts.codeoni.com' }, cookie });
+  const response = await call('/choose-username', { method: 'POST', body: form, headers: { Origin: 'https://passport.codeoni.com' }, cookie });
   expect(response.status).toBe(303);
   expect(response.headers.get('Location')).toBe('https://bingo.codeoni.com/');
   const refused = await call('/choose-username', { method: 'POST', body: form, headers: { Origin: 'https://bingo.codeoni.com' }, cookie });
@@ -657,7 +659,7 @@ it('finishes a merge with a new session whose tickets name the guest', async () 
   - `export interface EmailBinding { send(message: { from: { email: string; name: string }; to: string; subject: string; text: string; html: string }): Promise<{ messageId: string }> }`
   - `EMAIL?: EmailBinding` on `Env` (optional: absent in a copy with no binding).
   `Source/tests/env.d.ts` needs no change (it extends `Env`).
-- Changes, `wrangler.jsonc`: add `"send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["sign-in@codeoni.com"] }]` with a comment (the allowlist means a bug cannot send as any other address; no `remote: true`, so `wrangler dev` never delivers mail); `vars.MAIL_FROM` → `"sign-in@codeoni.com"`; the `vars` comment says secrets are the signing key and the Google secret. `.dev.vars.example` and `vitest.config.ts` need no change. Run the existing suite once right after adding the binding: if `@cloudflare/vitest-plugin` rejects the `send_email` entry, stop and report rather than working around it.
+- Changes, `wrangler.jsonc`: add `"send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["no-reply@mail.codeoni.com"] }]` with a comment (the allowlist means a bug cannot send as any other address; no `remote: true`, so `wrangler dev` never delivers mail); `vars.MAIL_FROM` → `"no-reply@mail.codeoni.com"`; the `vars` comment says secrets are the signing key and the Google secret. `.dev.vars.example` and `vitest.config.ts` need no change. Run the existing suite once right after adding the binding: if `@cloudflare/vitest-plugin` rejects the `send_email` entry, stop and report rather than working around it.
 - Changes, `Source/worker/index.ts`: `Deps` gains `sendEmail: (env: Env, message: MailMessage) => Promise<void>`; the default export passes `sendEmail: sendWithCloudflare`. Changes, `Source/tests/helpers.ts`: `call`'s default deps gain `sendEmail: () => { throw new Error('unexpected email'); }` next to the throwing `fetch`, so a test that sends mail without injecting a sender fails loudly.
 - Produces, `Source/worker/email.ts`:
   - `export const LINK_MINUTES = 15`
@@ -687,7 +689,7 @@ const sender: Deps['sendEmail'] = async (_env, message) => { sent.push(message);
 
 it('sends one email with a link that signs in once', async () => {
   const form = new URLSearchParams({ email: 'Link@Example.com', return: 'https://bingo.codeoni.com/' });
-  const asked = await call('/auth/email', { method: 'POST', body: form, headers: { Origin: 'https://accounts.codeoni.com' } }, { sendEmail: sender });
+  const asked = await call('/auth/email', { method: 'POST', body: form, headers: { Origin: 'https://passport.codeoni.com' } }, { sendEmail: sender });
   expect(asked.status).toBe(200);
   const mail = sent.at(-1)!;
   expect(mail).toMatchObject({ to: 'link@example.com', subject: 'Sign in to CodeOni' });
@@ -696,7 +698,7 @@ it('sends one email with a link that signs in once', async () => {
   expect(link.pathname).toBe('/auth/email/confirm');
 
   expect((await call(link.pathname + link.search)).status).toBe(200); // a scanner's GET uses nothing
-  const confirm = () => call('/auth/email/confirm', { method: 'POST', headers: { Origin: 'https://accounts.codeoni.com' }, body: new URLSearchParams({ token: link.searchParams.get('token')!, return: link.searchParams.get('return')! }) });
+  const confirm = () => call('/auth/email/confirm', { method: 'POST', headers: { Origin: 'https://passport.codeoni.com' }, body: new URLSearchParams({ token: link.searchParams.get('token')!, return: link.searchParams.get('return')! }) });
   const first = await confirm();
   expect(first.status).toBe(303);
   expect(first.headers.get('Set-Cookie')).toMatch(/^__Host-session=/);
@@ -711,7 +713,7 @@ it('says it could not send when sending throws', async () => { /* sendEmail thro
 it('hands Cloudflare the sender, the recipient and both bodies, and refuses without a binding', async () => {
   const seen: unknown[] = [];
   const EMAIL: EmailBinding = { send: async (m) => { seen.push(m); return { messageId: 'm1' }; } };
-  const message = magicLinkMessage('a@example.com', 'https://accounts.codeoni.com/auth/email/confirm?token=ab');
+  const message = magicLinkMessage('a@example.com', 'https://passport.codeoni.com/auth/email/confirm?token=ab');
   await sendWithCloudflare({ ...env, EMAIL }, message);
   expect(seen).toEqual([{ from: { email: env.MAIL_FROM, name: 'CodeOni' }, ...message }]);
   await expect(sendWithCloudflare({ ...env, EMAIL: undefined }, message)).rejects.toThrow();
@@ -725,7 +727,7 @@ it('signs in without email only in development mode', async () => {
   const dev = await call('/auth/dev', { base: 'http://127.0.0.1:8789', method: 'POST', headers: { Origin: 'http://127.0.0.1:8789' }, body: form });
   expect(dev.status).toBe(303);
   expect(dev.headers.get('Set-Cookie')).toMatch(/^dev-session=/);
-  expect((await call('/auth/dev', { method: 'POST', headers: { Origin: 'https://accounts.codeoni.com' }, body: form })).status).toBe(404);
+  expect((await call('/auth/dev', { method: 'POST', headers: { Origin: 'https://passport.codeoni.com' }, body: form })).status).toBe(404);
 });
 it('checks email addresses', () => {
   expect(checkEmail(' Ann@Example.COM ')).toBe('ann@example.com');
@@ -777,7 +779,7 @@ it('sends the player to Google with PKCE and remembers where to come back to', a
   expect(start.status).toBe(302);
   const to = new URL(start.headers.get('Location')!);
   expect(to.origin + to.pathname).toBe(GOOGLE_AUTH);
-  expect(Object.fromEntries(to.searchParams)).toMatchObject({ client_id: 'client-1', redirect_uri: 'https://accounts.codeoni.com/auth/google/callback', response_type: 'code', scope: 'openid email profile', code_challenge_method: 'S256' });
+  expect(Object.fromEntries(to.searchParams)).toMatchObject({ client_id: 'client-1', redirect_uri: 'https://passport.codeoni.com/auth/google/callback', response_type: 'code', scope: 'openid email profile', code_challenge_method: 'S256' });
   expect(start.headers.get('Set-Cookie')).toMatch(/^__Host-oauth=.+; Max-Age=600;/);
 });
 it('signs in on the way back and sends the player on', async () => {
@@ -873,9 +875,9 @@ it('serves the privacy page to anyone', async () => expect((await call('/privacy
 
 - [ ] **Step 2: Run it** — shell 1: `cp .dev.vars.example .dev.vars && npx wrangler dev --port 8789` (repo root); shell 2: `cd Source && node tests/accounts.live.mjs`. Expected: `All checks passed.` and a magic-link line is not needed (dev sign-in used).
 
-- [ ] **Step 3: Write `docs/architecture.md`** — a walk like Bingo's: the parts; a guest made at a game's first `create`; the cookie and what D1 keeps; a ticket (claims, Ed25519, 10 minutes, how a game checks it with `ticket-verify.ts` and why it never sees the cookie); signing in (upgrade, merge, `merged_from`); magic link (why the link opens a page with a button; sent through Cloudflare Email Service's `EMAIL` binding from `sign-in@codeoni.com`, which needs the Workers Paid plan; printed to the console instead in development mode; the 300-a-day ceiling and why); Google (PKCE, why the id token's signature is not checked); development mode; limits; what is not here yet (lapsing, friends, passkeys, the calls to games).
+- [ ] **Step 3: Write `docs/architecture.md`** — a walk like Bingo's: the parts; a guest made at a game's first `create`; the cookie and what D1 keeps; a ticket (claims, Ed25519, 10 minutes, how a game checks it with `ticket-verify.ts` and why it never sees the cookie); signing in (upgrade, merge, `merged_from`); magic link (why the link opens a page with a button; sent through Cloudflare Email Service's `EMAIL` binding from `no-reply@mail.codeoni.com`, which needs the Workers Paid plan; printed to the console instead in development mode; the 300-a-day ceiling and why); Google (PKCE, why the id token's signature is not checked); development mode; limits; what is not here yet (lapsing, friends, passkeys, the calls to games).
 
-- [ ] **Step 4: Commit** — `git add -A && git commit -m "docs: explain the accounts service, and test it live"`
+- [ ] **Step 4: Commit** — `git add -A && git commit -m "docs: explain the CodeOni Passport, and test it live"`
 
 ---
 
@@ -901,16 +903,16 @@ it('serves the privacy page to anyone', async () => expect((await call('/privacy
 - Create: `Source/tests/dev-ticket-key.json` (copy of accounts' file)
 - Create: `.dev.vars.example` (`TICKET_PUBLIC_KEY=<the dev public JWK on one line>`, comment: local runs only)
 - Create: `Source/worker/ticket-verify.test.ts`
-- Modify: `Source/worker/index.ts` (`Env` gains `TICKET_PUBLIC_KEY?: string`), `wrangler.jsonc` (`"vars": { "TICKET_PUBLIC_KEY": "" }` with a comment: the public half of the accounts service's signing key; empty until it is live, and then nothing is checked so every seat falls back to the browser secret; previews get no vars), `Source/tsconfig.worker.json` (`resolveJsonModule: true`)
+- Modify: `Source/worker/index.ts` (`Env` gains `TICKET_PUBLIC_KEY?: string`), `wrangler.jsonc` (`"vars": { "TICKET_PUBLIC_KEY": "" }` with a comment: the public half of the CodeOni Passport's signing key; empty until it is live, and then nothing is checked so every seat falls back to the browser secret; previews get no vars), `Source/tsconfig.worker.json` (`resolveJsonModule: true`)
 
 **Interfaces:**
 - Produces: `verifyTicket(ticket: unknown, publicKeyJwk: string | undefined, audience: string, now: number): Promise<TicketClaims | null>` and `TicketClaims` from `Source/worker/ticket-verify.ts` (signatures as accounts Task 2).
 
-- [ ] **Step 1: Copy the three files** from `D:\Code\GitHub\accounts` and check: `diff D:/Code/GitHub/accounts/Source/shared/ticket-verify.ts Source/worker/ticket-verify.ts` prints nothing.
+- [ ] **Step 1: Copy the three files** from `D:\Code\GitHub\codeoni-passport` and check: `diff D:/Code/GitHub/codeoni-passport/Source/shared/ticket-verify.ts Source/worker/ticket-verify.ts` prints nothing.
 - [ ] **Step 2: Write the tests** `Source/worker/ticket-verify.test.ts` — the "accepts the shared test vector", "refuses another game, an expired ticket, one from the future, and a tampered one" and "refuses junk without throwing" tests from accounts Task 2, verbatim (they run in Node here).
 - [ ] **Step 3: Run** `cd Source && npx vitest run worker/ticket-verify.test.ts` — Expected: PASS (copied code; this proves Node agrees with workerd on the vector).
 - [ ] **Step 4: Typecheck** `npm run typecheck` — Expected: no errors.
-- [ ] **Step 5: Commit** — `git commit -m "feat: check tickets from the accounts service"`
+- [ ] **Step 5: Commit** — `git commit -m "feat: check tickets from the CodeOni Passport"`
 
 ---
 
@@ -997,7 +999,7 @@ it('turns away an account that is in neither seat of a full room', () => {
 **Interfaces:**
 - Consumes: `verifyTicket` (Task 13); `join(..., account, mergedFrom)` (Task 14); `env.TICKET_PUBLIC_KEY`.
 - Room behaviour: `claims = await verifyTicket(message.ticket, this.env.TICKET_PUBLIC_KEY, 'bingo', now)`. With claims: `account = { id: claims.sub, kind: claims.kind, handle: claims.handle }`, `name = claims.name`, `mergedFrom = claims.merged_from ?? null`. Without: `account = null`, `name = message.name`, as today. The secret is still required and fingerprinted: it is the fallback key and how a browser finds a seat it took before its ticket arrived.
-- Produces, `Source/tests/tickets.mjs`: `export async function signTestTicket(claims: { sub: string; kind: 'guest' | 'full'; name: string; handle?: string | null; merged_from?: string }, options?: { aud?: string; expiresIn?: number }): Promise<string>` — signs with `tests/dev-ticket-key.json`'s private key, `iss` `https://accounts.codeoni.com`, `aud` default `'bingo'`, `iat` now, `exp` now + `expiresIn` (default 600), claims in the pinned order.
+- Produces, `Source/tests/tickets.mjs`: `export async function signTestTicket(claims: { sub: string; kind: 'guest' | 'full'; name: string; handle?: string | null; merged_from?: string }, options?: { aud?: string; expiresIn?: number }): Promise<string>` — signs with `tests/dev-ticket-key.json`'s private key, `iss` `https://passport.codeoni.com`, `aud` default `'bingo'`, `iat` now, `exp` now + `expiresIn` (default 600), claims in the pinned order.
 
 - [ ] **Step 1: Add the live checks** (they fail until Step 2). `player()` in `room.live.mjs` gains an optional `ticket` sent in `join`. New section:
   - A first check that the local copy trusts the dev key: Ann joins a fresh room with `signTestTicket({ sub: 'live-ann', kind: 'full', name: 'Ann', handle: 'ann' })`; if `state.players[0].account` is null, fail with `'Copy .dev.vars.example to .dev.vars and restart wrangler dev.'`. Then assert it equals `{ kind: 'full', handle: 'ann' }`.
@@ -1027,10 +1029,10 @@ it('turns away an account that is in neither seat of a full room', () => {
 - Produces, `Source/src/account.ts`:
   - `export interface TicketAccount { id: string; kind: 'guest' | 'full'; name: string; handle: string | null }`
   - `export interface TicketReply { ticket: string | null; expires: number | null; account: TicketAccount | null }` (same shape as accounts Task 6)
-  - `export function accountsAddress(host: string): string | null` — `bingo.codeoni.com` → `https://accounts.codeoni.com`; `localhost` → `http://localhost:8789`; `127.0.0.1` → `http://127.0.0.1:8789`; anything else (previews) → `null`.
+  - `export function accountsAddress(host: string): string | null` — `bingo.codeoni.com` → `https://passport.codeoni.com`; `localhost` → `http://localhost:8789`; `127.0.0.1` → `http://127.0.0.1:8789`; anything else (previews) → `null`.
   - `export function ticketStillGood(reply: TicketReply | null, now: number): boolean` — has a ticket and `expires - 60_000 > now`.
   - `export function accountLink(accounts: string, page: 'sign-in' | 'account' | 'sign-out', returnTo: string): string` — `${accounts}/${page}?return=${encodeURIComponent(returnTo)}`.
-  - `export function getTicket(create: boolean, name?: string): Promise<TicketReply | null>` — `null` means no accounts service here or it could not be reached. `POST ${accountsAddress}/api/ticket`, `credentials: 'include'`, JSON `{ aud: 'bingo', create, name }`. Reuses a cached reply while `ticketStillGood`, or while it says "no one" and `create` is false.
+  - `export function getTicket(create: boolean, name?: string): Promise<TicketReply | null>` — `null` means no CodeOni Passport here or it could not be reached. `POST ${accountsAddress}/api/ticket`, `credentials: 'include'`, JSON `{ aud: 'bingo', create, name }`. Reuses a cached reply while `ticketStillGood`, or while it says "no one" and `create` is false.
   - `export function onAccountChange(listener: (reply: TicketReply | null) => void): () => void` — told after every `getTicket` result, so the header updates when a game makes a guest.
 - Produces, `Source/src/labels.ts`: `export function playerLabel(player: { name: string; account: { kind: 'guest' | 'full'; handle: string | null } | null }): string` — full with handle → `Name @handle`; guest → `Name (guest)`; no account → `Name`.
 - `useRoom(code, name)` additionally returns `unrecorded: boolean` — true when the join went without a ticket. It calls `getTicket(true, name)` before each new socket and sends `{ type: 'join', name, secret, ticket }` (no `ticket` key when there is none).
@@ -1041,8 +1043,8 @@ it('turns away an account that is in neither seat of a full room', () => {
 
 ```ts
 // account.test.ts
-it('finds the accounts service for the live game and local runs only', () => {
-  expect(accountsAddress('bingo.codeoni.com')).toBe('https://accounts.codeoni.com');
+it('finds the CodeOni Passport for the live game and local runs only', () => {
+  expect(accountsAddress('bingo.codeoni.com')).toBe('https://passport.codeoni.com');
   expect(accountsAddress('127.0.0.1')).toBe('http://127.0.0.1:8789');
   expect(accountsAddress('localhost')).toBe('http://localhost:8789');
   expect(accountsAddress('abc-bingo.someone.workers.dev')).toBeNull();
@@ -1055,7 +1057,7 @@ it('reuses a ticket until a minute before it runs out', () => {
   expect(ticketStillGood(null, 0)).toBe(false);
 });
 it('builds links that bring the player back', () =>
-  expect(accountLink('https://accounts.codeoni.com', 'sign-in', 'https://bingo.codeoni.com/r/abc234')).toBe('https://accounts.codeoni.com/sign-in?return=https%3A%2F%2Fbingo.codeoni.com%2Fr%2Fabc234'));
+  expect(accountLink('https://passport.codeoni.com', 'sign-in', 'https://bingo.codeoni.com/r/abc234')).toBe('https://passport.codeoni.com/sign-in?return=https%3A%2F%2Fbingo.codeoni.com%2Fr%2Fabc234'));
 // labels.test.ts
 it('marks guests and shows usernames', () => {
   expect(playerLabel({ name: 'Ann', account: { kind: 'full', handle: 'ann' } })).toBe('Ann @ann');
@@ -1067,7 +1069,7 @@ it('marks guests and shows usernames', () => {
 - [ ] **Step 2: Run** `cd Source && npx vitest run src` — Expected: FAIL.
 - [ ] **Step 3: Implement** `account.ts`, `labels.ts`, then the components and hook per Interfaces. `RoomScreen` uses `playerLabel` in both `Score` names (keeping " (you)" / " (away)"). `Home` and `AskName` skip the name field when the known account is full and show "Playing as NAME" instead.
 - [ ] **Step 4: Run** `npm test && npm run build` — Expected: PASS, build succeeds.
-- [ ] **Step 5: README** — replace "There are no accounts." with: a player can play as a guest (an account made for that browser when they start or join a game) or sign in at accounts.codeoni.com; the game gets a short-lived signed ticket saying who they are, never their sign-in secret; link to `https://accounts.codeoni.com/privacy`. Keep the secret and counts paragraphs. Under "Run it locally", add: to try accounts, run the accounts service on port 8789 (its README) and copy `.dev.vars.example` to `.dev.vars` here; without it the game still works and says games are not recorded.
+- [ ] **Step 5: README** — replace "There are no accounts." with: a player can play as a guest (an account made for that browser when they start or join a game) or sign in at passport.codeoni.com; the game gets a short-lived signed ticket saying who they are, never their sign-in secret; link to `https://passport.codeoni.com/privacy`. Keep the secret and counts paragraphs. Under "Run it locally", add: to try accounts, run the CodeOni Passport on port 8789 (its README) and copy `.dev.vars.example` to `.dev.vars` here; without it the game still works and says games are not recorded.
 - [ ] **Step 6: Commit** — `git commit -m "feat: show who is playing, with sign-in and sign-out"`
 
 ---
@@ -1076,18 +1078,18 @@ it('marks guests and shows usernames', () => {
 
 **Files:** none changed.
 
-- [ ] **Step 1: Accounts unit tests and types** — `cd D:/Code/GitHub/accounts/Source && npx vitest run && npx tsc --noEmit`. Expected: all pass, no errors.
+- [ ] **Step 1: Accounts unit tests and types** — `cd D:/Code/GitHub/codeoni-passport/Source && npx vitest run && npx tsc --noEmit`. Expected: all pass, no errors.
 - [ ] **Step 2: Bingo unit tests and build** — `cd D:/Code/GitHub/bingo-nxn/Source && npm test && npm run build`. Expected: all pass; build exits 0.
-- [ ] **Step 3: Ticket file still identical** — `diff D:/Code/GitHub/accounts/Source/shared/ticket-verify.ts D:/Code/GitHub/bingo-nxn/Source/worker/ticket-verify.ts`. Expected: no output.
+- [ ] **Step 3: Ticket file still identical** — `diff D:/Code/GitHub/codeoni-passport/Source/shared/ticket-verify.ts D:/Code/GitHub/bingo-nxn/Source/worker/ticket-verify.ts`. Expected: no output.
 - [ ] **Step 4: Live tests** — accounts on 8789 and Bingo on 8788 (both with `.dev.vars` from their examples); `node tests/accounts.live.mjs` and `node tests/room.live.mjs`. Expected: both `All checks passed.`
 - [ ] **Step 5: Manual two-browser check** — browser A (normal window) and browser B (private window, or another browser), both at `http://127.0.0.1:8788`:
-  - [ ] A opens the start page: header shows "Sign in"; no guest is made (accounts DB has no new row: `npx wrangler d1 execute accounts --local --command "SELECT COUNT(*) FROM accounts"` before and after).
+  - [ ] A opens the start page: header shows "Sign in"; no guest is made (accounts DB has no new row: `npx wrangler d1 execute codeonipassport --local --command "SELECT COUNT(*) FROM accounts"` before and after).
   - [ ] A starts a link game: header turns to "NAME (guest)"; B opens the link and joins; both see the other marked "(guest)".
   - [ ] A presses "Sign in", uses "Sign in without email (development)", picks a username, and is sent back to the room: A keeps seat and game; B now sees A as "Name @handle".
   - [ ] A opens the same room in a third browser profile, signed in with the same email: it takes A's seat; A's first window says the game is open elsewhere.
   - [ ] B (guest) signs in with the same email A used: back in the room, B's seat follows the merged account (header shows @handle). (Both seats now belong to one account; that is expected in this contrived check.)
   - [ ] Magic link: ask for an email link; in development mode it is printed in the accounts console, not sent; opening it shows a "Sign in" page; pressing it signs in; pressing again on a reloaded page says the link expired.
-  - [ ] Stop the accounts service; B starts a new game: it plays normally and shows the "won't be recorded" notice; restart the service.
+  - [ ] Stop the CodeOni Passport; B starts a new game: it plays normally and shows the "won't be recorded" notice; restart the service.
   - [ ] A signs out from the header: header shows "Sign in"; the next game makes a new guest.
   - [ ] A (signed in) downloads their data (a JSON file) and deletes the account; signing in again makes a new account; the old username is refused.
   - [ ] Play against the computer while signed in and while signed out: unchanged.
@@ -1099,12 +1101,12 @@ it('marks guests and shows usernames', () => {
 
 These need the owner's own accounts or approval. The builder prepares commands and waits.
 
-1. **Approve the public GitHub repository** `codeonicom/accounts`; once created, the builder adds it as `origin`, pushes `main` (the empty root commit) and `features/accounts-service`, and opens the PR.
-2. **Create the D1 database:** `npx wrangler d1 create accounts`, and give the builder the id for `wrangler.jsonc`.
-3. **Make the live ticket key:** `node Source/scripts/make-ticket-key.mjs` in the accounts repo; `npx wrangler secret put TICKET_PRIVATE_KEY` with the private JWK (accounts Worker); give the builder the **public** JWK for Bingo's `wrangler.jsonc` `vars.TICKET_PUBLIC_KEY`. Do not reuse the dev key.
-4. **Google sign-in client** (Google Cloud console): a Web application OAuth client; authorised redirect URI `https://accounts.codeoni.com/auth/google/callback`; scopes `openid`, `email`, `profile`; consent screen with app name "CodeOni" and the privacy page `https://accounts.codeoni.com/privacy`. Put the client id in `wrangler.jsonc` `vars.GOOGLE_CLIENT_ID` (the builder can commit it; it is public) and `npx wrangler secret put GOOGLE_CLIENT_SECRET`.
+1. **Approve the public GitHub repository** `codeonicom/codeoni-passport`; once created, the builder adds it as `origin`, pushes `main` (the empty root commit) and `features/accounts-service`, and opens the PR.
+2. **Create the D1 database:** `npx wrangler d1 create codeonipassport`, and give the builder the id for `wrangler.jsonc`.
+3. **Make the live ticket key:** `node Source/scripts/make-ticket-key.mjs` in the codeoni-passport repo; `npx wrangler secret put TICKET_PRIVATE_KEY` with the private JWK (accounts Worker); give the builder the **public** JWK for Bingo's `wrangler.jsonc` `vars.TICKET_PUBLIC_KEY`. Do not reuse the dev key.
+4. **Google sign-in client** (Google Cloud console): a Web application OAuth client; authorised redirect URI `https://passport.codeoni.com/auth/google/callback`; scopes `openid`, `email`, `profile`; consent screen with app name "CodeOni" and the privacy page `https://passport.codeoni.com/privacy`. Put the client id in `wrangler.jsonc` `vars.GOOGLE_CLIENT_ID` (the builder can commit it; it is public) and `npx wrangler secret put GOOGLE_CLIENT_SECRET`.
 5. **Email sending (Cloudflare):** (a) move the Cloudflare account to **Workers Paid** ($5 a month; on the free plan the binding can only mail the account's own verified addresses). (b) Before onboarding, check whether `codeoni.com` already has a `_dmarc` TXT record: if none exists, onboarding adds `v=DMARC1; p=reject;`, which makes receivers reject any other mail sent as `@codeoni.com` that is not properly signed (for example from another mail provider set up later), so decide the DMARC policy first. (c) Dashboard → **Compute** → **Email Service** → **Email Sending** → **Onboard Domain** → `codeoni.com` (the domain must use Cloudflare DNS, which it does), and let it add its records: `MX` and SPF `TXT` on `cf-bounce.codeoni.com`, DKIM `TXT` on `cf-bounce._domainkey.codeoni.com`, and `_dmarc` only if missing. (d) Wait until the domain shows as verified. No key or secret is needed: the Worker's `EMAIL` binding is the permission. New accounts start with a low daily quota that Cloudflare raises over time; ask for more under **Manage account** → **Limits** if sign-in emails start failing with "could not send".
-6. **Approve the first deploy** of the accounts service (which also creates `accounts.codeoni.com` through `custom_domain: true`) and then the Bingo deploy.
+6. **Approve the first deploy** of the CodeOni Passport (which also creates `passport.codeoni.com` through `custom_domain: true`) and then the Bingo deploy.
 
 ### Task 18: Deploy (only after the owner's go-ahead for each step)
 
@@ -1113,9 +1115,9 @@ These need the owner's own accounts or approval. The builder prepares commands a
 - Modify (Bingo): `wrangler.jsonc` (`vars.TICKET_PUBLIC_KEY`)
 
 - [ ] **Step 1: Wait** for Owner steps 1–5 and an explicit "deploy accounts" from the owner. Do not run any command below before that.
-- [ ] **Step 2: Fill in and commit** the database id and Google client id on `features/accounts-service`: `git commit -m "chore: point the accounts service at its live database"`; merge the PR as the owner directs.
-- [ ] **Step 3: Migrate and deploy accounts** — `npx wrangler d1 migrations apply accounts --remote`, then `npx wrangler deploy`. Expected: both succeed.
-- [ ] **Step 4: Smoke-check accounts** — `curl -s -o /dev/null -w "%{http_code}" https://accounts.codeoni.com/privacy` → `200`; `curl -s -X POST https://accounts.codeoni.com/api/ticket -H "Origin: https://evil.example" -H "Content-Type: application/json" -d '{"aud":"bingo"}' -o /dev/null -w "%{http_code}"` → `403`; `/sign-in` shows the Google button and no development form; ask for an email link to an address the owner reads: it arrives from `sign-in@codeoni.com` within a minute (if the page says it could not send, `npx wrangler tail` shows the error code, e.g. `E_SENDER_NOT_VERIFIED` means Owner step 5 is not finished).
+- [ ] **Step 2: Fill in and commit** the database id and Google client id on `features/accounts-service`: `git commit -m "chore: point the CodeOni Passport at its live database"`; merge the PR as the owner directs.
+- [ ] **Step 3: Migrate and deploy Passport** — `npx wrangler d1 migrations apply codeonipassport --remote`, then `npx wrangler deploy`. Expected: both succeed.
+- [ ] **Step 4: Smoke-check accounts** — `curl -s -o /dev/null -w "%{http_code}" https://passport.codeoni.com/privacy` → `200`; `curl -s -X POST https://passport.codeoni.com/api/ticket -H "Origin: https://evil.example" -H "Content-Type: application/json" -d '{"aud":"bingo"}' -o /dev/null -w "%{http_code}"` → `403`; `/sign-in` shows the Google button and no development form; ask for an email link to an address the owner reads: it arrives from `no-reply@mail.codeoni.com` within a minute (if the page says it could not send, `npx wrangler tail` shows the error code, e.g. `E_SENDER_NOT_VERIFIED` means Owner step 5 is not finished).
 - [ ] **Step 5: Wait** for an explicit "deploy Bingo".
-- [ ] **Step 6: Bingo** — on `features/sign-in`, set `vars.TICKET_PUBLIC_KEY` to the owner's public JWK; `git commit -m "chore: trust the live accounts service's tickets"`; after the PR is merged, `npx wrangler deploy` from `main`.
-- [ ] **Step 7: Live check** — on bingo.codeoni.com in two browsers: a guest game between both; one signs in with Google and returns to the same seat; the other signs in with an email link that arrives from `sign-in@codeoni.com`; the signed-in player continues the game from a second device.
+- [ ] **Step 6: Bingo** — on `features/sign-in`, set `vars.TICKET_PUBLIC_KEY` to the owner's public JWK; `git commit -m "chore: trust the live CodeOni Passport's tickets"`; after the PR is merged, `npx wrangler deploy` from `main`.
+- [ ] **Step 7: Live check** — on bingo.codeoni.com in two browsers: a guest game between both; one signs in with Google and returns to the same seat; the other signs in with an email link that arrives from `no-reply@mail.codeoni.com`; the signed-in player continues the game from a second device.

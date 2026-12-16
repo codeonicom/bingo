@@ -26,7 +26,7 @@ Research notes from 16 December 2026, behind the design in `docs/specs/2026-12-1
 
 Two changes recommended to the first proposals:
 
-1. No shared `.codeoni.com` session cookie. The session cookie belongs to accounts.codeoni.com alone. Games get short-lived signed tickets from it and pass them in the WebSocket `join`/`hello` message.
+1. No shared `.codeoni.com` session cookie. The session cookie belongs to passport.codeoni.com alone. Games get short-lived signed tickets from it and pass them in the WebSocket `join`/`hello` message.
 2. Cloudflare's own email sending cannot deliver magic links on the free plan. Use Resend (free: 100 emails a day).
 
 ### Platform facts
@@ -52,9 +52,9 @@ Two changes recommended to the first proposals:
 ### Approaches
 
 **A. Separate accounts Worker with signed tickets (recommended).**
-- New public repo `accounts` on accounts.codeoni.com with its own D1: sign-in pages, sessions, profile, friends, blocks.
-- Session cookie `__Host-session`, host-only on accounts.codeoni.com.
-- A game calls `POST accounts.codeoni.com/api/ticket` with `credentials:'include'` and gets a ticket signed for that game's audience, about 10 minutes long.
+- New public repo `accounts` on passport.codeoni.com with its own D1: sign-in pages, sessions, profile, friends, blocks.
+- Session cookie `__Host-session`, host-only on passport.codeoni.com.
+- A game calls `POST passport.codeoni.com/api/ticket` with `credentials:'include'` and gets a ticket signed for that game's audience, about 10 minutes long.
 - The game Worker or Durable Object checks the ticket locally with a public key (or a per-game HMAC secret if Ed25519 is unavailable).
 - Service-binding RPC only for data lookups: friends, blocks, profiles (Bingo → Accounts); deletion and export (Accounts → Bingo).
 - Trade-offs: one more Worker and repo and one extra fetch per page load; the long-lived secret never reaches a game Worker or the site; no cross-site WebSocket hijacking risk because game sockets carry no auth cookie; sign-in is always a top-level visit to accounts, which sidesteps the ITP IP rule.
@@ -138,7 +138,7 @@ Also add an `Origin` allowlist check on the socket upgrade; `index.ts` does not 
 
 **Guest to account**
 - Guest play unchanged; nothing is claimed after the fact.
-- Signing in opens accounts.codeoni.com with `?return=` (allowlisted origins only), then sends the player back.
+- Signing in opens passport.codeoni.com with `?return=` (allowlisted origins only), then sends the player back.
 - A seat taken as a guest stays a guest for that room.
 
 **Deletion and export**

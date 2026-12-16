@@ -25,7 +25,7 @@ export interface Settings {
 
 export type AccountKind = 'guest' | 'full';
 
-/** Who the player is on accounts.codeoni.com; a player with no account has null. */
+/** Who the player is on passport.codeoni.com; a player with no account has null. */
 export interface PlayerAccount {
   id: string;
   kind: AccountKind;
@@ -126,14 +126,52 @@ function startWhenReady(game: Game, now: number, random: Random): void {
 }
 
 /**
- * Seats a player. Someone who was here before gets their own seat back; a new
- * player gets the free one, and keeps the account given with it (if any).
- * Returns the seat, or an error when the room is full.
+ * Seats a player. Returns the seat, or an error when the room is full. Rules, in order:
+ *  1. Same account id: that account's seat, from any browser. The stored account is refreshed.
+ *  2. `mergedFrom` (a guest merged into a full account): the seat of the old id moves to the new account.
+ *  3. Same browser key: that seat. A seat with no account takes the one given; an account it has is kept.
+ *  4. Otherwise the free seat, holding the account (if any); with none free, the room is full.
+ * When rule 1 or 2 finds the seat, its key becomes the joining browser's key (unless the other seat
+ * already holds that key).
  */
-export function join(game: Game, key: string, name: unknown, now: number, random: Random = Math.random, account: PlayerAccount | null = null): Seat | string {
+export function join(
+  game: Game,
+  key: string,
+  name: unknown,
+  now: number,
+  random: Random = Math.random,
+  account: PlayerAccount | null = null,
+  mergedFrom: string | null = null
+): Seat | string {
+  // The latest device that proved the account takes over the seat's key. It must be able to
+  // reconnect without a ticket when the CodeOni Passport is briefly unreachable; otherwise one
+  // network blip would lock the player out ("full"). Not when the other seat holds that key.
+  const claim = (seat: number): Seat => {
+    const player = game.players[seat]!;
+    player.account = account;
+    if (game.players[seat === 0 ? 1 : 0]?.key !== key) player.key = key;
+    return seat as Seat;
+  };
+  // Rule 1, another device: an account sits in its own seat from any browser. The stored
+  // account is refreshed, since a guest may have signed in and changed kind or handle.
+  const own = account ? game.players.findIndex((player) => player?.account?.id === account.id) : -1;
+  if (account && own !== -1) return claim(own);
+  // Rule 2, a merge: a guest seat moves to the full account the guest was merged into. The
+  // ticket carries the old id for the whole session, so this only runs while the old id still
+  // holds a seat; once moved, rule 1 answers and nothing changes. A seat of another account
+  // is never touched, and when the account already has a seat rule 1 has returned above.
+  const merged = account && mergedFrom ? game.players.findIndex((player) => player?.account?.id === mergedFrom) : -1;
+  if (account && merged !== -1) return claim(merged);
+  // Rule 3, same browser: it gets its seat back. A seat with no account takes the one given
+  // (a ticket that arrived late); an account it already has is never replaced.
   const existing = game.players.findIndex((player) => player?.key === key);
-  if (existing !== -1) return existing as Seat;
+  if (existing !== -1) {
+    const player = game.players[existing]!;
+    if (account && !player.account) player.account = account;
+    return existing as Seat;
+  }
 
+  // Rule 4: a free seat, holding the account.
   const free = game.players.findIndex((player) => player === null);
   if (free === -1) return 'This game already has two players.';
   const seat = free as Seat;

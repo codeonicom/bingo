@@ -1,10 +1,14 @@
 // The first screen: start a game, or join one with a code.
 import { type FormEvent, useState } from 'react';
 import type { Fill, Starts } from '../shared/game';
+import { fullAccount } from './account';
 import { myName, rememberName } from './me';
+import { useAccount } from './WhoAmI';
 
 export function Home({ onOpen }: { onOpen: (code: string) => void }) {
   const [name, setName] = useState(myName);
+  // A signed-in player is not asked for a name: it comes with the account, and changes there.
+  const signedIn = fullAccount(useAccount().known);
   const [fill, setFill] = useState<Fill>('random');
   const [starts, setStarts] = useState<Starts>('random');
   const [code, setCode] = useState('');
@@ -13,7 +17,7 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
 
   async function start(event: FormEvent) {
     event.preventDefault();
-    rememberName(name.trim());
+    if (!signedIn) rememberName(name.trim());
     setBusy(true);
     setProblem('');
     try {
@@ -29,7 +33,7 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
 
   function joinWithCode(event: FormEvent) {
     event.preventDefault();
-    rememberName(name.trim());
+    if (!signedIn) rememberName(name.trim());
     onOpen(code.trim().toLowerCase());
   }
 
@@ -45,10 +49,16 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
         </p>
       </section>
 
-      <label className="field">
-        <span>Your name</span>
-        <input value={name} onChange={(event) => setName(event.target.value)} maxLength={20} placeholder="Shown to the other player" autoComplete="nickname" />
-      </label>
+      {signedIn ? (
+        <p className="muted">
+          Playing as <strong><bdi>{signedIn.name}</bdi></strong>
+        </p>
+      ) : (
+        <label className="field">
+          <span>Your name</span>
+          <input value={name} onChange={(event) => setName(event.target.value)} maxLength={20} placeholder="Shown to the other player" autoComplete="nickname" />
+        </label>
+      )}
 
       <form className="card" onSubmit={start}>
         <h2>Start a game</h2>
@@ -89,7 +99,7 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
         <button
           className="button"
           onClick={() => {
-            rememberName(name.trim());
+            if (!signedIn) rememberName(name.trim());
             onOpen('solo');
           }}
         >

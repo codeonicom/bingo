@@ -17,7 +17,7 @@ The game itself is not tied to 5: the board is as wide as the word is long, from
 
 ## How it is built
 
-The whole thing runs on Cloudflare's free plan. There are three parts, all in `Source/`.
+The whole thing runs on Cloudflare Workers; the game itself fits well inside the included allowances. There are three parts, all in `Source/`.
 
 | Folder | What it is |
 |---|---|
@@ -36,12 +36,35 @@ cd Source
 npm install
 npm run build
 cd ..
-npx wrangler dev --port 8788
+cp .dev.vars.example .dev.vars
+npx wrangler dev --port 8788 --local-upstream 127.0.0.1:8788
 ```
+
+`.dev.vars` holds the development ticket key, so a local copy accepts tickets from a local CodeOni Passport (and the live test can sign its own). `--local-upstream` makes the game see the local address rather than its live one; without it the development key is refused, and every seat falls back to the browser's secret.
 
 Then open http://127.0.0.1:8788. To play against yourself, open the game's link in a second browser, or in a private window: two tabs of the same browser count as the same player.
 
-While changing the app, `npm run dev` in `Source/` reloads it as you type, and passes the game's requests on to `wrangler dev` running on port 8787.
+While changing the app, `npm run dev` in `Source/` reloads it as you type, and passes the game's requests on to `wrangler dev` running on port 8787. Start that Worker with the flag, from the repository root:
+
+```sh
+npx wrangler dev --port 8787 --local-upstream 127.0.0.1:8787
+```
+
+Without `--local-upstream` the Worker believes it is the live site: it refuses the development key and reports finished local games to the live counter.
+
+### Trying accounts locally
+
+Without CodeOni Passport the game works and says games are not recorded. To try sign-in, run the CodeOni Passport too, from its own repository, on port 8789:
+
+```sh
+npx wrangler dev --port 8789 --local-upstream 127.0.0.1:8789
+```
+
+(`.dev.vars` here is the file copied above; the CodeOni Passport has its own, see its README.) The CodeOni Passport only turns on its development mode, which accepts a local game, when it sees a local address, hence the same `--local-upstream` flag on both.
+
+Open the game and the CodeOni Passport on the **same host name**. `127.0.0.1` and `localhost` are different sites to a browser, and the sign-in cookie is not sent between them. The app picks the accounts address from the page's own host name: a game at `http://127.0.0.1:8788` talks to `http://127.0.0.1:8789`, and one at `http://localhost:8788` to `http://localhost:8789`. Pages on any other host (such as a workers.dev preview) have no CodeOni Passport and play unrecorded.
+
+In development mode the CodeOni Passport accepts any `http://` game origin on a local host, on any port, so both `http://127.0.0.1:8788` and the `npm run dev` server (`http://127.0.0.1:5173` or `http://localhost:5173`, whichever host name you open) work.
 
 ## Tests
 
@@ -61,7 +84,9 @@ This builds the app and publishes the Worker. Change the address under `routes` 
 
 ## What it sends
 
-There are no accounts. Your browser keeps the name you typed and a random secret that lets you back into your seat; the room stores only a fingerprint of that secret, and the room is deleted a day after its last move.
+You can play as a guest, or sign in at [passport.codeoni.com](https://passport.codeoni.com). A guest is an account made for that browser when you start or join a game. When you join, the app asks the CodeOni Passport who you are and gets a short-lived signed ticket, which it hands to the game; the game never sees your sign-in secret. If the CodeOni Passport cannot be reached, the game still works and says it is not being recorded. Opening the page asks the CodeOni Passport who you are, with its cookie; that never makes an account. The name you type is sent to the CodeOni Passport each time you open a game, so a guest account can carry it. The ticket is kept in memory only. More in the accounts [privacy notes](https://passport.codeoni.com/privacy).
+
+Your browser also keeps the name you typed and a random secret that lets you back into your seat; the room stores only a fingerprint of that secret, and the room is deleted a day after its last move.
 
 The copy at bingo.codeoni.com adds one to two public totals on codeoni.com: one when the app is opened, and one when a game is finished. Each request carries the name of the total and nothing else. A copy running anywhere else sends nothing. The code is in `Source/src/report.ts` and `Source/worker/room.ts`.
 

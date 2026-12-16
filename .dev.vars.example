@@ -1,0 +1,2 @@
+# For local runs only: copy to .dev.vars. This is the development key's public half; the game ignores it anywhere but localhost.
+TICKET_PUBLIC_KEY={"key_ops":["verify"],"ext":true,"alg":"Ed25519","kty":"OKP","crv":"Ed25519","x":"xFnJzPduavLnTik0tz0dENtX0hOh7aZEJzWDmxrZaeY"}

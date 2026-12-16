@@ -3,25 +3,44 @@
 // The room on the server decides what is happening and sends the whole state
 // after every change (see shared/messages.ts). This screen only draws that
 // state and sends the player's actions.
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { RoomState } from '../shared/messages';
 import { Board, type Call } from './Board';
 import { Fireworks } from './Fireworks';
+import { accountsAddress, fullAccount, noticeKind } from './account';
+import { playerLabel } from './labels';
 import { myName, rememberName } from './me';
 import { PlaceBoard } from './PlaceBoard';
 import { type Connection, useRoom } from './useRoom';
 import { useSoloRoom } from './useSoloRoom';
+import { useAccount } from './WhoAmI';
 
 export function RoomScreen({ code, onLeave }: { code: string; onLeave: () => void }) {
   const [name, setName] = useState(myName);
-  // Someone who opened a shared link has not been asked for a name yet.
-  if (!name) return <AskName onDone={setName} />;
-  return <Online code={code} name={name} onLeave={onLeave} />;
+  const { known, looked } = useAccount();
+  // The name a game was joined under stays for this screen: a later change in what we know about the
+  // account must not restart the connection or swap the live game for the name question.
+  const joinedAs = useRef<string | null>(null);
+  if (joinedAs.current === null) {
+    // A signed-in player already has a name, and changes it on their account page.
+    if (!looked) return <p className="status">Connecting…</p>;
+    const account = fullAccount(known);
+    // Someone who opened a shared link has not been asked for a name yet.
+    if (!account && !name) return <AskName onDone={setName} />;
+    joinedAs.current = account ? account.name : name;
+  }
+  return <Online code={code} name={joinedAs.current} onLeave={onLeave} />;
 }
 
 /** A game against the computer. It needs no room on the server. */
 export function SoloScreen({ onLeave }: { onLeave: () => void }) {
-  const room = useSoloRoom(myName() || 'Player');
+  // Never waits on the CodeOni Passport: a name already known may be used, the stored name otherwise.
+  const { known } = useAccount();
+  return <Solo name={fullAccount(known)?.name ?? (myName() || 'Player')} onLeave={onLeave} />;
+}
+
+function Solo({ name, onLeave }: { name: string; onLeave: () => void }) {
+  const room = useSoloRoom(name);
   return <Room room={room} code="" onLeave={onLeave} />;
 }
 
@@ -57,7 +76,7 @@ const CONNECTION_PROBLEMS: Partial<Record<Connection, string>> = {
 };
 
 function Room({ room, code, onLeave }: { room: ReturnType<typeof useRoom>; code: string; onLeave: () => void }) {
-  const { state, connection, problem, clockAhead, send } = room;
+  const { state, connection, problem, clockAhead, send, banned, recordingExpected } = room;
 
   const stopped = CONNECTION_PROBLEMS[connection];
   if (stopped) {
@@ -75,6 +94,7 @@ function Room({ room, code, onLeave }: { room: ReturnType<typeof useRoom>; code:
   const me = state.players[state.you]!;
   const them = state.players[state.you === 0 ? 1 : 0];
   const theirName = them?.name ?? 'the other player';
+  const notice = noticeKind({ expected: recordingExpected, seatAccount: state.players[state.you]!.account, banned }, accountsAddress(location.hostname));
   const calls: Call[] = state.called.map((number, order) => ({ number, mine: state.calledBy[order] === state.you }));
   const lastCall = calls[calls.length - 1];
 
@@ -87,20 +107,37 @@ function Room({ room, code, onLeave }: { room: ReturnType<typeof useRoom>; code:
       )}
 
       <div className="scores">
-        <Score word={state.word} name={me.name + ' (you)'} score={me.score} active={state.turn === state.you} />
+        <Score word={state.word} name={
+            <>
+              <bdi>{playerLabel(me)}</bdi> (you)
+            </>
+          } score={me.score} active={state.turn === state.you} />
         {them ? (
-          <Score word={state.word} name={them.name + (them.connected ? '' : ' (away)')} score={them.score} active={state.turn !== null && state.turn !== state.you} theirs />
+          <Score word={state.word} name={
+              <>
+                <bdi>{playerLabel(them)}</bdi>
+                {them.connected ? '' : ' (away)'}
+              </>
+            } score={them.score} active={state.turn !== null && state.turn !== state.you} theirs />
         ) : (
           <div className="score empty">Waiting for a second player</div>
         )}
       </div>
+
+      {notice !== 'none' && (
+        <p className="notice" role="status">
+          {notice === 'banned'
+            ? 'This account cannot be used, so this game is not being recorded. The game itself works.'
+            : 'This game will not be saved to your history because your account could not be reached. The game itself works.'}
+        </p>
+      )}
 
       {state.phase === 'waiting' && <Invite code={code} />}
 
       {(state.phase === 'waiting' || state.phase === 'placing') && state.fill === 'manual' && !state.board && (
         <PlaceBoard n={state.n} onDone={(board) => send({ type: 'place', board })} />
       )}
-      {state.phase === 'placing' && state.board && <p className="status">Your board is set. Waiting for {them?.name ?? 'the other player'} to place theirs…</p>}
+      {state.phase === 'placing' && state.board && <p className="status">Your board is set. Waiting for {them ? <bdi>{them.name}</bdi> : 'the other player'} to place theirs…</p>}
 
       {state.phase === 'playing' && state.board && (
         <>
@@ -131,7 +168,7 @@ function Room({ room, code, onLeave }: { room: ReturnType<typeof useRoom>; code:
               </figure>
               {state.opponentBoard && (
                 <figure>
-                  <figcaption>{them?.name ?? 'Their'}'s board</figcaption>
+                  <figcaption>{them ? <bdi>{them.name}</bdi> : 'Their'}'s board</figcaption>
                   <Board n={state.n} board={state.opponentBoard} calls={calls} theirs />
                 </figure>
               )}
@@ -157,7 +194,7 @@ function Room({ room, code, onLeave }: { room: ReturnType<typeof useRoom>; code:
 }
 
 /** A player's name and the word, with one letter crossed out for each line they have. */
-function Score({ word, name, score, active, theirs }: { word: string; name: string; score: number; active: boolean; theirs?: boolean }) {
+function Score({ word, name, score, active, theirs }: { word: string; name: ReactNode; score: number; active: boolean; theirs?: boolean }) {
   return (
     <div className={'score' + (active ? ' active' : '') + (theirs ? ' theirs' : '')}>
       <span className="who">{name}</span>
@@ -180,7 +217,9 @@ function Calls({ calls, theirName }: { calls: readonly Call[]; theirName: string
         <span>Called so far</span>
         <span className="key">
           <span className="mine">you</span>
-          <span className="theirs">{theirName}</span>
+          <span className="theirs">
+            <bdi>{theirName}</bdi>
+          </span>
         </span>
       </div>
       {calls.length === 0 ? (
@@ -238,7 +277,8 @@ function Turn({ state, clockAhead, theirName }: { state: RoomState; clockAhead: 
   return (
     <div className={'turn' + (mine ? ' mine' : '')} role="status">
       <span>
-        <strong>{mine ? 'Your turn.' : theirName + "'s turn."}</strong> {last ? (mine ? theirName + ' called ' : 'You called ') + last + '.' : mine ? 'Call a number.' : ''}
+        <strong>{mine ? 'Your turn.' : <><bdi>{theirName}</bdi>'s turn.</>}</strong>{' '}
+        {last ? <>{mine ? <><bdi>{theirName}</bdi> called </> : 'You called '}{last}.</> : mine ? 'Call a number.' : ''}
       </span>
       <span className={'clock' + (seconds <= 5 ? ' low' : '')} aria-label={seconds + ' seconds left'}>
         {seconds}s
@@ -251,15 +291,15 @@ function Result({ state, onRematch }: { state: RoomState; onRematch: () => void 
   const result = state.result!;
   const me = state.players[state.you]!;
   const them = state.players[state.you === 0 ? 1 : 0];
-  const theirName = them?.name ?? 'The other player';
+  const theirName = <bdi>{them?.name ?? 'The other player'}</bdi>;
 
   const headline = result.winner === null ? 'A draw.' : result.winner === state.you ? 'You won!' : 'You lost.';
   const detail =
     result.reason === 'draw'
       ? 'You both crossed out the word on the same number.'
       : result.reason === 'forfeit'
-        ? (result.winner === state.you ? theirName : 'You') + ' ran out of time three turns in a row.'
-        : (result.winner === state.you ? 'You' : theirName) + ' crossed out ' + state.word + ' first.';
+        ? <>{result.winner === state.you ? theirName : 'You'} ran out of time three turns in a row.</>
+        : <>{result.winner === state.you ? 'You' : theirName} crossed out {state.word} first.</>;
 
   return (
     <div className="card result">
@@ -267,7 +307,7 @@ function Result({ state, onRematch }: { state: RoomState; onRematch: () => void 
       <p>{detail}</p>
       <div className="actions">
         <button className="button primary" onClick={onRematch} disabled={me.wantsRematch}>
-          {me.wantsRematch ? 'Waiting for ' + theirName + '…' : 'Play again'}
+          {me.wantsRematch ? <>Waiting for {theirName}…</> : 'Play again'}
         </button>
         {them?.wantsRematch && !me.wantsRematch && <span className="muted">{theirName} wants to play again.</span>}
       </div>
