@@ -17,9 +17,9 @@
   // One Room object per game. It keeps its state in its own SQLite storage.
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
-  // The public half of the CodeOni Passport's signing key, as JSON text. Empty until that service is live;
-  // while it is empty no ticket is checked and every seat falls back to the browser secret. Previews get no vars.
-  "vars": { "TICKET_PUBLIC_KEY": "" },
+  // The public half of the CodeOni Passport's signing key, as JSON text (the live key; local runs take the development key from .dev.vars). If it is ever empty,
+  // no ticket is checked and every seat falls back to the browser secret. Previews get no vars.
+  "vars": { "TICKET_PUBLIC_KEY": "{\"key_ops\":[\"verify\"],\"ext\":true,\"alg\":\"Ed25519\",\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"QkqfBYmOLRqWSJR8jZwIaixz0OOlcDkowG7bcqAsTsA\"}" },
   // A preview of a branch ("npx wrangler preview") takes nothing from the settings above
   // except the files, so the rooms are named again here. Each preview gets rooms of its own.
   "previews": {
