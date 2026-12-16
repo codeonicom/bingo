@@ -46,6 +46,20 @@ Then open http://127.0.0.1:8788. To play against yourself, open the game's link 
 
 While changing the app, `npm run dev` in `Source/` reloads it as you type, and passes the game's requests on to `wrangler dev` running on port 8787.
 
+### Trying accounts locally
+
+Without an accounts service the game works and says games are not recorded. To try sign-in, run the accounts service too, from its own repository, on port 8789:
+
+```sh
+npx wrangler dev --port 8789 --local-upstream 127.0.0.1:8789
+```
+
+(`.dev.vars` here is the file copied above; the accounts service has its own, see its README.) The accounts service only turns on its development mode, which accepts a local game, when it sees a local address, hence the same `--local-upstream` flag on both.
+
+Open the game and the accounts service on the **same host name**. `127.0.0.1` and `localhost` are different sites to a browser, and the sign-in cookie is not sent between them. The app picks the accounts address from the page's own host name: a game at `http://127.0.0.1:8788` talks to `http://127.0.0.1:8789`, and one at `http://localhost:8788` to `http://localhost:8789`. Pages on any other host (such as a workers.dev preview) have no accounts service and play unrecorded.
+
+In development mode the accounts service accepts any `http://` game origin on a local host, on any port, so both `http://127.0.0.1:8788` and the `npm run dev` server (`http://127.0.0.1:5173` or `http://localhost:5173`, whichever host name you open) work.
+
 ## Tests
 
 ```sh
@@ -64,7 +78,9 @@ This builds the app and publishes the Worker. Change the address under `routes` 
 
 ## What it sends
 
-There are no accounts. Your browser keeps the name you typed and a random secret that lets you back into your seat; the room stores only a fingerprint of that secret, and the room is deleted a day after its last move.
+You can play as a guest, or sign in at [accounts.codeoni.com](https://accounts.codeoni.com). A guest is an account made for that browser when you start or join a game. When you join, the app asks the accounts service who you are and gets a short-lived signed ticket, which it hands to the game; the game never sees your sign-in secret. If the accounts service cannot be reached, the game still works and says it is not being recorded. The ticket is kept in memory only. More in the accounts [privacy notes](https://accounts.codeoni.com/privacy).
+
+Your browser also keeps the name you typed and a random secret that lets you back into your seat; the room stores only a fingerprint of that secret, and the room is deleted a day after its last move.
 
 The copy at bingo.codeoni.com adds one to two public totals on codeoni.com: one when the app is opened, and one when a game is finished. Each request carries the name of the total and nothing else. A copy running anywhere else sends nothing. The code is in `Source/src/report.ts` and `Source/worker/room.ts`.
 

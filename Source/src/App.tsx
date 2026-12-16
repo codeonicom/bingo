@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { Home } from './Home';
 import { RoomScreen, SoloScreen } from './RoomScreen';
+import { WhoAmI } from './WhoAmI';
 
 const CODEONI_URL = 'https://codeoni.com/projects/bingo';
 
@@ -43,6 +44,7 @@ export function App() {
         >
           Bin<span>go</span>
         </a>
+        <WhoAmI />
       </header>
       <main>
         {code === 'solo' ? <SoloScreen onLeave={() => open(null)} /> : code ? <RoomScreen key={code} code={code} onLeave={() => open(null)} /> : <Home onOpen={open} />}

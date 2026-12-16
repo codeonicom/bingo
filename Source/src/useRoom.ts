@@ -5,6 +5,7 @@
 // room recognises the player by their secret and gives them their seat back.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClientMessage, RoomState, ServerMessage } from '../shared/messages';
+import { getTicket, isBanned } from './account';
 import { mySecret } from './me';
 
 export type Connection = 'connecting' | 'open' | 'lost' | 'full' | 'replaced' | 'gone';
@@ -20,6 +21,8 @@ export function useRoom(code: string, name: string) {
   const [problem, setProblem] = useState('');
   /** How far the room's clock is ahead of this device's, in milliseconds. */
   const [clockAhead, setClockAhead] = useState(0);
+  /** The join went without a ticket, so this game will not be recorded; `banned` says why when the account may not play. */
+  const [recording, setRecording] = useState({ unrecorded: false, banned: false });
   const socketRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
@@ -28,7 +31,13 @@ export function useRoom(code: string, name: string) {
     let everOpened = false;
     let retry: ReturnType<typeof setTimeout>;
 
-    function connect() {
+    async function connect() {
+      // Ask who this is before every new socket: a ticket is short-lived, and a lost connection may outlast it.
+      // The ticket stays in this variable; it is not stored, shown or logged.
+      const known = await getTicket(true, name);
+      if (stopped) return;
+      const ticket = known && !isBanned(known) ? known.ticket : null;
+      setRecording({ unrecorded: ticket === null, banned: known !== null && isBanned(known) });
       const address = location.origin.replace(/^http/, 'ws') + '/api/rooms/' + code + '/socket';
       const socket = new WebSocket(address);
       socketRef.current = socket;
@@ -37,7 +46,8 @@ export function useRoom(code: string, name: string) {
         failures = 0;
         everOpened = true;
         setConnection('open');
-        socket.send(JSON.stringify({ type: 'join', name, secret: mySecret() } satisfies ClientMessage));
+        const join: ClientMessage = { type: 'join', name, secret: mySecret(), ...(ticket ? { ticket } : {}) };
+        socket.send(JSON.stringify(join));
       };
 
       socket.onmessage = (event) => {
@@ -60,11 +70,11 @@ export function useRoom(code: string, name: string) {
         // A room that never answered does not exist, or no longer does.
         if (!everOpened && failures >= 2) return setConnection('gone');
         setConnection('lost');
-        retry = setTimeout(connect, Math.min(5000, 500 * 2 ** failures));
+        retry = setTimeout(() => void connect(), Math.min(5000, 500 * 2 ** failures));
       };
     }
 
-    connect();
+    void connect();
     return () => {
       stopped = true;
       clearTimeout(retry);
@@ -77,5 +87,5 @@ export function useRoom(code: string, name: string) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
   }, []);
 
-  return { state, connection, problem, clockAhead, send };
+  return { state, connection, problem, clockAhead, send, ...recording };
 }
