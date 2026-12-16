@@ -3,6 +3,7 @@
 // Names come from other people, so every one is drawn inside <bdi>. The sign-in, account and
 // sign-out links all carry this page's address, so the player lands back where they were.
 import { useEffect, useState } from 'react';
+import { Link } from './Link';
 import { type Known, accountLink, accountsAddress, getTicket, isBanned, nextKnown, onAccountChange } from './account';
 
 /** What is known about the player, and whether the first look has finished. */
@@ -35,6 +36,8 @@ export function WhoAmI() {
           <bdi>{account.name}</bdi> (guest)
         </span>
         <span aria-hidden="true">·</span>
+        <Link href="/me">My games</Link>
+        <span aria-hidden="true">·</span>
         {link('sign-in', 'Sign in')}
       </nav>
     );
@@ -44,6 +47,8 @@ export function WhoAmI() {
       <a className="name" href={accountLink(accounts, 'account', location.href)}>
         <bdi>{account.handle ? '@' + account.handle : account.name}</bdi>
       </a>
+      <span aria-hidden="true">·</span>
+      <Link href="/me">My games</Link>
       <span aria-hidden="true">·</span>
       {link('sign-out', 'Sign out')}
     </nav>

@@ -1,0 +1,70 @@
+// /u/HANDLE: a full account's public profile. Overall numbers only; the game list is private to its owner.
+// A viewer with an account also sees how they have done against this player.
+import { useEffect, useState } from 'react';
+import type { ProfileReply } from '../shared/history';
+import { isBanned } from './account';
+import { fetchProfile } from './history';
+import { Link } from './Link';
+import { StatsBlocks } from './StatsBlocks';
+import { useAccount } from './WhoAmI';
+
+type Load = { state: 'loading' } | { state: 'failed' } | { state: 'missing' } | { state: 'ready'; profile: ProfileReply };
+
+export function PlayerPage({ handle }: { handle: string }) {
+  const { known, looked } = useAccount();
+  const [load, setLoad] = useState<Load>({ state: 'loading' });
+  const ticket = known && !isBanned(known) ? known.ticket : null;
+
+  useEffect(() => {
+    // Wait for the first look at who is viewing, so head-to-head is not missed.
+    if (!looked) return;
+    let current = true;
+    setLoad({ state: 'loading' });
+    void fetchProfile(handle, ticket).then((found) => {
+      if (current) setLoad(found === null ? { state: 'failed' } : found === 'missing' ? { state: 'missing' } : { state: 'ready', profile: found });
+    });
+    return () => {
+      current = false;
+    };
+  }, [handle, ticket, looked]);
+
+  if (load.state === 'loading') return <p className="status">Loading…</p>;
+  if (load.state === 'missing') {
+    return (
+      <div className="home">
+        <h1>No player by that name.</h1>
+        <p>
+          <Link href="/">Back to the game</Link>
+        </p>
+      </div>
+    );
+  }
+  if (load.state === 'failed') {
+    return (
+      <p className="problem" role="alert">
+        This profile is not available right now. Please try again in a moment.
+      </p>
+    );
+  }
+
+  const { profile } = load;
+  const h = profile.headToHead;
+  return (
+    <div className="home">
+      <div className="profile-head">
+        <h1>
+          <bdi>{profile.player.name}</bdi>
+        </h1>
+        <p className="muted">
+          <bdi>@{profile.player.handle}</bdi>
+        </p>
+      </div>
+      {h && (
+        <p className="card">
+          You against <bdi>{profile.player.name}</bdi>: {h.wins} won, {h.losses} lost, {h.draws} drawn
+        </p>
+      )}
+      <StatsBlocks people={profile.people} computer={profile.computer} />
+    </div>
+  );
+}

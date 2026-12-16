@@ -1,34 +1,35 @@
-// The app has three screens, chosen by the address:
+// The app's screens, chosen by the address (screens.ts):
 //
 //   /            start a game, or join one with a code
 //   /r/CODE      the room for that game
 //   /solo        a game against the computer
+//   /me          the player's own stats and games
+//   /u/HANDLE    a player's public profile
 import { useEffect, useState } from 'react';
 import { Home } from './Home';
+import { MyGames } from './MyGames';
+import { PlayerPage } from './PlayerPage';
 import { RoomScreen, SoloScreen } from './RoomScreen';
+import { type Screen, addressOf, screenFor } from './screens';
 import { WhoAmI } from './WhoAmI';
 
 const CODEONI_URL = 'https://codeoni.com/projects/bingo';
 
-/** The room code in the address, 'solo' for a game against the computer, or null for the first screen. */
-function codeInAddress(): string | null {
-  if (/^\/solo\/?$/.test(location.pathname)) return 'solo';
-  const match = location.pathname.match(/^\/r\/([a-z0-9]{6})\/?$/i);
-  return match ? match[1].toLowerCase() : null;
-}
-
 export function App() {
-  const [code, setCode] = useState(codeInAddress);
+  const [screen, setScreen] = useState(() => screenFor(location.pathname));
 
   useEffect(() => {
-    const onBack = () => setCode(codeInAddress());
+    // Back and forward, and the links inside the app (Link.tsx), all arrive here.
+    const onBack = () => setScreen(screenFor(location.pathname));
     window.addEventListener('popstate', onBack);
     return () => window.removeEventListener('popstate', onBack);
   }, []);
 
+  /** A room code, 'solo', or null for the first screen. */
   function open(next: string | null) {
-    history.pushState(null, '', next === 'solo' ? '/solo' : next ? '/r/' + next : '/');
-    setCode(next);
+    const target: Screen = next === 'solo' ? { kind: 'solo' } : next ? { kind: 'room', code: next } : { kind: 'home' };
+    history.pushState(null, '', addressOf(target));
+    setScreen(target);
   }
 
   return (
@@ -47,7 +48,17 @@ export function App() {
         <WhoAmI />
       </header>
       <main>
-        {code === 'solo' ? <SoloScreen onLeave={() => open(null)} /> : code ? <RoomScreen key={code} code={code} onLeave={() => open(null)} /> : <Home onOpen={open} />}
+        {screen.kind === 'solo' ? (
+          <SoloScreen onLeave={() => open(null)} />
+        ) : screen.kind === 'room' ? (
+          <RoomScreen key={screen.code} code={screen.code} onLeave={() => open(null)} />
+        ) : screen.kind === 'me' ? (
+          <MyGames />
+        ) : screen.kind === 'player' ? (
+          <PlayerPage key={screen.handle} handle={screen.handle} />
+        ) : (
+          <Home onOpen={open} />
+        )}
       </main>
       <footer className="bottom">
         <a href={CODEONI_URL}>by CodeOni</a>
