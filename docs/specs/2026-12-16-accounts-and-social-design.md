@@ -255,7 +255,7 @@ Each phase ships on its own and leaves the live game working.
 | 6. Ranking | Ranked quick match, rating, leaderboard | Pure rating tests; a live ranked game changes both ratings once |
 | 7. Passkeys | Add a passkey, sign in with it | Register and sign in on Chrome and Safari |
 
-Guest lapsing and account merging ship with phase 2, when there is first something of a guest's to keep or remove.
+Account merging ships with phase 1, because signing in needs it. Guest lapsing ships with phase 2, when there is first something of a guest's to remove.
 
 ## What the owner needs to do
 
