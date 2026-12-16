@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import vector from './ticket-vector.json';
 import { DEV_TICKET_KEY_X, base64UrlEncode, verifyTicket } from './ticket-verify';
 
-// These run in Node here; the codeonipassport repo runs the same vector in the Workers runtime, so the two agree.
+// These run in Node here; the codeoni-passport repo runs the same vector in the Workers runtime, so the two agree.
 const NOW = vector.now;
 const key = () => JSON.stringify(vector.publicKey);
 

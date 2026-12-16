@@ -1,24 +1,24 @@
 # Phase 1: CodeOni Passport Implementation Plan
 
-> Note: the service was named "accounts" while it was being built and is now CodeOni Passport (repo and Worker `codeonipassport`, at `passport.codeoni.com`).
+> Note: the service was named "accounts" while it was being built and is now CodeOni Passport (repo and Worker `codeoni-passport`, at `passport.codeoni.com`).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A new CodeOni Passport at `passport.codeoni.com` gives every player a guest account when they start or join a game, lets them sign in with Google or an email magic link, and hands games short-lived signed tickets; Bingo checks those tickets, keys a seat by account, and shows the player who they are.
 
-**Architecture:** Two codebases. `D:\Code\GitHub\codeonipassport` (new) is a TypeScript Worker with its own D1 database; it owns sessions (a host-only cookie on passport.codeoni.com), sign-in pages and ticket signing with an Ed25519 private key. Bingo (`D:\Code\GitHub\bingo-nxn`) fetches a ticket from the browser with `credentials: 'include'`, sends it in `join`, and the room verifies it with the public key and a byte-identical copy of the codeonipassport repo's `ticket-verify.ts`. With no ticket, a seat falls back to today's browser secret.
+**Architecture:** Two codebases. `D:\Code\GitHub\codeoni-passport` (new) is a TypeScript Worker with its own D1 database; it owns sessions (a host-only cookie on passport.codeoni.com), sign-in pages and ticket signing with an Ed25519 private key. Bingo (`D:\Code\GitHub\bingo-nxn`) fetches a ticket from the browser with `credentials: 'include'`, sends it in `join`, and the room verifies it with the public key and a byte-identical copy of the codeoni-passport repo's `ticket-verify.ts`. With no ticket, a seat falls back to today's browser secret.
 
-**Tech Stack:** TypeScript 5.9, Cloudflare Workers, D1, Durable Objects, WebCrypto Ed25519, Vitest (+ `@cloudflare/vitest-plugin` in the codeonipassport repo), Cloudflare Email Service (the `send_email` Worker binding; needs the Workers Paid plan), Google OAuth 2.0 code flow with PKCE, React 19 (Bingo app), Node 22 for live tests.
+**Tech Stack:** TypeScript 5.9, Cloudflare Workers, D1, Durable Objects, WebCrypto Ed25519, Vitest (+ `@cloudflare/vitest-plugin` in the codeoni-passport repo), Cloudflare Email Service (the `send_email` Worker binding; needs the Workers Paid plan), Google OAuth 2.0 code flow with PKCE, React 19 (Bingo app), Node 22 for live tests.
 
 **Spec:** `D:\Code\GitHub\bingo-nxn\docs\specs\2026-12-16-accounts-and-social-design.md`. Phase 0 (`docs/plans/2026-12-16-phase-0-groundwork.md`) must be merged into Bingo's `main` first: it provides `PlayerAccount`, `Player.account`, `PlayerState.account`, `join(..., account)` and `ticket?` on the join message.
 
 ## Global Constraints
 
-- Branches: codeonipassport repo `features/accounts-service`; Bingo `features/sign-in` (cut from `main` after phase 0 is merged). No commits to `main` except the codeonipassport repo's empty root commit in Task 1 (a pull request needs a base).
+- Branches: codeoni-passport repo `features/accounts-service`; Bingo `features/sign-in` (cut from `main` after phase 0 is merged). No commits to `main` except the codeoni-passport repo's empty root commit in Task 1 (a pull request needs a base).
 - Commit messages: `feat:` / `fix:` / `chore:` / `docs:` + plain lowercase sentence. No tool or AI attribution in commits, code, comments, docs or PR text.
 - House style: small single-purpose files, plain-language comments saying *why*, vitest for units, a live `.mjs` test against a running copy.
 - Accounts repo layout: `README.md`, `LICENSE` (MIT, "Copyright (c) 2026 CodeOni", same text as Bingo's), `.gitignore` (copy Bingo's), `wrangler.jsonc`, `docs/architecture.md`, `Source/` (package, configs, `worker/`, `shared/`, `migrations/`, `scripts/`, `tests/`).
-- Dependencies, codeonipassport repo: devDependencies only — `typescript`, `@cloudflare/workers-types`, `vitest`, `@cloudflare/vitest-plugin` (runs tests inside the real Workers runtime with a real local D1, so SQL and Ed25519 are tested where they run). Install the plugin first and pin `vitest` to the range its peer dependency names. No runtime dependencies: Google sign-in, sessions and tickets are hand-written, and email goes through Cloudflare's own binding. Bingo: no new dependencies.
+- Dependencies, codeoni-passport repo: devDependencies only — `typescript`, `@cloudflare/workers-types`, `vitest`, `@cloudflare/vitest-plugin` (runs tests inside the real Workers runtime with a real local D1, so SQL and Ed25519 are tested where they run). Install the plugin first and pin `vitest` to the range its peer dependency names. No runtime dependencies: Google sign-in, sessions and tickets are hand-written, and email goes through Cloudflare's own binding. Bingo: no new dependencies.
 - **Ticket format (pinned; Ed25519 confirmed):** Cloudflare's Web Crypto page lists standard `Ed25519` (Secure Curves) for sign/verify, generateKey, importKey and exportKey (checked 16 Dec 2026). Its key formats are not listed, so keys are JWK and Task 2's tests, which run in workerd, prove JWK import there; Node 22 runs Bingo's unit tests and supports the same. A ticket is a compact JWT: `base64url(header).base64url(payload).base64url(signature)`, header exactly `{"alg":"EdDSA","typ":"JWT"}`, signed over the ASCII of the first two parts.
 - **Ticket claims, in this order:** `iss` = `"https://passport.codeoni.com"`, `aud` (game name, `"bingo"`), `sub` (account id), `kind` (`"guest"` | `"full"`), `name` (display name), `handle` (string or `null`), `iat`, `exp` (seconds; `exp = iat + 600`), `merged_from` (only present when set). Valid iff signature verifies, `alg` is `EdDSA`, `iss` and `aud` match, `exp * 1000 > now`, `iat * 1000 <= now + 60000`, and `sub`, `kind`, `name` have the right types.
 - **Times:** D1 columns hold milliseconds since 1970 (`Date.now()`); ticket `iat`/`exp` are seconds.
@@ -45,7 +45,7 @@
 
 ---
 
-## Part 1: the CodeOni Passport (`D:\Code\GitHub\codeonipassport`, branch `features/accounts-service`)
+## Part 1: the CodeOni Passport (`D:\Code\GitHub\codeoni-passport`, branch `features/accounts-service`)
 
 ### Task 1: The repository, Worker config and schema
 
@@ -64,7 +64,7 @@
 - [ ] **Step 1: Start the repository**
 
 ```bash
-mkdir D:/Code/GitHub/codeonipassport && cd D:/Code/GitHub/codeonipassport
+mkdir D:/Code/GitHub/codeoni-passport && cd D:/Code/GitHub/codeoni-passport
 git init -b main
 git commit --allow-empty -m "chore: start the repository"
 git checkout -b features/accounts-service
@@ -72,9 +72,9 @@ git checkout -b features/accounts-service
 
 - [ ] **Step 2: Write `wrangler.jsonc`**
 
-`name: "codeonipassport"`, `main: "Source/worker/index.ts"`, `compatibility_date: "2026-06-01"`, `routes: [{ "pattern": "passport.codeoni.com", "custom_domain": true }]`, `workers_dev: false` (a workers.dev copy could never share the cookie with games), `d1_databases: [{ "binding": "DB", "database_name": "accounts", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "Source/migrations" }]` (comment: the real id is pasted in at the first deploy; local runs ignore it), `vars: { "MAIL_FROM": "CodeOni <sign-in@mail.codeoni.com>", "GOOGLE_CLIENT_ID": "" }`. Comment each block in plain language as Bingo's file does.
+`name: "codeoni-passport"`, `main: "Source/worker/index.ts"`, `compatibility_date: "2026-06-01"`, `routes: [{ "pattern": "passport.codeoni.com", "custom_domain": true }]`, `workers_dev: false` (a workers.dev copy could never share the cookie with games), `d1_databases: [{ "binding": "DB", "database_name": "accounts", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "Source/migrations" }]` (comment: the real id is pasted in at the first deploy; local runs ignore it), `vars: { "MAIL_FROM": "CodeOni <sign-in@mail.codeoni.com>", "GOOGLE_CLIENT_ID": "" }`. Comment each block in plain language as Bingo's file does.
 
-- [ ] **Step 3: Write `Source/package.json`** — `"name": "codeonipassport"`, `"private": true`, `"type": "module"`, scripts `"test": "vitest run"`, `"typecheck": "tsc --noEmit"`. Install the devDependencies named in Global Constraints. `tsconfig.json`: as Bingo's `tsconfig.worker.json` but `include: ["worker", "shared", "tests", "scripts"]`, `resolveJsonModule: true`, `types: ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"]` (use the types entry the plugin documents).
+- [ ] **Step 3: Write `Source/package.json`** — `"name": "codeoni-passport"`, `"private": true`, `"type": "module"`, scripts `"test": "vitest run"`, `"typecheck": "tsc --noEmit"`. Install the devDependencies named in Global Constraints. `tsconfig.json`: as Bingo's `tsconfig.worker.json` but `include: ["worker", "shared", "tests", "scripts"]`, `resolveJsonModule: true`, `types: ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"]` (use the types entry the plugin documents).
 
 - [ ] **Step 4: Write `Source/vitest.config.ts`** — `defineConfig` from `vitest/config` with `plugins: [cloudflareTest({ wrangler: { configPath: '../wrangler.jsonc' }, miniflare: { bindings: { TEST_MIGRATIONS: await readD1Migrations('./migrations'), TICKET_PRIVATE_KEY: <privateKey from tests/dev-ticket-key.json as JSON text>, DEV_MODE: 'yes' } } })]`, `test.setupFiles: ['./tests/apply-migrations.ts']`. If option names differ in the installed plugin version, follow the D1 recipe in the workers-sdk repository; the bindings and their values are what matter. (`dev-ticket-key.json` arrives in Task 2; until then pass `TICKET_PRIVATE_KEY: ''`.)
 
@@ -908,7 +908,7 @@ it('serves the privacy page to anyone', async () => expect((await call('/privacy
 **Interfaces:**
 - Produces: `verifyTicket(ticket: unknown, publicKeyJwk: string | undefined, audience: string, now: number): Promise<TicketClaims | null>` and `TicketClaims` from `Source/worker/ticket-verify.ts` (signatures as accounts Task 2).
 
-- [ ] **Step 1: Copy the three files** from `D:\Code\GitHub\codeonipassport` and check: `diff D:/Code/GitHub/codeonipassport/Source/shared/ticket-verify.ts Source/worker/ticket-verify.ts` prints nothing.
+- [ ] **Step 1: Copy the three files** from `D:\Code\GitHub\codeoni-passport` and check: `diff D:/Code/GitHub/codeoni-passport/Source/shared/ticket-verify.ts Source/worker/ticket-verify.ts` prints nothing.
 - [ ] **Step 2: Write the tests** `Source/worker/ticket-verify.test.ts` — the "accepts the shared test vector", "refuses another game, an expired ticket, one from the future, and a tampered one" and "refuses junk without throwing" tests from accounts Task 2, verbatim (they run in Node here).
 - [ ] **Step 3: Run** `cd Source && npx vitest run worker/ticket-verify.test.ts` — Expected: PASS (copied code; this proves Node agrees with workerd on the vector).
 - [ ] **Step 4: Typecheck** `npm run typecheck` — Expected: no errors.
@@ -1078,9 +1078,9 @@ it('marks guests and shows usernames', () => {
 
 **Files:** none changed.
 
-- [ ] **Step 1: Accounts unit tests and types** — `cd D:/Code/GitHub/codeonipassport/Source && npx vitest run && npx tsc --noEmit`. Expected: all pass, no errors.
+- [ ] **Step 1: Accounts unit tests and types** — `cd D:/Code/GitHub/codeoni-passport/Source && npx vitest run && npx tsc --noEmit`. Expected: all pass, no errors.
 - [ ] **Step 2: Bingo unit tests and build** — `cd D:/Code/GitHub/bingo-nxn/Source && npm test && npm run build`. Expected: all pass; build exits 0.
-- [ ] **Step 3: Ticket file still identical** — `diff D:/Code/GitHub/codeonipassport/Source/shared/ticket-verify.ts D:/Code/GitHub/bingo-nxn/Source/worker/ticket-verify.ts`. Expected: no output.
+- [ ] **Step 3: Ticket file still identical** — `diff D:/Code/GitHub/codeoni-passport/Source/shared/ticket-verify.ts D:/Code/GitHub/bingo-nxn/Source/worker/ticket-verify.ts`. Expected: no output.
 - [ ] **Step 4: Live tests** — accounts on 8789 and Bingo on 8788 (both with `.dev.vars` from their examples); `node tests/accounts.live.mjs` and `node tests/room.live.mjs`. Expected: both `All checks passed.`
 - [ ] **Step 5: Manual two-browser check** — browser A (normal window) and browser B (private window, or another browser), both at `http://127.0.0.1:8788`:
   - [ ] A opens the start page: header shows "Sign in"; no guest is made (accounts DB has no new row: `npx wrangler d1 execute codeonipassport --local --command "SELECT COUNT(*) FROM accounts"` before and after).
@@ -1101,9 +1101,9 @@ it('marks guests and shows usernames', () => {
 
 These need the owner's own accounts or approval. The builder prepares commands and waits.
 
-1. **Approve the public GitHub repository** `codeonicom/codeonipassport`; once created, the builder adds it as `origin`, pushes `main` (the empty root commit) and `features/accounts-service`, and opens the PR.
+1. **Approve the public GitHub repository** `codeonicom/codeoni-passport`; once created, the builder adds it as `origin`, pushes `main` (the empty root commit) and `features/accounts-service`, and opens the PR.
 2. **Create the D1 database:** `npx wrangler d1 create codeonipassport`, and give the builder the id for `wrangler.jsonc`.
-3. **Make the live ticket key:** `node Source/scripts/make-ticket-key.mjs` in the codeonipassport repo; `npx wrangler secret put TICKET_PRIVATE_KEY` with the private JWK (accounts Worker); give the builder the **public** JWK for Bingo's `wrangler.jsonc` `vars.TICKET_PUBLIC_KEY`. Do not reuse the dev key.
+3. **Make the live ticket key:** `node Source/scripts/make-ticket-key.mjs` in the codeoni-passport repo; `npx wrangler secret put TICKET_PRIVATE_KEY` with the private JWK (accounts Worker); give the builder the **public** JWK for Bingo's `wrangler.jsonc` `vars.TICKET_PUBLIC_KEY`. Do not reuse the dev key.
 4. **Google sign-in client** (Google Cloud console): a Web application OAuth client; authorised redirect URI `https://passport.codeoni.com/auth/google/callback`; scopes `openid`, `email`, `profile`; consent screen with app name "CodeOni" and the privacy page `https://passport.codeoni.com/privacy`. Put the client id in `wrangler.jsonc` `vars.GOOGLE_CLIENT_ID` (the builder can commit it; it is public) and `npx wrangler secret put GOOGLE_CLIENT_SECRET`.
 5. **Email sending (Cloudflare):** (a) move the Cloudflare account to **Workers Paid** ($5 a month; on the free plan the binding can only mail the account's own verified addresses). (b) Before onboarding, check whether `codeoni.com` already has a `_dmarc` TXT record: if none exists, onboarding adds `v=DMARC1; p=reject;`, which makes receivers reject any other mail sent as `@codeoni.com` that is not properly signed (for example from another mail provider set up later), so decide the DMARC policy first. (c) Dashboard → **Compute** → **Email Service** → **Email Sending** → **Onboard Domain** → `codeoni.com` (the domain must use Cloudflare DNS, which it does), and let it add its records: `MX` and SPF `TXT` on `cf-bounce.codeoni.com`, DKIM `TXT` on `cf-bounce._domainkey.codeoni.com`, and `_dmarc` only if missing. (d) Wait until the domain shows as verified. No key or secret is needed: the Worker's `EMAIL` binding is the permission. New accounts start with a low daily quota that Cloudflare raises over time; ask for more under **Manage account** → **Limits** if sign-in emails start failing with "could not send".
 6. **Approve the first deploy** of the CodeOni Passport (which also creates `passport.codeoni.com` through `custom_domain: true`) and then the Bingo deploy.

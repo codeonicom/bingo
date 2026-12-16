@@ -1,6 +1,6 @@
 # CodeOni Passport, and Bingo with a lobby, friends, ranking and stats: design
 
-> Note: the service was named "accounts" while it was being built and is now CodeOni Passport (repo and Worker `codeonipassport`, at `passport.codeoni.com`).
+> Note: the service was named "accounts" while it was being built and is now CodeOni Passport (repo and Worker `codeoni-passport`, at `passport.codeoni.com`).
 
 Status: approved on 16 December 2026.
 
@@ -154,7 +154,7 @@ The research behind these choices, with sources, is in `tasks/2026-12-16-account
 
 | Part | Where | What it holds |
 |---|---|---|
-| **CodeOni Passport** | New public repo `codeonicom/codeonipassport`, at `passport.codeoni.com`. A Worker with its own D1 database. | Guest and full accounts, sign-in, sessions, passes, profile, friends, blocks |
+| **CodeOni Passport** | New public repo `codeonicom/codeoni-passport`, at `passport.codeoni.com`. A Worker with its own D1 database. | Guest and full accounts, sign-in, sessions, passes, profile, friends, blocks |
 | **Bingo** | This repo. Adds a D1 database, a `Lobby` Durable Object, and a link to the CodeOni Passport. | Games, ratings, activity, the lobby, the dashboard |
 | **Email** | Cloudflare Email Service, called from the accounts Worker through its email binding, sending from `sign-in@codeoni.com` (needs the Workers Paid plan) | Magic links only |
 
@@ -282,7 +282,7 @@ These need the owner's own accounts and can't be done for them:
 
 ## Left to the builder
 
-- File layout in the codeonipassport repo; it follows this repo's (`Source/`, `docs/`, MIT).
+- File layout in the codeoni-passport repo; it follows this repo's (`Source/`, `docs/`, MIT).
 - Whether Google sign-in is hand-written or uses a small library, and the passkey library (SimpleWebAuthn is the expected choice).
 - The exact shape of tickets and messages.
 - Screen layout and wording, in the game's existing paper-drawn look. The accounts pages get a plain CodeOni look.
