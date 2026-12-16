@@ -308,4 +308,95 @@ describe('accounts', () => {
     delete (game.players[0] as Partial<Player>).account;
     expect(stateFor(game, 0, [true, true], NOW).players[0]!.account).toBeNull();
   });
+
+  describe('a seat follows its account', () => {
+    const guest = { id: 'g-1', kind: 'guest' as const, handle: null };
+    const full = { id: 'f-1', kind: 'full' as const, handle: 'ann' };
+    const fresh = () => newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator' });
+
+    it('gives an account its seat from another browser', () => {
+      const game = fresh();
+      join(game, 'key-a', 'Ann', NOW, Math.random, full);
+      join(game, 'key-b', 'Bob', NOW);
+      expect(join(game, 'key-other-device', 'Ann', NOW, Math.random, full)).toBe(0);
+    });
+    it('moves a guest seat to the full account it was merged into', () => {
+      const game = fresh();
+      join(game, 'key-a', 'Ann', NOW, Math.random, guest);
+      join(game, 'key-b', 'Bob', NOW);
+      expect(join(game, 'key-c', 'Ann', NOW, Math.random, full, 'g-1')).toBe(0);
+      expect(game.players[0]!.account).toEqual(full);
+    });
+    it('keeps the seat of a guest who signed in for the first time, now full', () => {
+      const game = fresh();
+      join(game, 'key-a', 'Ann', NOW, Math.random, guest);
+      expect(join(game, 'key-a', 'Ann', NOW, Math.random, { id: 'g-1', kind: 'full', handle: 'ann' })).toBe(0);
+      expect(game.players[0]!.account).toEqual({ id: 'g-1', kind: 'full', handle: 'ann' });
+    });
+    it('gives a browser that joined without a ticket its own seat when it comes back with one', () => {
+      const game = fresh();
+      join(game, 'key-a', 'Ann', NOW);
+      expect(join(game, 'key-a', 'Ann', NOW, Math.random, guest)).toBe(0);
+      expect(game.players[0]!.account).toEqual(guest);
+      expect(game.players[1]).toBeNull();
+    });
+    it('does not hand a seat to a different account from the same browser', () => {
+      const game = fresh();
+      join(game, 'key-a', 'Ann', NOW, Math.random, full);
+      expect(join(game, 'key-a', 'Ann', NOW, Math.random, { id: 'g-9', kind: 'guest', handle: null })).toBe(0);
+      expect(game.players[0]!.account).toEqual(full);
+    });
+    it('lets a browser with no ticket back into an account seat it took', () => {
+      const game = fresh();
+      join(game, 'key-a', 'Ann', NOW, Math.random, full);
+      expect(join(game, 'key-a', 'Ann', NOW)).toBe(0);
+    });
+    it('turns away an account that is in neither seat of a full room', () => {
+      const game = started();
+      expect(join(game, 'key-z', 'Zed', NOW, Math.random, full)).toBe('This game already has two players.');
+    });
+
+    it('changes nothing when the same merged join is repeated', () => {
+      const game = fresh();
+      join(game, 'key-a', 'Ann', NOW, Math.random, guest);
+      join(game, 'key-b', 'Bob', NOW);
+      join(game, 'key-c', 'Ann', NOW, Math.random, full, 'g-1');
+      const after = JSON.stringify(game);
+      expect(join(game, 'key-c', 'Ann', NOW, Math.random, full, 'g-1')).toBe(0);
+      expect(JSON.stringify(game)).toBe(after);
+    });
+    it('seats an account normally when mergedFrom names an id that holds no seat', () => {
+      const game = fresh();
+      join(game, 'key-b', 'Bob', NOW);
+      expect(join(game, 'key-c', 'Ann', NOW, Math.random, full, 'g-unknown')).toBe(1);
+      expect(game.players[1]!.account).toEqual(full);
+      expect(game.players[0]!.account).toBeNull();
+    });
+    it('leaves the other seat alone when the account holds one and mergedFrom names another', () => {
+      const game = fresh();
+      join(game, 'key-a', 'Ann', NOW, Math.random, guest);
+      join(game, 'key-b', 'Ann', NOW, Math.random, full);
+      expect(join(game, 'key-c', 'Ann', NOW, Math.random, full, 'g-1')).toBe(1);
+      expect(game.players[0]!.account).toEqual(guest);
+      expect(game.players[1]!.account).toEqual(full);
+    });
+    it('never puts two different accounts in one seat', () => {
+      const game = fresh();
+      const other = { id: 'f-2', kind: 'full' as const, handle: 'bob' };
+      join(game, 'key-a', 'Ann', NOW, Math.random, full);
+      join(game, 'key-b', 'Bob', NOW, Math.random, other);
+      join(game, 'key-a', 'Ann', NOW, Math.random, other);
+      join(game, 'key-b', 'Bob', NOW, Math.random, full, 'f-2');
+      expect(game.players.map((p) => p!.account!.id)).toEqual(['f-1', 'f-2']);
+    });
+    it('lets a different account sit in the seat of a browser key that holds another account (the brief\'s rule 3)', () => {
+      // Presenting X's browser key with account Y returns X's seat; the seat keeps X. A concern, pinned as built.
+      const game = fresh();
+      join(game, 'key-a', 'Ann', NOW, Math.random, full);
+      const other = { id: 'f-2', kind: 'full' as const, handle: 'bob' };
+      expect(join(game, 'key-a', 'Bob', NOW, Math.random, other)).toBe(0);
+      expect(game.players[0]!.account).toEqual(full);
+      expect(game.players[1]).toBeNull();
+    });
+  });
 });

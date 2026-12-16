@@ -130,10 +130,41 @@ function startWhenReady(game: Game, now: number, random: Random): void {
  * player gets the free one, and keeps the account given with it (if any).
  * Returns the seat, or an error when the room is full.
  */
-export function join(game: Game, key: string, name: unknown, now: number, random: Random = Math.random, account: PlayerAccount | null = null): Seat | string {
+export function join(
+  game: Game,
+  key: string,
+  name: unknown,
+  now: number,
+  random: Random = Math.random,
+  account: PlayerAccount | null = null,
+  mergedFrom: string | null = null
+): Seat | string {
+  // Rule 1, another device: an account sits in its own seat from any browser. The stored
+  // account is refreshed, since a guest may have signed in and changed kind or handle.
+  const own = account ? game.players.findIndex((player) => player?.account?.id === account.id) : -1;
+  if (account && own !== -1) {
+    game.players[own]!.account = account;
+    return own as Seat;
+  }
+  // Rule 2, a merge: a guest seat moves to the full account the guest was merged into. The
+  // ticket carries the old id for the whole session, so this only runs while the old id still
+  // holds a seat; once moved, rule 1 answers and nothing changes. A seat of another account
+  // is never touched, and when the account already has a seat rule 1 has returned above.
+  const merged = account && mergedFrom ? game.players.findIndex((player) => player?.account?.id === mergedFrom) : -1;
+  if (account && merged !== -1) {
+    game.players[merged]!.account = account;
+    return merged as Seat;
+  }
+  // Rule 3, same browser: it gets its seat back. A seat with no account takes the one given
+  // (a ticket that arrived late); an account it already has is never replaced.
   const existing = game.players.findIndex((player) => player?.key === key);
-  if (existing !== -1) return existing as Seat;
+  if (existing !== -1) {
+    const player = game.players[existing]!;
+    if (account && !player.account) player.account = account;
+    return existing as Seat;
+  }
 
+  // Rule 4: a free seat, holding the account.
   const free = game.players.findIndex((player) => player === null);
   if (free === -1) return 'This game already has two players.';
   const seat = free as Seat;
