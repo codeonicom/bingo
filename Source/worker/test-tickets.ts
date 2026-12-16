@@ -13,9 +13,9 @@ export interface TestClaims {
 
 const encodeText = (value: unknown) => base64UrlEncode(new TextEncoder().encode(JSON.stringify(value)));
 
-export async function signTicket(claims: TestClaims, options: { aud?: string; expiresIn?: number } = {}): Promise<string> {
+export async function signTicket(claims: TestClaims, options: { aud?: string; expiresIn?: number; issuedAt?: number } = {}): Promise<string> {
   const key = await crypto.subtle.importKey('jwk', devKey.privateKey, { name: 'Ed25519' }, false, ['sign']);
-  const iat = Math.floor(Date.now() / 1000);
+  const iat = options.issuedAt ?? Math.floor(Date.now() / 1000);
   const payload: Record<string, unknown> = {
     iss: TICKET_ISSUER, aud: options.aud ?? 'bingo', sub: claims.sub, kind: claims.kind, name: claims.name, handle: claims.handle ?? null, iat, exp: iat + (options.expiresIn ?? 600)
   };

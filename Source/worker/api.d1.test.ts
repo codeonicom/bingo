@@ -5,6 +5,7 @@ import type { PlayerAccount } from '../shared/game';
 import { forgetAccount, mergeAccount } from './accounts-db';
 import worker, { type Env } from './index';
 import type { GameRecord } from './record';
+import { seePlayer } from './history-db';
 import { writeRecord } from './records-db';
 import { signTicket } from './test-tickets';
 
@@ -188,7 +189,7 @@ describe('seeing a player', () => {
   });
 
   it('makes a new username findable as soon as its owner looks at their page', async () => {
-    await db.prepare("INSERT INTO players (account_id, kind, name, handle, updated) VALUES ('api-new', 'guest', 'New', NULL, ?)").bind(T).run();
+    await db.prepare("INSERT INTO players (account_id, kind, name, handle, updated) VALUES ('api-new', 'guest', 'New', NULL, ?)").bind(1).run();
     expect((await get('/api/players/api_new')).status).toBe(404);
     const ticket = await signTicket({ sub: 'api-new', kind: 'full', name: 'New', handle: 'api_new' });
     expect((await get('/api/me', ticket)).status).toBe(200);
@@ -205,6 +206,53 @@ describe('seeing a player', () => {
     await forgetAccount(db, 'api-zed');
     await get('/api/me', ticket); // the ticket stays good for up to 10 minutes
     expect(await db.prepare("SELECT COUNT(*) AS n FROM players WHERE account_id = 'api-zed'").first('n')).toBe(0);
+  });
+
+  it('keeps newer details when an older ticket turns up, and never blanks a handle from one', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const newer = await signTicket({ sub: 'api-old', kind: 'full', name: 'Renamed', handle: 'api_renamed' }, { issuedAt: now - 10, expiresIn: 600 });
+    const older = await signTicket({ sub: 'api-old', kind: 'full', name: 'Before', handle: null }, { issuedAt: now - 100, expiresIn: 600 });
+    const olderHandle = await signTicket({ sub: 'api-old', kind: 'full', name: 'Before', handle: 'api_before' }, { issuedAt: now - 100, expiresIn: 600 });
+    await get('/api/me', newer);
+    await get('/api/me', older);
+    await get('/api/me', olderHandle);
+    expect(await db.prepare("SELECT name, handle, updated FROM players WHERE account_id = 'api-old'").first()).toEqual({ name: 'Renamed', handle: 'api_renamed', updated: (now - 10) * 1000 });
+    expect((await get('/api/players/api_renamed')).status).toBe(200);
+    expect((await get('/api/players/api_before')).status).toBe(404);
+  });
+
+  it('does not blank a stored handle from an equally old ticket without one', async () => {
+    const at = Math.floor(Date.now() / 1000) - 5;
+    await get('/api/me', await signTicket({ sub: 'api-eq', kind: 'full', name: 'Eq', handle: 'api_eq' }, { issuedAt: at }));
+    await get('/api/me', await signTicket({ sub: 'api-eq', kind: 'full', name: 'Eq', handle: null }, { issuedAt: at }));
+    expect(await db.prepare("SELECT handle FROM players WHERE account_id = 'api-eq'").first('handle')).toBe('api_eq');
+  });
+
+  it('repeats a merge named on the ticket with one read and no writes', async () => {
+    await play({ id: 'api-guest-2', kind: 'guest', name: 'G2' }, bob, { at: T + 500 });
+    const batches: number[] = [];
+    const spy = { prepare: (sql: string) => db.prepare(sql), batch: (s: D1PreparedStatement[]) => (batches.push(s.length), db.batch(s)) } as unknown as D1Database;
+    const claims = { sub: 'api-full-2', kind: 'full', name: 'F2', handle: 'api_f2', merged_from: 'api-guest-2', iss: '', aud: '', iat: 1, exp: 2 } as const;
+    await seePlayer(spy, claims);
+    expect(batches).toEqual([5]);
+    await seePlayer(spy, claims);
+    await seePlayer(spy, claims);
+    expect(batches).toEqual([5]);
+  });
+
+  it('leaves out a game a player holds both seats of, once a guest is merged into the full account', async () => {
+    const full = { id: 'api-two', kind: 'full', name: 'Two', handle: 'api_two' } as const;
+    const phone = { id: 'api-two-phone', kind: 'guest', name: 'Two phone' } as const;
+    await play(full, phone, { at: T + 600 }); // the same person on two devices
+    await play(full, bob, { at: T + 601 });
+    await mergeAccount(db, 'api-two-phone', 'api-two');
+    const ticket = await signTicket({ sub: 'api-two', kind: 'full', name: 'Two', handle: 'api_two' });
+    const me = await (await get('/api/me', ticket)).json<MeReply>();
+    expect(me.people).toMatchObject({ played: 1, wins: 1, losses: 0 });
+    const games = (await (await get('/api/me/games', ticket)).json<GamesPage>()).games;
+    expect(games.map((g) => g.finishedAt)).toEqual([T + 601]);
+    const profile = await (await get('/api/players/api_two')).json<ProfileReply>();
+    expect(profile.people).toMatchObject({ played: 1, wins: 1, losses: 0 });
   });
 
   it('is not fooled by a merge into itself', async () => {

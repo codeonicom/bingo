@@ -15,7 +15,7 @@ export async function playerStats(db: D1Database, accountId: string): Promise<{ 
     .prepare(
       `SELECT mine.outcome, g.reason, g.calls, g.mode
        FROM game_players mine JOIN games g ON g.id = mine.game_id
-       WHERE mine.account_id = ?
+       WHERE mine.account_id = ? AND mine.opponent_id IS NOT mine.account_id
        ORDER BY mine.finished_at, g.id`
     )
     .bind(accountId)
@@ -50,6 +50,9 @@ function opponentOf(row: GameRow): Opponent {
   return { kind, name: row.opponent_name, handle: kind === 'full' ? row.player_handle : null };
 }
 
+// A game whose two seats ended up with one account (a guest later merged into the full account it played)
+// is not a game against anyone: it is left out of stats, profiles and history.
+
 /** One player's games, newest first. `before` is a finish time in milliseconds (exclusive). */
 export async function gamesPage(db: D1Database, accountId: string, before: number | null): Promise<GamesPage> {
   const { results } = await db
@@ -61,7 +64,7 @@ export async function gamesPage(db: D1Database, accountId: string, before: numbe
        JOIN games g ON g.id = mine.game_id
        LEFT JOIN game_players theirs ON theirs.game_id = mine.game_id AND theirs.seat = 1 - mine.seat
        LEFT JOIN players p ON p.account_id = theirs.account_id
-       WHERE mine.account_id = ?1 AND (?2 IS NULL OR mine.finished_at < ?2)
+       WHERE mine.account_id = ?1 AND mine.opponent_id IS NOT mine.account_id AND (?2 IS NULL OR mine.finished_at < ?2)
        ORDER BY mine.finished_at DESC, g.id DESC
        LIMIT ?3`
     )
@@ -107,17 +110,19 @@ export async function headToHead(db: D1Database, viewerId: string, otherId: stri
 /**
  * Notes who is looking: follows a merge the ticket names (cheap when already done), and keeps the
  * player's name and username current so a new username can be found. It heals what the Passport
- * could not deliver. Nothing is written when nothing changed, and a forgotten account is not brought back.
+ * could not deliver. The ticket's issue time orders the details, so an older ticket never puts old ones back. Nothing is written when nothing changed, and a forgotten account is not brought back.
  */
-export async function seePlayer(db: D1Database, claims: TicketClaims, now: number): Promise<void> {
+export async function seePlayer(db: D1Database, claims: TicketClaims): Promise<void> {
   if (claims.merged_from) await mergeAccount(db, claims.merged_from, claims.sub);
   await db
     .prepare(
       `INSERT INTO players (account_id, kind, name, handle, updated)
        SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM merged WHERE from_id = ?1)
-       ON CONFLICT(account_id) DO UPDATE SET kind = excluded.kind, name = excluded.name, handle = excluded.handle, updated = excluded.updated
-       WHERE players.kind IS NOT excluded.kind OR players.name IS NOT excluded.name OR players.handle IS NOT excluded.handle`
+       ON CONFLICT(account_id) DO UPDATE SET kind = excluded.kind, name = excluded.name, updated = excluded.updated,
+         handle = CASE WHEN excluded.handle IS NULL AND excluded.updated <= players.updated THEN players.handle ELSE excluded.handle END
+       WHERE excluded.updated >= players.updated
+         AND (players.kind IS NOT excluded.kind OR players.name IS NOT excluded.name OR players.handle IS NOT excluded.handle)`
     )
-    .bind(claims.sub, claims.kind, claims.name, claims.handle, now)
+    .bind(claims.sub, claims.kind, claims.name, claims.handle, claims.iat * 1000)
     .run();
 }

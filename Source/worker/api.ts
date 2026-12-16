@@ -33,7 +33,7 @@ async function handle(request: Request, env: Env, db: D1Database, url: URL): Pro
   if (url.pathname === '/api/me' || url.pathname === '/api/me/games') {
     const claims = await claimsOf(request, env);
     if (!claims) return reply({ error: 'Play a game or sign in first.' }, 401);
-    await seePlayer(db, claims, Date.now());
+    await seePlayer(db, claims);
     if (url.pathname === '/api/me/games') return reply(await gamesPage(db, claims.sub, beforeOf(url)));
     const body: MeReply = { player: { name: claims.name, kind: claims.kind, handle: claims.handle }, ...(await playerStats(db, claims.sub)) };
     return reply(body);
