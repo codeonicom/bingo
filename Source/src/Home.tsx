@@ -3,6 +3,7 @@ import { type FormEvent, useState } from 'react';
 import type { Fill, Starts } from '../shared/game';
 import { fullAccount } from './account';
 import { myName, rememberName } from './me';
+import { startRoom } from './startRoom';
 import { useAccount } from './WhoAmI';
 
 export function Home({ onOpen }: { onOpen: (code: string) => void }) {
@@ -21,12 +22,9 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
     setBusy(true);
     setProblem('');
     try {
-      const response = await fetch('/api/rooms', { method: 'POST', body: JSON.stringify({ fill, starts }) });
-      const reply = (await response.json()) as { code?: string; error?: string };
-      if (!response.ok || !reply.code) throw new Error(reply.error);
-      onOpen(reply.code);
+      onOpen(await startRoom({ fill, starts }));
     } catch (error) {
-      setProblem((error as Error).message || 'Could not start a game. Please try again.');
+      setProblem((error as Error).message);
       setBusy(false);
     }
   }
