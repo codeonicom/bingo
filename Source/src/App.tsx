@@ -36,7 +36,7 @@ export function App() {
   }
 
   return (
-    <div className={'page' + (screen.kind === 'home' ? ' wide' : '')}>
+    <div className={'page' + (screen.kind === 'home' ? ' wide' : screen.kind === 'room' || screen.kind === 'solo' ? ' playing' : '')}>
       <header className="top">
         <a
           className="logo"

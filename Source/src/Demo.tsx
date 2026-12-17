@@ -7,7 +7,7 @@
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { Board, type Call } from './Board';
 import { DEMO_N, DEMO_OPPONENT, DEMO_WORD, demoGame, demoStart, linesAfter } from './demoGame';
-import { paper as look } from './themes/paper';
+import { Pens, movePen } from './Tool';
 import { Word } from './Word';
 
 const FIRST = 350; // the first call comes quickly, so a line is finished within the first second
@@ -15,7 +15,6 @@ const BETWEEN = 1500;
 const HOLD = 3200; // the finished game is left to be looked at
 const LEAVE = 560;
 const ARRIVE = 800;
-const PEN = 680;
 
 type Phase = 'play' | 'leave' | 'arrive';
 
@@ -48,29 +47,6 @@ function useOnScreen(ref: RefObject<Element | null>): boolean {
     return () => observer.disconnect();
   }, [ref]);
   return on;
-}
-
-/** The pen comes in from its side, makes its mark and leaves. It never takes a click. */
-function movePen(board: HTMLElement, at: number, mine: boolean): Animation {
-  const pen = board.querySelector<HTMLElement>(mine ? '.tool.mine' : '.tool.theirs')!;
-  const x = (at % DEMO_N) * 100;
-  const y = Math.floor(at / DEMO_N) * 100;
-  const scale = board.clientWidth / DEMO_N / 100;
-  pen.querySelector('svg')!.style.transform = `rotate(${mine ? 32 : -32}deg) scale(${scale})`;
-  const to = (dx: number, dy: number) => `translate(${x + dx}%, ${y + dy}%)`;
-  const away = mine ? to(-30, 170) : to(30, -170);
-  const path = mine ? [[-27, -27], [27, 27], [27, -27], [-27, 27]] : [[-14, -36], [36, 0], [-10, 36], [-12, -34]];
-  return pen.animate(
-    [
-      { transform: away, opacity: 0 },
-      { transform: to(path[0][0], path[0][1]), opacity: 1, offset: 0.2 },
-      { transform: to(path[1][0], path[1][1]), opacity: 1, offset: 0.35 },
-      { transform: to(path[2][0], path[2][1]), opacity: 1, offset: 0.43 },
-      { transform: to(path[3][0], path[3][1]), opacity: 1, offset: 0.58 },
-      { transform: away, opacity: 0 },
-    ],
-    { duration: PEN, easing: 'linear' }
-  );
 }
 
 /** Where the example game has got to. The page's headline follows it too. */
@@ -141,11 +117,12 @@ export function Demo({ example, onPlay }: { example: ReturnType<typeof useExampl
     if (still || shown !== before + 1) return;
     const number = demoGame.calls[shown - 1];
     const mine = (shown - 1) % 2 === 0;
-    const pens = [movePen(youBoard.current!, demoGame.you.indexOf(number), mine), movePen(themBoard.current!, demoGame.them.indexOf(number), mine)];
+    const pens = [movePen(youBoard.current!, DEMO_N, demoGame.you.indexOf(number), mine), movePen(themBoard.current!, DEMO_N, demoGame.them.indexOf(number), mine)];
     return () => pens.forEach((pen) => pen.cancel());
   }, [shown, still]);
 
   const calls: Call[] = demoGame.calls.slice(0, shown).map((number, index) => ({ number, mine: index % 2 === 0 }));
+  const freshNumber = calls.length ? calls[calls.length - 1].number : undefined;
   const boards = (
     <>
       <div className="sheet back">
@@ -154,8 +131,8 @@ export function Demo({ example, onPlay }: { example: ReturnType<typeof useExampl
           <span className="theirs-name">{DEMO_OPPONENT}</span>
         </p>
         <div className="ink-board" ref={themBoard}>
-          <Board n={DEMO_N} board={demoGame.them} calls={calls} onCall={onPlay} theirs pointerOnly />
-          <Pens />
+          <Board n={DEMO_N} board={demoGame.them} calls={calls} onCall={onPlay} fresh={freshNumber} theirs pointerOnly />
+          <Pens n={DEMO_N} />
         </div>
       </div>
       <div className="sheet front">
@@ -164,8 +141,8 @@ export function Demo({ example, onPlay }: { example: ReturnType<typeof useExampl
           <Word word={DEMO_WORD} crossed={you} live={!still} />
         </p>
         <div className="ink-board" ref={youBoard}>
-          <Board n={DEMO_N} board={demoGame.you} calls={calls} onCall={onPlay} pointerOnly />
-          <Pens />
+          <Board n={DEMO_N} board={demoGame.you} calls={calls} onCall={onPlay} fresh={freshNumber} pointerOnly />
+          <Pens n={DEMO_N} />
         </div>
       </div>
     </>
@@ -188,18 +165,5 @@ export function Demo({ example, onPlay }: { example: ReturnType<typeof useExampl
       </div>
       <p className="sr">An example game plays here: two players take turns, each call is marked on both boards, and finished lines cross out the word.</p>
     </div>
-  );
-}
-
-function Pens() {
-  return (
-    <>
-      <div className="tool mine">
-        <svg viewBox="0 0 1 1">{look.tool(true)}</svg>
-      </div>
-      <div className="tool theirs">
-        <svg viewBox="0 0 1 1">{look.tool(false)}</svg>
-      </div>
-    </>
   );
 }
