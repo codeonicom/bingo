@@ -15,7 +15,7 @@ export type Starts = 'creator' | 'opponent' | 'random';
 export const TURN_SECONDS = 30;
 /** This many turns in a row lost to the clock give the game to the other player. */
 export const TIMEOUTS_TO_FORFEIT = 3;
-export const NAME_MAX_LENGTH = 20;
+export const NAME_MAX_LENGTH = 200;
 
 export interface Settings {
   word: string;

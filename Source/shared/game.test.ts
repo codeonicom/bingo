@@ -67,9 +67,9 @@ describe('joining', () => {
   it('gives a player with no name a plain one, and shortens a long one', () => {
     const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'random' });
     join(game, 'key-a', '   ', NOW);
-    join(game, 'key-b', 'x'.repeat(50), NOW);
+    join(game, 'key-b', 'x'.repeat(250), NOW);
     expect(game.players[0]!.name).toBe('Player 1');
-    expect(game.players[1]!.name).toHaveLength(20);
+    expect(game.players[1]!.name).toHaveLength(200);
   });
 
   it('lets the chosen player, or a random one, start', () => {

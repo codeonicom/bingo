@@ -1,6 +1,6 @@
 // The first screen: start a game, or join one with a code.
 import { type FormEvent, useState } from 'react';
-import type { Fill, Starts } from '../shared/game';
+import { type Fill, NAME_MAX_LENGTH, type Starts } from '../shared/game';
 import { fullAccount } from './account';
 import { myName, rememberName } from './me';
 import { startRoom } from './startRoom';
@@ -54,7 +54,7 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
       ) : (
         <label className="field">
           <span>Your name</span>
-          <input value={name} onChange={(event) => setName(event.target.value)} maxLength={20} placeholder="Shown to the other player" autoComplete="nickname" />
+          <input value={name} onChange={(event) => setName(event.target.value)} maxLength={NAME_MAX_LENGTH} placeholder="Shown to the other player" autoComplete="nickname" />
         </label>
       )}
 
