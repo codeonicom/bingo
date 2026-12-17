@@ -138,6 +138,7 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 .turn.theirs .left { background: var(--theirs); }
 .clock { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 1.4rem; line-height: 1; }
 .clock.low { animation: pulse 0.5s steps(2) infinite; }
+.clock.none { font-size: 1.05rem; font-weight: 700; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
 /* text for screen readers only */

@@ -70,6 +70,29 @@ it('reminds 8 seconds before a first move runs out, but not against the computer
   expect(reminderAt(state({ called: [], calledBy: [] }), true)).toBe(115_000);
 });
 
+it('reminds 15 seconds into a turn of any length, 7 into a first move, from the start the room sent', () => {
+  expect(reminderAt(state({ turnStartedAt: 100_000, turnSeconds: 30 }))).toBe(115_000);
+  expect(reminderAt(state({ turnStartedAt: 100_000, turnSeconds: 60, deadline: 160_000 }))).toBe(115_000);
+  expect(reminderAt(state({ turnStartedAt: 100_000, turnSeconds: 0, deadline: null }))).toBe(115_000);
+  const first = state({ called: [], calledBy: [], turnStartedAt: 100_000, turnSeconds: 30, deadline: 115_000 });
+  expect(reminderAt(first)).toBe(107_000);
+  // no first-move clock with no limit, nor against the computer
+  expect(reminderAt({ ...first, turnSeconds: 0, deadline: null })).toBe(115_000);
+  expect(reminderAt(first, true)).toBe(115_000);
+});
+
+it('falls back to the deadline when the start is null, and has nothing with no limit', () => {
+  expect(reminderAt(state({ turnStartedAt: null }))).toBe(115_000);
+  expect(reminderAt(state({ turnStartedAt: null, deadline: null, turnSeconds: 0 }))).toBeNull();
+});
+
+it('is the same 30-second reminder as before', () => {
+  // a start 30 seconds before the deadline, or none: the same moment
+  expect(reminderAt(state({ turnStartedAt: 100_000 }))).toBe(reminderAt(state({ turnStartedAt: null })));
+  const first = { called: [], calledBy: [], deadline: 115_000 };
+  expect(reminderAt(state({ ...first, turnStartedAt: 100_000 }))).toBe(reminderAt(state({ ...first, turnStartedAt: null })));
+});
+
 it('does not remind when it is not my turn, or paused, finished or without a deadline', () => {
   expect(reminderAt(theirs())).toBeNull();
   expect(reminderAt(paused({ turn: 0 }))).toBeNull();
@@ -98,6 +121,9 @@ it('says what happened in words', () => {
   expect(announcement(theirs(), after({ players: [{ ...player('Ann'), missed: 1 }, player('Bob')] }))).toBe('Your turn. Bob called 3. Miss one more and you lose.');
   expect(announcement(state(), state({ called: [7], calledBy: [0] }), true)).toBe('Still your turn. 15 seconds left.');
   expect(announcement(state({ called: [], calledBy: [] }), state({ called: [], calledBy: [] }), true)).toBe('Still your turn. 8 seconds left.');
+  // the real time left, or none to say with no limit
+  expect(announcement(state(), state(), true, false, 45_000)).toBe('Still your turn. 45 seconds left.');
+  expect(announcement(state(), state({ deadline: null, turnSeconds: 0 }), true, false, 45_000)).toBe('Still your turn.');
   expect(announcement(state(), theirs({ called: [7, 12, 3], calledBy: [0, 1, 0] }))).toBe("Bob's turn.");
   expect(announcement(state(), paused())).toBe('Bob paused the game.');
   expect(announcement(state(), state({ pause: { by: 0 }, turn: 1 }))).toBe('You paused the game.');

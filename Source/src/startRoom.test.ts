@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { startRoom } from './startRoom';
 
 const FALLBACK = 'Could not start a game. Please try again.';
-const settings = { fill: 'random', starts: 'random' } as const;
+const settings = { fill: 'random', starts: 'random', turnSeconds: 30 } as const;
 
 afterEach(() => vi.unstubAllGlobals());
 

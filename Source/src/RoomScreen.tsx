@@ -55,7 +55,7 @@ function Solo({ name, onLeave, onOpen }: { name: string; onLeave: () => void; on
     setStarting(true);
     setProblem('');
     try {
-      onOpen(await startRoom({ fill: 'random', starts: 'random' }), name);
+      onOpen(await startRoom({ fill: 'random', starts: 'random', turnSeconds: 30 }), name);
     } catch (error) {
       setProblem((error as Error).message);
       setStarting(false);
@@ -421,16 +421,21 @@ function Turn({ state, clockAhead, theirName, solo, reminded, send }: { state: R
   }
 
   // The bar along the bottom edge is the time left of the time given, redrawn with the clock.
-  const given = (state.pause ? PAUSE_SECONDS : !solo && state.turn !== null && !state.calledBy.includes(state.turn) ? FIRST_MOVE_SECONDS : TURN_SECONDS) * 1000;
+  const given = (state.pause ? PAUSE_SECONDS : !solo && state.turn !== null && !state.calledBy.includes(state.turn) ? FIRST_MOVE_SECONDS : state.turnSeconds || TURN_SECONDS) * 1000;
   const left = state.deadline === null ? 0 : Math.min(1, Math.max(0, (state.deadline - (now + clockAhead)) / given));
 
   return (
     <div className={'turn' + (state.pause ? '' : mine ? ' mine' : ' theirs')} ref={bar} tabIndex={-1}>
       <span className="words">{words}</span>
       <span className="side">
-        <span className={'clock' + (!state.pause && seconds <= 5 ? ' low' : '')} aria-label={seconds + ' seconds left'}>
-          {clockText(seconds)}
-        </span>
+        {/* With no limit there is no clock: the words stand where it was, and nothing shrinks or flashes. */}
+        {state.deadline === null ? (
+          <span className="clock none">No limit</span>
+        ) : (
+          <span className={'clock' + (!state.pause && seconds <= 5 ? ' low' : '')} aria-label={seconds + ' seconds left'}>
+            {clockText(seconds)}
+          </span>
+        )}
         {state.pause && (
           <span className="actions">
             {state.pause.by === state.you ? (
@@ -445,7 +450,7 @@ function Turn({ state, clockAhead, theirName, solo, reminded, send }: { state: R
           </span>
         )}
       </span>
-      <i className="left" style={{ transform: 'scaleX(' + left + ')' }} />
+      {state.deadline !== null && <i className="left" style={{ transform: 'scaleX(' + left + ')' }} />}
     </div>
   );
 }
@@ -471,9 +476,12 @@ function Controls({ state, solo, send }: { state: RoomState; solo: boolean; send
   return (
     <>
       <div className="actions">
-        <button className="button" onClick={() => send({ type: 'pause' })} disabled={!state.started || !!state.pause || me.pauseUsed}>
-          {me.pauseUsed ? 'Pause used' : 'Pause'}
-        </button>
+        {/* No limit, no clock to pause. */}
+        {state.turnSeconds !== 0 && (
+          <button className="button" onClick={() => send({ type: 'pause' })} disabled={!state.started || !!state.pause || me.pauseUsed}>
+            {me.pauseUsed ? 'Pause used' : 'Pause'}
+          </button>
+        )}
         <button className="button" ref={giveUp} onClick={() => setAsking(true)}>
           Give up
         </button>
