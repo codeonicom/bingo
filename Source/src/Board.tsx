@@ -1,15 +1,17 @@
 // A board, drawn as if on paper: the numbers, a pencil grid, a pen cross on
-// every called number in the colour of whoever called it, and one stroke
-// through each finished line. When it is the player's turn the numbers not
+// every number you called and a loop on every number they called, each in the
+// colour of whoever called it, and one stroke through each finished line. When it is the player's turn the numbers not
 // yet called are buttons.
 //
 // Only the newest call is drawn stroke by stroke, with any line it finishes.
 // Everything older is simply there, as it would be on the page.
 //
 // The numbers are ordinary buttons. Everything drawn by hand is an SVG laid
-// over them, 100 units to a square.
+// under them, 100 units to a square, so a number can be read through any mark.
+// The drawing itself comes from the look (themes/paper.tsx).
 import type { CSSProperties } from 'react';
 import { type Board as Numbers, completedLines } from '../shared/rules';
+import { paper as look } from './themes/paper';
 
 export interface Call {
   number: number;
@@ -27,36 +29,24 @@ interface Props {
   latest?: number;
   /** Strikes the finished lines in the other player's colour. */
   theirs?: boolean;
+  /** For a board that is only for show to a mouse or a finger: the squares are left out of the tab order. */
+  pointerOnly?: boolean;
 }
 
-/** A steady "random" amount between -0.5 and 0.5, so a stroke wobbles the same way every time it is drawn. */
-function wobble(seed: number, turn: number): number {
-  const x = Math.sin(seed * 127.1 + turn * 311.7) * 43758.5453;
-  return x - Math.floor(x) - 0.5;
-}
-
-/** One pen stroke between two points: nearly straight, as a hand would draw it. */
-function stroke(x1: number, y1: number, x2: number, y2: number, seed: number, bend = 6): string {
-  const middleX = (x1 + x2) / 2 + wobble(seed, 1) * bend;
-  const middleY = (y1 + y2) / 2 + wobble(seed, 2) * bend;
-  return `M${x1 + wobble(seed, 3) * 3} ${y1 + wobble(seed, 4) * 3} Q${middleX} ${middleY} ${x2 + wobble(seed, 5) * 3} ${y2 + wobble(seed, 6) * 3}`;
-}
-
-export function Board({ n, board, calls, onCall, latest, theirs }: Props) {
+export function Board({ n, board, calls, onCall, latest, theirs, pointerOnly }: Props) {
   const size = n * 100;
   const called = calls.map((call) => call.number);
   const isCalled = new Set(called);
   const column = (position: number) => (position % n) * 100;
   const row = (position: number) => Math.floor(position / n) * 100;
   const newest = board.indexOf(called[called.length - 1]);
-  const rules = Array.from({ length: n + 1 }, (_, index) => Math.min(Math.max(index * 100, 3), size - 3));
 
   return (
     <div className={'grid' + (onCall ? ' open' : '')} style={{ '--n': n } as CSSProperties}>
       {board.map((number) => {
         const marked = isCalled.has(number);
         return (
-          <button key={number} className={'sq' + (marked ? ' called' : '')} disabled={marked || !onCall} onClick={() => onCall?.(number)} aria-label={number + (marked ? ', called' : '')}>
+          <button key={number} className={'sq' + (marked ? ' called' : '')} disabled={marked || !onCall} tabIndex={pointerOnly ? -1 : undefined} onClick={() => onCall?.(number)} aria-label={number + (marked ? ', called' : '')}>
             {number}
           </button>
         );
@@ -67,12 +57,7 @@ export function Board({ n, board, calls, onCall, latest, theirs }: Props) {
           <rect className="latest" x={column(board.indexOf(latest)) + 10} y={row(board.indexOf(latest)) + 14} width="80" height="72" rx="14" transform={`rotate(-2 ${column(board.indexOf(latest)) + 50} ${row(board.indexOf(latest)) + 50})`} />
         )}
 
-        {rules.map((at, index) => (
-          <g key={index} className="pencil">
-            <path d={stroke(at, 2, at, size - 2, index + 1, 5)} />
-            <path d={stroke(2, at, size - 2, at, index + 20, 5)} />
-          </g>
-        ))}
+        {look.grid(n)}
 
         {calls.map(({ number, mine }) => {
           const position = board.indexOf(number);
@@ -80,8 +65,7 @@ export function Board({ n, board, calls, onCall, latest, theirs }: Props) {
           const y = row(position);
           return (
             <g key={number} className={'pen ' + (mine ? 'mine' : 'theirs') + (position === newest ? ' drawn' : '')}>
-              <path pathLength={1} d={stroke(x + 24, y + 24, x + 76, y + 76, number)} />
-              <path className="second" pathLength={1} d={stroke(x + 76, y + 24, x + 24, y + 76, number + 50)} />
+              {look.mark(mine, x + 50, y + 50, number)}
             </g>
           );
         })}
@@ -93,12 +77,9 @@ export function Board({ n, board, calls, onCall, latest, theirs }: Props) {
           const overX = Math.sign(column(to) - column(from)) * 34;
           const overY = Math.sign(row(to) - row(from)) * 34;
           return (
-            <path
-              key={line.join()}
-              className={'strike ' + (theirs ? 'theirs' : 'mine') + (line.includes(newest) ? ' drawn' : '')}
-              pathLength={1}
-              d={stroke(column(from) + 50 - overX, row(from) + 50 - overY, column(to) + 50 + overX, row(to) + 50 + overY, from * 7 + to, 10)}
-            />
+            <g key={line.join()} className={'strike ' + (theirs ? 'theirs' : 'mine') + (line.includes(newest) ? ' drawn' : '')}>
+              {look.line(column(from) + 50 - overX, row(from) + 50 - overY, column(to) + 50 + overX, row(to) + 50 + overY, from * 7 + to)}
+            </g>
           );
         })}
       </svg>

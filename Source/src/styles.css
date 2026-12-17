@@ -8,7 +8,11 @@
   --edge: #d9d4c7;
   --mine: #ff5a36; /* the player's own marks */
   --mine-ink: #1b1b2f;
+  --mine-text: #b23010; /* the same colours darkened for words, which need more contrast than marks */
   --theirs: #2a9d8f; /* the other player's */
+  --theirs-text: #11665c;
+  --num-called: #55546a;
+  --display: "Patrick Hand", "Comic Sans MS", cursive;
   --well: #e9e4d8;
   color-scheme: light;
 }
@@ -20,6 +24,9 @@
     --soft: #a9a7bb;
     --edge: #37364d;
     --well: #2a2940;
+    --mine-text: #ff8468;
+    --theirs-text: #5accbd;
+    --num-called: #c6c4d6;
     color-scheme: dark;
   }
 }
@@ -32,15 +39,16 @@ body {
   font: 400 1.0625rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 h1, h2, p, figure, fieldset { margin: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 h1 { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.05; letter-spacing: -0.03em; }
 h2 { font-size: 1.3rem; line-height: 1.2; }
 :focus-visible { outline: 3px solid var(--theirs); outline-offset: 2px; }
 
 .page { min-height: 100dvh; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; padding: 0 18px; }
 main { flex: 1; padding: 8px 0 32px; }
-.top { padding: 18px 0 10px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.logo { flex: none; font-weight: 800; font-size: 1.25rem; letter-spacing: -0.02em; color: inherit; text-decoration: none; }
-.logo span { color: var(--mine); }
+.top { padding: 18px 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.logo { flex: none; display: flex; gap: 10px; align-items: center; font: 400 1.7rem/1 var(--display); color: inherit; text-decoration: none; }
+.logo svg { width: 30px; height: 30px; fill: none; stroke-linecap: round; }
 .who-am-i { display: flex; gap: 6px; align-items: baseline; min-width: 0; font-size: 0.9rem; color: var(--soft); white-space: nowrap; }
 .who-am-i a { color: var(--soft); }
 .who-am-i .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -75,7 +83,7 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 .button:not(:disabled):active { transform: translateY(1px); }
 .actions { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
 
-.problem { color: var(--mine); font-weight: 600; }
+.problem { color: var(--mine-text); font-weight: 600; }
 .banner { padding: 10px 14px; border-radius: 12px; background: var(--well); text-align: center; font-weight: 600; }
 
 /* the two players, each with the word and a letter crossed out per line */
@@ -86,9 +94,13 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 .score.theirs.active { border-color: var(--theirs); box-shadow: inset 0 -4px 0 var(--theirs); }
 .who { display: flex; gap: 0.3em; min-width: 0; font-size: 0.86rem; color: var(--soft); white-space: nowrap; }
 .who bdi { overflow: hidden; text-overflow: ellipsis; }
-.word { display: flex; gap: 0.18em; font-weight: 800; font-size: 1.5rem; letter-spacing: 0.04em; }
-.word .crossed { color: var(--mine); text-decoration: line-through; text-decoration-thickness: 3px; }
-.theirs .word .crossed { color: var(--theirs); }
+/* the word: a letter each, with a pen stroke through every one that is crossed out */
+.word { --lw: 1.45rem; display: inline-flex; gap: 0.06em; font-size: var(--lw); vertical-align: middle; }
+.word svg { width: 0.87em; height: 1.34em; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.word text { fill: var(--ink); stroke: none; font: 400 74px/1 var(--display); text-anchor: middle; }
+.word .cross { stroke: var(--mine); stroke-width: 10; }
+.word.theirs .cross { stroke: var(--theirs); stroke-width: 6; }
+.word.live .cross { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 0.16s ease-out 0.7s forwards; }
 
 .turn { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; background: var(--well); overflow-wrap: anywhere; }
 .turn > [role="status"] { flex: 1 1 0; min-width: 0; }
@@ -144,14 +156,14 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 .calls ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 1.35rem; }
 .calls li:last-child { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; animation: written 0.14s ease-out; }
 .calls .none { color: var(--pencil); }
-.calls .mine, .key .mine { color: var(--mine); }
-.calls .theirs, .key .theirs { color: var(--theirs); }
+.calls .mine, .key .mine { color: var(--mine-text); }
+.calls .theirs, .key .theirs { color: var(--theirs-text); }
 @keyframes written { from { opacity: 0; transform: translateY(3px) scale(1.25); } }
 
 /* the board: numbers as buttons, with everything hand-drawn laid over them */
 .grid { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); container-type: inline-size; }
-.sq { aspect-ratio: 1; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 9.6cqw; line-height: 1; transition: color 0.12s, background-color 0.1s; }
-.sq.called { color: color-mix(in srgb, var(--soft) 75%, transparent); }
+.sq { position: relative; z-index: 1; aspect-ratio: 1; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 9.6cqw; line-height: 1; transition: color 0.12s, background-color 0.1s; text-shadow: 0 0 0.14em var(--card), 0 0 0.14em var(--card); }
+.sq.called { color: var(--num-called); }
 .grid.open .sq:not(:disabled) { cursor: pointer; }
 .grid.open .sq:not(:disabled):hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .grid.open .sq:not(:disabled):active { background: color-mix(in srgb, var(--ink) 16%, transparent); }
@@ -159,7 +171,8 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 
 .marks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke-linecap: round; }
 .pencil { stroke: var(--pencil); stroke-width: 1.6; opacity: 0.6; }
-.pen { stroke-width: 4; opacity: 0.65; }
+.pen { stroke-width: 5.5; opacity: 0.9; }
+.pen.theirs { stroke-width: 4.6; }
 .strike { stroke-width: 8; opacity: 0.9; }
 .marks .mine { stroke: var(--mine); }
 .marks .theirs { stroke: var(--theirs); }
@@ -170,7 +183,8 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
    them, then a quarter of a second for the stroke through a finished line. */
 .drawn path, path.drawn { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 0.1s cubic-bezier(0.3, 0, 0.5, 1) forwards; }
 .drawn path.second { animation-delay: 0.13s; }
-path.strike.drawn { animation-duration: 0.24s; animation-delay: 0.3s; }
+.pen.theirs.drawn path { animation-duration: 0.24s; }
+.strike.drawn path { animation-duration: 0.24s; animation-delay: 0.3s; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes appear { from { opacity: 0; } }
 
@@ -193,9 +207,90 @@ path.strike.drawn { animation-duration: 0.24s; animation-delay: 0.3s; }
 .games a, .status a, .notice a { color: var(--ink); }
 .notice { text-align: left; }
 
+/* THE HOME PAGE: the headline and the ways to start on one side, an example game on the other.
+   On a phone they run in one column and the example comes right after the headline. */
+.page.wide { max-width: 1800px; padding: 0 clamp(14px, 3vw, 48px); overflow-x: clip; }
+.home { gap: 14px clamp(24px, 4vw, 80px); }
+.side { display: contents; }
+.home .resume { order: 0; } .home .head { order: 1; } .home .stage { order: 2; } .home .go { order: 3; } .home .steps, .home .tally { order: 4; }
+.home h1 { font: 400 clamp(2.15rem, 5vw, 5.8rem)/1.06 var(--display); letter-spacing: 0; text-wrap: balance; }
+.home h1 .word { --lw: 0.72em; margin: -0.1em 0.06em 0; }
+.head { display: grid; gap: 14px; }
+.lead { display: none; color: var(--soft); font-size: clamp(1.02rem, 1.2vw, 1.35rem); max-width: 34em; }
+.go { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: start; align-content: start; overflow-wrap: anywhere; }
+.go > *, .start { max-width: 100%; min-width: 0; }
+.start { display: grid; gap: 14px; justify-items: start; }
+.name { display: flex; align-items: baseline; gap: 8px; width: min(100%, 25rem); }
+.name input { flex: 1; min-width: 0; border: 0; border-bottom: 2px solid var(--ink); background: none; color: var(--ink); font: 400 1.5rem/1.2 var(--display); padding: 4px 4px 2px; border-radius: 0; }
+.name input::placeholder, .code::placeholder { color: var(--soft); opacity: 1; }
+.main-row { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.main-row span { color: var(--soft); }
+.near { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.join { display: flex; }
+.code { letter-spacing: 0.04em; width: 8.6em; min-height: 48px; border: 2px solid var(--ink); border-right: 0; background: var(--card); color: var(--ink); padding: 6px 12px; font-size: inherit; border-radius: 0; }
+.home .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 20px; border-width: 2px; border-radius: 14px 5px 16px 6px / 6px 15px 5px 14px; background: var(--card); transition: transform 0.12s; }
+.home .button:not(:disabled):hover { transform: translateY(-2px); }
+.home .button.main { background: var(--mine); border-color: var(--mine-ink); font: 400 clamp(1.65rem, 1.7vw, 2.2rem)/1.1 var(--display); min-height: 62px; padding: 8px 30px; box-shadow: 3px 4px 0 var(--ink); }
+.home .join .button { border-radius: 0; }
+.set summary { cursor: pointer; padding: 8px 0; color: var(--soft); }
+.set summary b { color: var(--ink); font-weight: 650; }
+.set .inner { display: flex; flex-wrap: wrap; gap: 14px 34px; padding: 10px 0 6px; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; color: var(--soft); counter-reset: step; }
+.steps li { counter-increment: step; display: flex; gap: 10px; }
+.steps li::before { content: counter(step); font: 400 1.35rem/1.1 var(--display); color: var(--mine-text); min-width: 0.7em; }
+.tally { display: grid; gap: 6px; width: min(100%, 25rem); }
+.tally svg { width: 100%; height: auto; overflow: visible; fill: none; stroke-linecap: round; }
+.tally .mine { stroke: var(--mine); }
+.tally .theirs { stroke: var(--theirs); }
+.tally a { justify-self: start; color: var(--ink); text-underline-offset: 3px; }
+
+.stage { max-width: 600px; width: 100%; justify-self: center; }
+.show { position: relative; aspect-ratio: 1.36; width: 100%; max-width: 760px; margin: 0 auto; }
+.show .sheet { position: absolute; cursor: pointer; padding: 3%; gap: 0; border: 0; border-radius: 3px; box-shadow: 0 1px 0 #0002, 0 10px 24px -10px #0006; }
+.show .sheet::before { content: ""; position: absolute; left: 50%; top: -11px; width: 84px; height: 24px; margin-left: -42px; background: #e8c96a; opacity: 0.75; transform: rotate(-2deg); clip-path: polygon(0 0, 3% 20%, 0 40%, 3% 60%, 0 80%, 3% 100%, 97% 100%, 100% 80%, 97% 60%, 100% 40%, 97% 20%, 100% 0); }
+.show .front { width: 59%; left: 0; bottom: 0; transform: rotate(-3deg); z-index: 2; }
+.show .back { width: 48%; right: 1%; top: 2%; transform: rotate(4.5deg); }
+.show .sheet > p { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 400 clamp(0.95rem, 1.5vw, 1.5rem)/1.2 var(--display); margin-bottom: 4px; white-space: nowrap; }
+.show .sheet .word { --lw: clamp(13px, 1.5vw, 23px); }
+.show .sq { font-size: 11.5cqw; }
+.mine-name { color: var(--mine-text); } .theirs-name { color: var(--theirs-text); }
+.show .drawn path { animation-delay: 0.14s; }
+.show .drawn path.second { animation-delay: 0.27s; }
+.show .strike.drawn path { animation-delay: 0.42s; }
+.turnpage .front { animation: leave 0.45s ease-in forwards; }
+.turnpage .back { animation: leave-back 0.45s ease-in 0.06s forwards; }
+.arrive .front { animation: arrive 0.4s ease-out backwards; }
+.arrive .back { animation: arrive-back 0.4s ease-out 0.08s backwards; }
+@keyframes leave { to { transform: translate(-40%, 30%) rotate(-24deg); opacity: 0; } }
+@keyframes leave-back { to { transform: translate(40%, -20%) rotate(22deg); opacity: 0; } }
+@keyframes arrive { from { transform: translateY(26%) rotate(6deg); opacity: 0; } }
+@keyframes arrive-back { from { transform: translateY(26%) rotate(-5deg); opacity: 0; } }
+.caption { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font: 400 clamp(1.1rem, 1.5vw, 1.55rem)/1.2 var(--display); min-height: 2.5em; }
+.icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 1.5px solid var(--soft); border-radius: 14px 5px 16px 6px / 6px 15px 5px 14px; background: var(--card); color: var(--ink); cursor: pointer; }
+.icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (pointer: coarse) { .icon { width: 44px; height: 44px; } }
+
+/* a player's pen, which comes to the square and goes again */
+.ink-board { position: relative; }
+.tool { position: absolute; left: 0; top: 0; width: 20%; aspect-ratio: 1; z-index: 3; pointer-events: none; opacity: 0; }
+.tool svg { position: absolute; left: 50%; top: 50%; width: 1px; height: 1px; overflow: visible; display: block; fill: none; }
+.tool.mine { --c: var(--mine); }
+.tool.theirs { --c: var(--theirs); }
+
+@media (max-width: 899px) {
+  .home .button.main, .main-row, .near, .near > *, .join .code { width: 100%; }
+  .join .code { flex: 1; }
+}
+@media (min-width: 900px) {
+  .home { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; min-height: calc(100dvh - 170px); }
+  .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: center; font-size: clamp(1.0625rem, 0.95vw, 1.3rem); }
+  .lead { display: block; }
+  .home .stage { max-width: calc((100dvh - 230px) * 1.36); min-width: min(100%, 480px); }
+}
+
 .fireworks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
 
 @media (prefers-reduced-motion: reduce) {
-  .drawn path, path.drawn { animation: none; stroke-dashoffset: 0; }
+  .drawn path, path.drawn, .word.live .cross { animation: none; stroke-dashoffset: 0; }
   .latest, .calls li:last-child { animation: none; }
 }
