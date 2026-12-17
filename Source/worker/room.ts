@@ -15,9 +15,11 @@
 import { DurableObject } from 'cloudflare:workers';
 import { call, type Game, giveUp, join, moreTime, newGame, pause, place, rematch, resume, type Seat, type Settings, stateFor, statusFor, turnTimedOut } from '../shared/game';
 import type { ClientMessage, RoomStatus, ServerMessage } from '../shared/messages';
+import { isReaction } from '../shared/reactions';
 import type { Env } from './index';
 import { writeRecord } from './records-db';
 import { DAY, keepRecord, mayDelete, newSaved, nextAlarmAt, readSaved, recordFailed, recordWritten, type Saved } from './saved';
+import { nudge, reaction, type SocketNote } from './signals';
 import { ticketKeyFor } from './ticket-key';
 import { verifyTicket } from './ticket-verify';
 
@@ -136,8 +138,33 @@ export class Room extends DurableObject<Env> {
   }
 
   private seatOf(socket: WebSocket): Seat | null {
-    const note = socket.deserializeAttachment() as { seat: Seat } | null;
+    const note = socket.deserializeAttachment() as SocketNote | null;
     return note ? note.seat : null;
+  }
+
+  /**
+   * Passes a nudge or a reaction from the player in seat `from` to the other, if the rules in signals.ts allow.
+   * It changes and saves nothing about the game and moves no alarm, so it costs no storage write. The limits are
+   * kept in the note on the receiving player's socket, which a sender cannot reach.
+   */
+  private signal(game: Game, from: Seat, socket: WebSocket, message: Extract<ClientMessage, { type: 'nudge' | 'reaction' }>, now: number): void {
+    const to: Seat = from === 0 ? 1 : 0;
+    const target = this.ctx.getWebSockets().find((other) => this.seatOf(other) === to);
+    if (message.type === 'nudge') {
+      if (!target) return this.send(socket, { type: 'error', message: 'The other player is away.' });
+      const result = nudge(game, from, target.deserializeAttachment() as SocketNote, now);
+      if (typeof result === 'string') return this.send(socket, { type: 'error', message: result });
+      if (!result) return;
+      target.serializeAttachment(result.note);
+      for (const each of [socket, target]) this.send(each, { type: 'nudge', from, nextAt: result.nextAt });
+      return;
+    }
+    // Both seats are filled in any phase but waiting, the result included.
+    if (!target || game.phase === 'waiting' || !game.players[0] || !game.players[1] || !isReaction(message.id)) return;
+    const note = reaction(target.deserializeAttachment() as SocketNote, message.id, now);
+    if (!note) return;
+    target.serializeAttachment(note);
+    for (const each of [socket, target]) this.send(each, { type: 'reaction', from, id: message.id });
   }
 
   private send(socket: WebSocket, message: ServerMessage): void {
@@ -169,6 +196,7 @@ export class Room extends DurableObject<Env> {
     } catch {
       return;
     }
+    if (typeof message !== 'object' || message === null) return; // JSON that is not a message, such as null or a number
 
     const { game } = saved;
     const now = Date.now();
@@ -198,6 +226,7 @@ export class Room extends DurableObject<Env> {
     } else {
       const seat = this.seatOf(socket);
       if (seat === null) return;
+      if (message.type === 'nudge' || message.type === 'reaction') return this.signal(game, seat, socket, message, now);
       if (message.type === 'place') problem = place(game, seat, message.board, now);
       else if (message.type === 'call') problem = call(game, seat, message.number, now);
       else if (message.type === 'rematch') problem = rematch(game, seat, now);

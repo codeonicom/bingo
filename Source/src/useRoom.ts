@@ -69,9 +69,9 @@ export function useRoom(code: string, name: string) {
           setState(next);
           setClockAhead(message.state.now - Date.now());
           setProblem('');
-        } else {
+        } else if (message.type === 'error') {
           setProblem(message.message);
-        }
+        } // anything else is from a newer room than this page knows, and is ignored
       };
 
       socket.onclose = (event) => {
