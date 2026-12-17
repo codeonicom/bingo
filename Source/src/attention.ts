@@ -1,0 +1,145 @@
+// How the game catches a player's attention when it is their turn: when to make a sound, when to remind,
+// what the tab says and what a screen reader hears. The rules are plain functions; useAttention puts them to work.
+import { useEffect, useRef, useState } from 'react';
+import type { RoomState } from '../shared/messages';
+import { gameStarted, otherJoined } from './joined';
+import { playJoined, playReminder, playTurn } from './sound';
+import type { Connection } from './useRoom';
+
+/** A full turn gets a reminder this long before it runs out; a first move (15 seconds, so no time to waste) a little later. */
+const REMINDER_SECONDS = 15;
+const FIRST_MOVE_REMINDER_SECONDS = 8;
+
+/** It is my move and the game is not paused. */
+function myMove(state: RoomState): boolean {
+  return state.phase === 'playing' && state.turn === state.you && !state.pause;
+}
+
+/** What makes a turn a new one: the round, the number of calls and whether the game is paused, so that a pause that ends is a new signal. */
+export function turnKey(state: RoomState): string {
+  return state.round + ':' + state.called.length + ':' + (state.pause ? 'paused' : 'live');
+}
+
+/** True when it becomes my turn, or my paused turn goes on. Not for the same turn sent again or for the first state we see. */
+export function turnJustStarted(before: RoomState | null, after: RoomState): boolean {
+  if (!before || before.code !== after.code || before.you !== after.you || !myMove(after)) return false;
+  return !myMove(before) || turnKey(before) !== turnKey(after);
+}
+
+/** How many seconds before the deadline the reminder comes. Against the computer a first move has a full turn. */
+function reminderSeconds(state: RoomState, solo: boolean): number {
+  return !solo && !state.calledBy.includes(state.you) ? FIRST_MOVE_REMINDER_SECONDS : REMINDER_SECONDS;
+}
+
+/** When to say "Still your turn", by the room's clock; null when there is no turn to remind of, or the time has already gone by (after a pause, say). */
+export function reminderAt(state: RoomState, solo = false): number | null {
+  if (!myMove(state) || state.deadline === null) return null;
+  const at = state.deadline - reminderSeconds(state, solo) * 1000;
+  return at < state.now ? null : at;
+}
+
+/** The tab's title while it is in the background. */
+export function titleFor(state: RoomState): string {
+  return myMove(state) ? 'Your turn - Bingo' : 'Bingo';
+}
+
+/** What a screen reader is told when the state changes. `before` is the state seen before, if any; `reminded` is true once the reminder has come. */
+export function announcement(before: RoomState | null, state: RoomState, reminded = false, solo = false): string {
+  const them = state.players[state.you === 0 ? 1 : 0]?.name ?? 'The other player';
+  if (state.phase === 'finished' && state.result) {
+    const { winner, reason } = state.result;
+    const loser = winner === state.you ? them : 'You';
+    if (reason === 'abandoned') return 'Game called off.';
+    if (reason === 'draw') return 'A draw.';
+    const headline = winner === state.you ? 'You won.' : 'You lost.';
+    return reason === 'resign' ? headline + ' ' + loser + ' gave up.' : reason === 'forfeit' ? headline + ' ' + loser + ' ran out of time twice.' : headline;
+  }
+  if (state.phase !== 'playing') return '';
+  if (state.pause) return (state.pause.by === state.you ? 'You' : them) + ' paused the game.';
+  const resumed = before?.pause ? 'Game resumed. ' : '';
+  if (state.turn !== state.you) return resumed + them + "'s turn.";
+  if (reminded) return 'Still your turn. ' + reminderSeconds(state, solo) + ' seconds left.';
+  const last = state.called.length - 1;
+  const called = last >= 0 && state.calledBy[last] !== state.you ? ' ' + them + ' called ' + state.called[last] + '.' : '';
+  const stake = !solo && !state.calledBy.includes(state.you) ? ' Make your first move, or the game is called off.' : (state.players[state.you]!.missed ?? 0) > 0 ? ' Miss one more and you lose.' : '';
+  return resumed + 'Your turn.' + called + stake;
+}
+
+/**
+ * Plays the sounds, keeps the tab's title and sets the reminder for the player's turn.
+ * `ping` grows by one for each signal, so the screen can restart an animation by key. `reminded` is
+ * true from the reminder until the turn ends. `said` is what a screen reader should hear.
+ * `turnSound` is off against the computer, which answers in a second. `connection` makes the first state after a reconnect count as the first.
+ */
+export function useAttention(state: RoomState | null, clockAhead: number, options: { turnSound: boolean; solo?: boolean; connection?: Connection }) {
+  const { turnSound, solo = false, connection = 'open' } = options;
+  const [ping, setPing] = useState(0);
+  const [remindedKey, setRemindedKey] = useState('');
+  const [said, setSaid] = useState('');
+  // Kept between effects. Strict mode runs an effect twice for the same state, so the state last handled is remembered.
+  const handled = useRef<RoomState | null>(null);
+  const before = useRef<RoomState | null>(null);
+  const latest = useRef<RoomState | null>(null);
+  const remindedRef = useRef('');
+  const ahead = useRef(0);
+
+  useEffect(() => {
+    ahead.current = clockAhead;
+  });
+
+  // The title is only changed while the tab is in the background, and goes back to "Bingo" when it is looked at or left.
+  useEffect(() => {
+    const changed = () => {
+      document.title = document.hidden && latest.current ? titleFor(latest.current) : 'Bingo';
+    };
+    document.addEventListener('visibilitychange', changed);
+    return () => {
+      document.removeEventListener('visibilitychange', changed);
+      document.title = 'Bingo';
+    };
+  }, []);
+
+  useEffect(() => {
+    // A tab that was replaced, or whose game is gone, has no turn of its own any more.
+    latest.current = connection === 'open' || connection === 'lost' ? state : null;
+    // A new connection starts again: what changed while away is not news.
+    if (connection !== 'open') before.current = null;
+    if (connection !== 'open' || !state || state === handled.current) return;
+    handled.current = state;
+    const previous = before.current;
+    before.current = state;
+    const arrived = otherJoined(previous, state);
+    const started = gameStarted(previous, state);
+    const turn = turnJustStarted(previous, state);
+    // The joining sound is enough when it is also my turn.
+    if (arrived || started) playJoined();
+    else if (turn && turnSound) playTurn();
+    if (turn) setPing((count) => count + 1);
+    setSaid(announcement(previous, state, remindedRef.current === turnKey(state) && !previous?.pause, solo));
+    // The latest event wins.
+    if (document.hidden) {
+      document.title = arrived ? state.players[state.you === 0 ? 1 : 0]!.name + ' joined - Bingo' : started ? 'Your game has started - Bingo' : titleFor(state);
+    }
+  }, [state, connection, turnSound, solo]);
+
+  // One timer for the reminder, not a count on a ticking clock: browsers slow those down in a background tab.
+  const key = state ? turnKey(state) : '';
+  const at = state && connection === 'open' ? reminderAt(state, solo) : null;
+  useEffect(() => {
+    if (at === null) return;
+    const wait = at - (Date.now() + ahead.current);
+    if (wait <= 0) return;
+    const timer = setTimeout(() => {
+      // A device that slept can wake after the turn has gone.
+      if (Date.now() + ahead.current >= (latest.current?.deadline ?? 0)) return;
+      playReminder();
+      setPing((count) => count + 1);
+      remindedRef.current = key;
+      setRemindedKey(key);
+      setSaid(announcement(null, latest.current!, true, solo));
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [key, at, solo]);
+
+  return { ping, reminded: !!state && myMove(state) && remindedKey === key, said };
+}

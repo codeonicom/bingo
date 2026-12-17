@@ -3,7 +3,7 @@
 // and the colours come from the page's variables, so light and dark need nothing here.
 //
 // A theme is this small set of drawing functions. Board and Word call them and do the rest.
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 /** A steady "random" amount between -0.5 and 0.5, so a stroke wobbles the same way every time it is drawn. */
 function wobble(seed: number, turn: number): number {
@@ -65,6 +65,21 @@ export const paper = {
         <path className="second" pathLength={1} d={stroke(x + 26, y - 26, x - 26, y + 26, seed + 50)} />
       </>
     );
+  },
+
+  /** A pencil ring round the square centred on x, y: the number that was all you needed. */
+  ring(x: number, y: number): ReactNode {
+    return <path pathLength={1} d={loop(x, y, 47, 5, 1.9)} stroke="var(--ink)" strokeWidth="6" />;
+  },
+
+  /** A firework in a box from -100 to 100: a ring of quick strokes, each flicked outwards. Each carries its own delay. */
+  burst(mine: boolean, seed: number): ReactNode {
+    return Array.from({ length: 11 }, (_, index) => {
+      const angle = (index / 11) * Math.PI * 2 + seed;
+      const reach = index % 2 ? 92 : 64;
+      const [x, y] = [Math.cos(angle), Math.sin(angle)];
+      return <path key={index} pathLength={1} className={mine ? 'mine' : 'theirs'} style={{ '--d': 0.5 + index * 0.012 + 's' } as CSSProperties} d={stroke(x * 26, y * 26, x * reach, y * reach, index + seed * 12, 8)} />;
+    });
   },
 
   /** The stroke through a finished line. */

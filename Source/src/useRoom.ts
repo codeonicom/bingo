@@ -6,10 +6,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClientMessage, RoomState, ServerMessage } from '../shared/messages';
 import { getTicket, isBanned, joinMessage } from './account';
-import { otherJoined } from './joined';
 import { mySecret } from './me';
 import { forgetGame, rememberGame } from './rememberedGames';
-import { playJoined } from './sound';
 
 export type Connection = 'connecting' | 'open' | 'lost' | 'full' | 'replaced' | 'gone';
 
@@ -28,24 +26,12 @@ export function useRoom(code: string, name: string) {
   const [banned, setBanned] = useState(false);
   const socketRef = useRef<WebSocket | null>(null);
 
-  // When the other player arrives while this tab is in the background, the tab's title says so until it is looked at.
-  useEffect(() => {
-    const looked = () => {
-      if (!document.hidden) document.title = 'Bingo';
-    };
-    document.addEventListener('visibilitychange', looked);
-    return () => {
-      document.removeEventListener('visibilitychange', looked);
-      document.title = 'Bingo';
-    };
-  }, []);
-
   useEffect(() => {
     let stopped = false;
     let failures = 0;
     let everOpened = false;
     let retry: ReturnType<typeof setTimeout>;
-    // The state before the one that just arrived. Forgotten on every new connection, so a change while away is not news.
+    // The state before the one that just arrived. Forgotten on every new connection.
     let previous: RoomState | null = null;
 
     /** This player has no way back into the game, so the front page stops offering one. */
@@ -76,14 +62,6 @@ export function useRoom(code: string, name: string) {
         const message = JSON.parse(event.data) as ServerMessage;
         if (message.type === 'state') {
           const next = message.state;
-          if (otherJoined(previous, next)) {
-            playJoined();
-            if (document.hidden) document.title = next.players[next.you === 0 ? 1 : 0]!.name + ' joined - Bingo';
-          } else if (previous?.phase === 'placing' && next.phase === 'playing') {
-            // Whoever placed their board first has been waiting, and has 15 seconds for a first move.
-            playJoined();
-            if (document.hidden) document.title = 'Your game has started - Bingo';
-          }
           // The front page lists games that are not over; a rematch makes this one one again.
           if (next.phase === 'finished') forgetGame(code);
           else if (!previous || previous.phase === 'finished') rememberGame(code);

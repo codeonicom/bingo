@@ -15,6 +15,7 @@ Play it at [bingo.codeoni.com](https://bingo.codeoni.com). More about it on [cod
 - After that a turn lasts 30 seconds. If it runs out, a number is called for you. Miss a second turn in the same round and you lose the game.
 - Once you have both made a move, each of you can pause once a round, for up to 2 minutes. The other player can give more time. Or give up: the other player wins, or, before both have moved, the game is called off.
 - Another player joining your waiting game, or the last board being placed, plays a short sound, and the tab says so until you look at it. Sound can be turned off in the game.
+- When it becomes your turn you hear two soft notes (not against the computer, which answers at once), the sheet pulses once and, in a background tab, the title says so. If you have not moved when 15 seconds are left, you are reminded once, so you can look away between moves. A player arriving has its own, rising sound.
 - The front page lists your games that are still going, with whose turn it is and a way back.
 
 The game itself is not tied to 5: the board is as wide as the word is long, from 4 to 8 letters. The app only offers BINGO for now.
