@@ -30,8 +30,9 @@ export function Bubble({ event, name }: { event: ReactionEvent; name?: ReactNode
 
 /**
  * The React button and, when it is open, the tray of sixteen reactions beneath the buttons around it (it is a row of its own
- * in their group, so the board does not move). Escape, a press elsewhere or a choice closes it, and focus goes back to the
- * button. It rests for 2 seconds after a send, and is off when `enabled` is not true. It keeps its focus when off: it is
+ * in their group, so the board does not move). Escape, a choice or the button closes it, and focus goes back to the button.
+ * A press on the board does not: the page would get shorter under the finger, and the press could land on another number.
+ * It rests for 2 seconds after a send, and is off when `enabled` is not true. It keeps its focus when off: it is
  * aria-disabled, not disabled.
  */
 export function Reactions({ enabled, onSend }: { enabled: boolean; onSend: (id: ReactionId) => void }) {
@@ -55,21 +56,13 @@ export function Reactions({ enabled, onSend }: { enabled: boolean; onSend: (id: 
     if (!open) return;
     // Only as far as it takes to see the whole tray, so the page does not jump when it is already in view.
     tray.current?.scrollIntoView({ block: 'nearest' });
-    const elsewhere = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (!tray.current?.contains(target) && !button.current?.contains(target)) setOpen(false);
-    };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       setOpen(false);
       button.current?.focus({ preventScroll: true });
     };
-    document.addEventListener('pointerdown', elsewhere);
     document.addEventListener('keydown', escape);
-    return () => {
-      document.removeEventListener('pointerdown', elsewhere);
-      document.removeEventListener('keydown', escape);
-    };
+    return () => document.removeEventListener('keydown', escape);
   }, [open]);
 
   function choose(id: ReactionId) {
@@ -105,7 +98,7 @@ export function Reactions({ enabled, onSend }: { enabled: boolean; onSend: (id: 
 /** "Mute Bob" and "Unmute Bob": the name is cut short in the button, since it can be 200 characters long. */
 export function MuteButton({ name, muted, onToggle }: { name: ReactNode; muted: boolean; onToggle: () => void }) {
   return (
-    <button className="button" onClick={onToggle} aria-pressed={muted}>
+    <button className="button" onClick={onToggle}>
       {muted ? 'Unmute' : 'Mute'} <bdi>{name}</bdi>
     </button>
   );

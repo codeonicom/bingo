@@ -9,7 +9,7 @@ import { isReaction } from '../shared/reactions';
 import { getTicket, isBanned, joinMessage } from './account';
 import { mySecret } from './me';
 import { forgetGame, rememberGame } from './rememberedGames';
-import type { NudgeEvent, ReactionEvent } from './signals';
+import { type LatestReactions, NO_REACTIONS, type NudgeEvent } from './signals';
 
 export type Connection = 'connecting' | 'open' | 'lost' | 'full' | 'replaced' | 'gone';
 
@@ -29,10 +29,10 @@ export function useRoom(code: string, name: string) {
   const [clockAhead, setClockAhead] = useState(0);
   /** The CodeOni Passport said this account may not play. Whether a game is recorded is read from the player's seat. */
   const [banned, setBanned] = useState(false);
-  // The latest nudge and the latest reaction. Each has a number that counts up, so two equal ones in a row are two, and
+  // The latest nudge, and the latest reaction of each player. Each has a number that counts up, so two equal ones in a row are two, and
   // a screen that has seen one does not act on it again. They are not kept across a new page: nothing old is replayed.
   const [nudge, setNudge] = useState<NudgeEvent | null>(null);
-  const [reaction, setReaction] = useState<ReactionEvent | null>(null);
+  const [reactions, setReactions] = useState<LatestReactions>(NO_REACTIONS);
   const socketRef = useRef<WebSocket | null>(null);
   const counted = useRef(0);
   const aheadRef = useRef(0);
@@ -92,7 +92,8 @@ export function useRoom(code: string, name: string) {
         } else if (message.type === 'nudge' && typeof message.nextAt === 'number') {
           setNudge({ id: ++counted.current, from: message.from, nextAt: message.nextAt, at: Date.now() + aheadRef.current });
         } else if (message.type === 'reaction' && isReaction(message.id)) {
-          setReaction({ id: ++counted.current, from: message.from, reaction: message.id });
+          const latest = { id: ++counted.current, from: message.from, reaction: message.id };
+          setReactions(([first, second]) => (latest.from === 0 ? [latest, second] : [first, latest]));
         } // anything else is from a newer room than this page knows, and is ignored
       };
 
@@ -125,5 +126,5 @@ export function useRoom(code: string, name: string) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
   }, []);
 
-  return { state, connection, problem, clockAhead, send, nudge, reaction, banned, recordingExpected: true };
+  return { state, connection, problem, clockAhead, send, nudge, reactions, banned, recordingExpected: true };
 }

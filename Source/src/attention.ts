@@ -75,7 +75,7 @@ export function announcement(before: RoomState | null, state: RoomState, reminde
   if (reminded) return state.deadline === null ? 'Still your turn.' : 'Still your turn. ' + Math.max(1, Math.round((leftMs ?? reminderSeconds(state, solo) * 1000) / 1000)) + ' seconds left.';
   const last = state.called.length - 1;
   const called = last >= 0 && state.calledBy[last] !== state.you ? ' ' + them + ' called ' + state.called[last] + '.' : '';
-  const stake = !solo && !state.calledBy.includes(state.you) ? ' Make your first move, or the game is called off.' : (state.players[state.you]!.missed ?? 0) > 0 ? ' Miss one more and you lose.' : '';
+  const stake = onFirstMoveClock({ turn: state.turn, calledBy: state.calledBy, turnSeconds: state.turnSeconds, solo }) ? ' Make your first move, or the game is called off.' : (state.players[state.you]!.missed ?? 0) > 0 ? ' Miss one more and you lose.' : '';
   return resumed + 'Your turn.' + called + stake;
 }
 
@@ -137,7 +137,9 @@ export function useAttention(state: RoomState | null, clockAhead: number, option
     if (arrived || started) playJoined();
     else if (turn && turnSound) playTurn();
     if (turn) setPing((count) => count + 1);
-    setSaid(announcement(previous, state, remindedRef.current === turnKey(state) && !previous?.pause, solo, state.deadline === null ? undefined : state.deadline - (Date.now() + ahead.current)));
+    // After the reminder, the same turn sent again (the other player came back, say) is not worth saying again.
+    const repeated = !!previous && !previous.pause && previous.phase === state.phase && turnKey(previous) === turnKey(state) && remindedRef.current === turnKey(state);
+    if (!repeated) setSaid(announcement(previous, state, remindedRef.current === turnKey(state) && !previous?.pause, solo, state.deadline === null ? undefined : state.deadline - (Date.now() + ahead.current)));
     // The latest event wins.
     if (document.hidden) {
       document.title = arrived ? state.players[state.you === 0 ? 1 : 0]!.name + ' joined - Bingo' : started ? 'Your game has started - Bingo' : titleFor(state, nudgedRef.current === turnKey(state));

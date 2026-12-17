@@ -20,9 +20,16 @@ export interface ReactionEvent {
   reaction: ReactionId;
 }
 
-/** How long a bubble stays by a player's name, in milliseconds, and how long the tray rests after a send. */
+/** The latest reaction of each player, by seat, so that an answer does not take the other one's bubble away. */
+export type LatestReactions = readonly [ReactionEvent | null, ReactionEvent | null];
+export const NO_REACTIONS: LatestReactions = [null, null];
+
+/**
+ * How long a bubble stays by a player's name, in milliseconds, and how long the tray rests after a send: a little longer
+ * than the 2 seconds the room asks for, so that one that travels faster than the last is not dropped.
+ */
 export const BUBBLE_MS = 4000;
-export const REACT_REST_MS = 2000;
+export const REACT_REST_MS = 2300;
 
 /**
  * What the turn bar offers when it is their turn: nothing yet, the button, the button resting after a nudge

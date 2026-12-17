@@ -121,6 +121,8 @@ it('says in the title that I was nudged, only on my own unpaused turn', () => {
 
 it('says what happened in words', () => {
   expect(announcement(theirs(), after())).toBe('Your turn. Bob called 3.');
+  // with no limit no first move is called for, so nothing is at stake
+  expect(announcement(null, state({ called: [7], calledBy: [1], turnSeconds: 0, deadline: null }))).toBe('Your turn. Bob called 7.');
   // what is at stake is said too, as the turn bar shows it
   expect(announcement(null, state({ called: [7], calledBy: [1] }))).toBe('Your turn. Bob called 7. Make your first move, or the game is called off.');
   expect(announcement(null, state({ called: [], calledBy: [] }), false, true)).toBe('Your turn.');
