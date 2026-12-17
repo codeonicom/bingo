@@ -5,11 +5,13 @@
 // would have finished the word for you, that number circled on your board. A draw shows the number
 // that finished the word for both of you, with both marks on it. A game that ended on the clock,
 // by giving up or by being called off gets today's plain words, with nothing circled.
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { oneAway } from '../shared/rules';
 import type { RoomState } from '../shared/messages';
 import { Board, type Call } from './Board';
 import { Calls } from './Calls';
+import { Bubble } from './Reactions';
+import type { ReactionEvent } from './signals';
 import { paper as look } from './themes/paper';
 import { Word } from './Word';
 
@@ -26,7 +28,8 @@ const FIREWORKS = [
   [97, 49, 104, 0.72],
 ] as const;
 
-export function Result({ state, calls, onRematch, challenge }: { state: RoomState; calls: readonly Call[]; onRematch: () => void; challenge?: Challenge }) {
+/** `bubble` is the reaction to show, with its sender's name, near the heading: the players' panels, where it usually goes, are not on screen. `extra` is more buttons for the group of buttons. */
+export function Result({ state, calls, onRematch, challenge, bubble, extra }: { state: RoomState; calls: readonly Call[]; onRematch: () => void; challenge?: Challenge; bubble?: ReactionEvent | null; extra?: ReactNode }) {
   const result = state.result!;
   const me = state.players[state.you]!;
   const them = state.players[state.you === 0 ? 1 : 0];
@@ -78,7 +81,10 @@ export function Result({ state, calls, onRematch, challenge }: { state: RoomStat
         ) : (
           onLines && <div className="big" aria-hidden="true">{word(!won)}</div>
         )}
-        <h2>{headline}</h2>
+        <div className="headline">
+          <h2>{headline}</h2>
+          {bubble && <Bubble key={bubble.id} event={bubble} name={bubble.from === state.you ? 'You' : theirName} />}
+        </div>
         <p>
           {detail}
           {needed !== undefined && <> <b>{needed}</b> was all you needed.</>}
@@ -99,6 +105,7 @@ export function Result({ state, calls, onRematch, challenge }: { state: RoomStat
               {challenge.starting ? 'Starting…' : 'Challenge a friend'}
             </button>
           )}
+          {extra}
           {them?.wantsRematch && !me.wantsRematch && <span className="muted">{theirName} wants to play again.</span>}
         </div>
         {challenge?.problem && (

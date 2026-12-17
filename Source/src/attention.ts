@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { nudgeAt, onFirstMoveClock } from '../shared/game';
 import type { RoomState } from '../shared/messages';
 import { gameStarted, otherJoined } from './joined';
-import { heard, type NudgeEvent } from './signals';
-import { playJoined, playNudge, playReminder, playTurn } from './sound';
+import { heard, type NudgeEvent, type ReactionEvent, reactionLine } from './signals';
+import { playJoined, playNudge, playPop, playReminder, playTurn } from './sound';
 import type { Connection } from './useRoom';
 
 /** A room that does not send the start of the turn gets its reminder this long before the turn runs out, as when every turn had 30 seconds; a first move (15 seconds, so no time to waste) a little later. */
@@ -47,6 +47,11 @@ export function reminderAt(state: RoomState, solo = false): number | null {
   return at < state.now ? null : at;
 }
 
+/** The same words twice would not be read again by a screen reader, so the second has a space after it. */
+function again(was: string, words: string): string {
+  return was === words ? words + '\u00a0' : words;
+}
+
 /** The tab's title while it is in the background. */
 export function titleFor(state: RoomState, nudged = false): string {
   return myMove(state) ? (nudged ? 'You were nudged - Bingo' : 'Your turn - Bingo') : 'Bingo';
@@ -81,9 +86,10 @@ export function announcement(before: RoomState | null, state: RoomState, reminde
  * `turnSound` is off against the computer, which answers in a second. `connection` makes the first state after a reconnect count as the first.
  * `nudge` is the latest nudge the room sent (once each, by its number): from the other player, and unless `muted`, it sounds,
  * adds one to `shake`, sets `nudged` until the turn ends, and is said. The tab's title says it in the background.
+ * `reaction` is the same for the latest reaction: a small pop and the words said.
  */
-export function useAttention(state: RoomState | null, clockAhead: number, options: { turnSound: boolean; solo?: boolean; connection?: Connection; nudge?: NudgeEvent | null; muted?: boolean }) {
-  const { turnSound, solo = false, connection = 'open', nudge = null, muted = false } = options;
+export function useAttention(state: RoomState | null, clockAhead: number, options: { turnSound: boolean; solo?: boolean; connection?: Connection; nudge?: NudgeEvent | null; reaction?: ReactionEvent | null; muted?: boolean }) {
+  const { turnSound, solo = false, connection = 'open', nudge = null, reaction = null, muted = false } = options;
   const [ping, setPing] = useState(0);
   const [remindedKey, setRemindedKey] = useState('');
   const [said, setSaid] = useState('');
@@ -96,6 +102,7 @@ export function useAttention(state: RoomState | null, clockAhead: number, option
   const remindedRef = useRef('');
   const nudgedRef = useRef('');
   const seenNudge = useRef(nudge?.id ?? 0);
+  const seenReaction = useRef(reaction?.id ?? 0);
   const ahead = useRef(0);
 
   useEffect(() => {
@@ -147,11 +154,20 @@ export function useAttention(state: RoomState | null, clockAhead: number, option
     nudgedRef.current = turnKey(now);
     setNudgedKey(nudgedRef.current);
     setShake((count) => count + 1);
-    // The same words twice would not be read again, so the second has a space after it.
     const words = (now.players[nudge.from]?.name ?? 'The other player') + ' is waiting for you.';
-    setSaid((was) => (was === words ? words + '\u00a0' : words));
+    setSaid((was) => again(was, words));
     if (document.hidden) document.title = titleFor(now, true);
   }, [nudge, muted]);
+
+  // A reaction from the other player, once.
+  useEffect(() => {
+    if (!reaction || reaction.id === seenReaction.current) return;
+    seenReaction.current = reaction.id;
+    const now = latest.current;
+    if (!now || !heard(reaction.from, now.you, muted)) return;
+    playPop();
+    setSaid((was) => again(was, reactionLine(now.players[reaction.from]?.name ?? 'The other player', reaction.reaction)));
+  }, [reaction, muted]);
 
   // One timer for the reminder, not a count on a ticking clock: browsers slow those down in a background tab.
   const key = state ? turnKey(state) : '';
