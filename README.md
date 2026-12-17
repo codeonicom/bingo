@@ -10,7 +10,7 @@ Play it at [bingo.codeoni.com](https://bingo.codeoni.com). More about it on [cod
 - You take turns calling a number. A called number is marked on both boards.
 - Every row, column or diagonal you complete crosses out a letter of BINGO.
 - Cross out all five letters first and you win. If one call finishes both players, it is a draw.
-- No friend around? Play against the computer. That game runs entirely in your browser.
+- No friend around? Play against the computer. That game runs entirely in your browser. When it ends, you can challenge a friend to a game of their own.
 - A turn lasts 30 seconds. If it runs out, a number is called for you. Three of those in a row and you lose the game.
 
 The game itself is not tied to 5: the board is as wide as the word is long, from 4 to 8 letters. The app only offers BINGO for now.

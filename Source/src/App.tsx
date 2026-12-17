@@ -17,6 +17,8 @@ const CODEONI_URL = 'https://codeoni.com/projects/bingo';
 
 export function App() {
   const [screen, setScreen] = useState(() => screenFor(location.pathname));
+  // The name a player used in the computer game that made a room, kept for that room only.
+  const [startedAs, setStartedAs] = useState<{ code: string; name: string } | null>(null);
 
   useEffect(() => {
     // Back and forward, and the links inside the app (Link.tsx), all arrive here.
@@ -26,9 +28,10 @@ export function App() {
   }, []);
 
   /** A room code, 'solo', or null for the first screen. */
-  function open(next: string | null) {
+  function open(next: string | null, name?: string) {
     const target: Screen = next === 'solo' ? { kind: 'solo' } : next ? { kind: 'room', code: next } : { kind: 'home' };
     history.pushState(null, '', addressOf(target));
+    setStartedAs(next && name ? { code: next, name } : null);
     setScreen(target);
   }
 
@@ -49,9 +52,9 @@ export function App() {
       </header>
       <main>
         {screen.kind === 'solo' ? (
-          <SoloScreen onLeave={() => open(null)} />
+          <SoloScreen onLeave={() => open(null)} onOpen={open} />
         ) : screen.kind === 'room' ? (
-          <RoomScreen key={screen.code} code={screen.code} onLeave={() => open(null)} />
+          <RoomScreen key={screen.code} code={screen.code} startedAs={startedAs?.code === screen.code ? startedAs.name : undefined} onLeave={() => open(null)} />
         ) : screen.kind === 'me' ? (
           <MyGames />
         ) : screen.kind === 'player' ? (

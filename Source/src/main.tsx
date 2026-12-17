@@ -6,6 +6,9 @@ import { App } from './App';
 import { reportVisit } from './report';
 
 reportVisit();
+// An invite's page arrives with the invite as its title (worker/preview.ts), for chat apps. A player's tab says Bingo.
+document.title = 'Bingo';
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

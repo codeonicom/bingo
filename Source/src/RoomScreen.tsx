@@ -12,12 +12,14 @@ import { accountsAddress, fullAccount, noticeKind } from './account';
 import { playerLabel } from './labels';
 import { myName, rememberName } from './me';
 import { PlaceBoard } from './PlaceBoard';
+import { startRoom } from './startRoom';
 import { type Connection, useRoom } from './useRoom';
 import { useSoloRoom } from './useSoloRoom';
 import { useAccount } from './WhoAmI';
 
-export function RoomScreen({ code, onLeave }: { code: string; onLeave: () => void }) {
-  const [name, setName] = useState(myName);
+/** `startedAs` is the name the player used in the computer game that made this room: they made it, so they are not asked again. */
+export function RoomScreen({ code, startedAs, onLeave }: { code: string; startedAs?: string; onLeave: () => void }) {
+  const [name, setName] = useState(() => myName() || startedAs || '');
   const { known, looked } = useAccount();
   // The name a game was joined under stays for this screen: a later change in what we know about the
   // account must not restart the connection or swap the live game for the name question.
@@ -34,15 +36,27 @@ export function RoomScreen({ code, onLeave }: { code: string; onLeave: () => voi
 }
 
 /** A game against the computer. It needs no room on the server. */
-export function SoloScreen({ onLeave }: { onLeave: () => void }) {
+export function SoloScreen({ onLeave, onOpen }: { onLeave: () => void; onOpen: (code: string, startedAs: string) => void }) {
   // Never waits on the CodeOni Passport: a name already known may be used, the stored name otherwise.
   const { known } = useAccount();
-  return <Solo name={fullAccount(known)?.name ?? (myName() || 'Player')} onLeave={onLeave} />;
+  return <Solo name={fullAccount(known)?.name ?? (myName() || 'Player')} onLeave={onLeave} onOpen={onOpen} />;
 }
 
-function Solo({ name, onLeave }: { name: string; onLeave: () => void }) {
+function Solo({ name, onLeave, onOpen }: { name: string; onLeave: () => void; onOpen: (code: string, startedAs: string) => void }) {
   const room = useSoloRoom(name);
-  return <Room room={room} code="" onLeave={onLeave} />;
+  const [starting, setStarting] = useState(false);
+  const [problem, setProblem] = useState('');
+  async function start() {
+    setStarting(true);
+    setProblem('');
+    try {
+      onOpen(await startRoom({ fill: 'random', starts: 'random' }), name);
+    } catch (error) {
+      setProblem((error as Error).message);
+      setStarting(false);
+    }
+  }
+  return <Room room={room} code="" onLeave={onLeave} challenge={{ start, starting, problem }} />;
 }
 
 function Online({ code, name, onLeave }: { code: string; name: string; onLeave: () => void }) {
@@ -76,7 +90,10 @@ const CONNECTION_PROBLEMS: Partial<Record<Connection, string>> = {
   gone: 'There is no game with this code. It may have ended.'
 };
 
-function Room({ room, code, onLeave }: { room: ReturnType<typeof useRoom>; code: string; onLeave: () => void }) {
+/** Only a game against the computer can be turned into a game against a friend. */
+type Challenge = { start: () => void; starting: boolean; problem: string };
+
+function Room({ room, code, onLeave, challenge }: { room: ReturnType<typeof useRoom>; code: string; onLeave: () => void; challenge?: Challenge }) {
   const { state, connection, problem, clockAhead, send, banned, recordingExpected } = room;
 
   const stopped = CONNECTION_PROBLEMS[connection];
@@ -158,7 +175,7 @@ function Room({ room, code, onLeave }: { room: ReturnType<typeof useRoom>; code:
 
       {state.phase === 'finished' && state.board && (
         <>
-          <Result state={state} onRematch={() => send({ type: 'rematch' })} />
+          <Result state={state} onRematch={() => send({ type: 'rematch' })} challenge={challenge} />
           {state.result?.winner === state.you && <Fireworks key={state.round} />}
           <div className="sheet">
             <Calls calls={calls} theirName={theirName} />
@@ -288,7 +305,7 @@ function Turn({ state, clockAhead, theirName }: { state: RoomState; clockAhead: 
   );
 }
 
-function Result({ state, onRematch }: { state: RoomState; onRematch: () => void }) {
+function Result({ state, onRematch, challenge }: { state: RoomState; onRematch: () => void; challenge?: Challenge }) {
   const result = state.result!;
   const me = state.players[state.you]!;
   const them = state.players[state.you === 0 ? 1 : 0];
@@ -307,11 +324,21 @@ function Result({ state, onRematch }: { state: RoomState; onRematch: () => void 
       <h2>{headline}</h2>
       <p>{detail}</p>
       <div className="actions">
-        <button className="button primary" onClick={onRematch} disabled={me.wantsRematch}>
+        <button className="button primary" onClick={onRematch} disabled={me.wantsRematch || challenge?.starting}>
           {me.wantsRematch ? <>Waiting for {theirName}…</> : 'Play again'}
         </button>
+        {challenge && (
+          <button className="button" onClick={challenge.start} disabled={challenge.starting}>
+            {challenge.starting ? 'Starting…' : 'Challenge a friend'}
+          </button>
+        )}
         {them?.wantsRematch && !me.wantsRematch && <span className="muted">{theirName} wants to play again.</span>}
       </div>
+      {challenge?.problem && (
+        <p className="problem" role="alert">
+          {challenge.problem}
+        </p>
+      )}
     </div>
   );
 }
