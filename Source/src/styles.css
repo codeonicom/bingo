@@ -139,6 +139,11 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 .clock { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 1.4rem; line-height: 1; }
 .clock.low { animation: pulse 0.5s steps(2) infinite; }
 .clock.none { font-size: 1.05rem; font-weight: 700; }
+/* the place kept for the nudge in the turn bar: the button, "Nudged" resting, or "away", so nothing in the bar moves when it comes */
+.turn .slot { display: flex; align-items: center; justify-content: flex-end; min-height: 36px; max-width: 100%; font-size: 0.86rem; line-height: 1.15; text-align: right; }
+.turn .slot .button { padding: 8px 14px; }
+.turn .slot .button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
+.turn .slot bdi { max-width: 5em; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
 /* text for screen readers only */

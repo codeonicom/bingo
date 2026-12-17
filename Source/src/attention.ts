@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { nudgeAt, onFirstMoveClock } from '../shared/game';
 import type { RoomState } from '../shared/messages';
 import { gameStarted, otherJoined } from './joined';
-import { playJoined, playReminder, playTurn } from './sound';
+import { heard, type NudgeEvent } from './signals';
+import { playJoined, playNudge, playReminder, playTurn } from './sound';
 import type { Connection } from './useRoom';
 
 /** A room that does not send the start of the turn gets its reminder this long before the turn runs out, as when every turn had 30 seconds; a first move (15 seconds, so no time to waste) a little later. */
@@ -47,8 +48,8 @@ export function reminderAt(state: RoomState, solo = false): number | null {
 }
 
 /** The tab's title while it is in the background. */
-export function titleFor(state: RoomState): string {
-  return myMove(state) ? 'Your turn - Bingo' : 'Bingo';
+export function titleFor(state: RoomState, nudged = false): string {
+  return myMove(state) ? (nudged ? 'You were nudged - Bingo' : 'Your turn - Bingo') : 'Bingo';
 }
 
 /** What a screen reader is told when the state changes. `before` is the state seen before, if any; `reminded` is true once the reminder has come, and `leftMs` is the time then left. */
@@ -78,17 +79,23 @@ export function announcement(before: RoomState | null, state: RoomState, reminde
  * `ping` grows by one for each signal, so the screen can restart an animation by key. `reminded` is
  * true from the reminder until the turn ends. `said` is what a screen reader should hear.
  * `turnSound` is off against the computer, which answers in a second. `connection` makes the first state after a reconnect count as the first.
+ * `nudge` is the latest nudge the room sent (once each, by its number): from the other player, and unless `muted`, it sounds,
+ * adds one to `shake`, sets `nudged` until the turn ends, and is said. The tab's title says it in the background.
  */
-export function useAttention(state: RoomState | null, clockAhead: number, options: { turnSound: boolean; solo?: boolean; connection?: Connection }) {
-  const { turnSound, solo = false, connection = 'open' } = options;
+export function useAttention(state: RoomState | null, clockAhead: number, options: { turnSound: boolean; solo?: boolean; connection?: Connection; nudge?: NudgeEvent | null; muted?: boolean }) {
+  const { turnSound, solo = false, connection = 'open', nudge = null, muted = false } = options;
   const [ping, setPing] = useState(0);
   const [remindedKey, setRemindedKey] = useState('');
   const [said, setSaid] = useState('');
+  const [nudgedKey, setNudgedKey] = useState('');
+  const [shake, setShake] = useState(0);
   // Kept between effects. Strict mode runs an effect twice for the same state, so the state last handled is remembered.
   const handled = useRef<RoomState | null>(null);
   const before = useRef<RoomState | null>(null);
   const latest = useRef<RoomState | null>(null);
   const remindedRef = useRef('');
+  const nudgedRef = useRef('');
+  const seenNudge = useRef(nudge?.id ?? 0);
   const ahead = useRef(0);
 
   useEffect(() => {
@@ -98,7 +105,7 @@ export function useAttention(state: RoomState | null, clockAhead: number, option
   // The title is only changed while the tab is in the background, and goes back to "Bingo" when it is looked at or left.
   useEffect(() => {
     const changed = () => {
-      document.title = document.hidden && latest.current ? titleFor(latest.current) : 'Bingo';
+      document.title = document.hidden && latest.current ? titleFor(latest.current, nudgedRef.current === turnKey(latest.current)) : 'Bingo';
     };
     document.addEventListener('visibilitychange', changed);
     return () => {
@@ -126,9 +133,25 @@ export function useAttention(state: RoomState | null, clockAhead: number, option
     setSaid(announcement(previous, state, remindedRef.current === turnKey(state) && !previous?.pause, solo, state.deadline === null ? undefined : state.deadline - (Date.now() + ahead.current)));
     // The latest event wins.
     if (document.hidden) {
-      document.title = arrived ? state.players[state.you === 0 ? 1 : 0]!.name + ' joined - Bingo' : started ? 'Your game has started - Bingo' : titleFor(state);
+      document.title = arrived ? state.players[state.you === 0 ? 1 : 0]!.name + ' joined - Bingo' : started ? 'Your game has started - Bingo' : titleFor(state, nudgedRef.current === turnKey(state));
     }
   }, [state, connection, turnSound, solo]);
+
+  // A nudge from the other player, once. The state it falls in is the latest one seen.
+  useEffect(() => {
+    if (!nudge || nudge.id === seenNudge.current) return;
+    seenNudge.current = nudge.id;
+    const now = latest.current;
+    if (!now || !myMove(now) || !heard(nudge.from, now.you, muted)) return;
+    playNudge();
+    nudgedRef.current = turnKey(now);
+    setNudgedKey(nudgedRef.current);
+    setShake((count) => count + 1);
+    // The same words twice would not be read again, so the second has a space after it.
+    const words = (now.players[nudge.from]?.name ?? 'The other player') + ' is waiting for you.';
+    setSaid((was) => (was === words ? words + '\u00a0' : words));
+    if (document.hidden) document.title = titleFor(now, true);
+  }, [nudge, muted]);
 
   // One timer for the reminder, not a count on a ticking clock: browsers slow those down in a background tab.
   const key = state ? turnKey(state) : '';
@@ -150,5 +173,5 @@ export function useAttention(state: RoomState | null, clockAhead: number, option
     return () => clearTimeout(timer);
   }, [key, at, solo]);
 
-  return { ping, reminded: !!state && myMove(state) && remindedKey === key, said };
+  return { ping, reminded: !!state && myMove(state) && remindedKey === key, nudged: !!state && myMove(state) && nudgedKey === key, shake, said };
 }

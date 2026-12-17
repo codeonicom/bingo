@@ -113,6 +113,12 @@ it('puts "Your turn" in the title only on my unpaused turn', () => {
   expect(titleFor(state({ phase: 'waiting', turn: null }))).toBe('Bingo');
 });
 
+it('says in the title that I was nudged, only on my own unpaused turn', () => {
+  expect(titleFor(state(), true)).toBe('You were nudged - Bingo');
+  expect(titleFor(theirs(), true)).toBe('Bingo');
+  expect(titleFor(paused({ turn: 0 }), true)).toBe('Bingo');
+});
+
 it('says what happened in words', () => {
   expect(announcement(theirs(), after())).toBe('Your turn. Bob called 3.');
   // what is at stake is said too, as the turn bar shows it

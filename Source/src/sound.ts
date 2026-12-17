@@ -38,14 +38,15 @@ export function unlockSoundOnPress(): void {
   addEventListener('keydown', unlock);
 }
 
-/** Plays notes one after another: a pitch in hertz and how long it lasts in seconds, at a loudness from 0 to 1. Sine tones with short fades, so nothing clicks. */
-function play(notes: readonly [hertz: number, seconds: number][], loudness: number): void {
+/** Plays notes one after another: a pitch in hertz and how long it lasts in seconds, at a loudness from 0 to 1, `apart` seconds from each start to the next if that is longer. Sine tones unless told otherwise, with short fades, so nothing clicks. */
+function play(notes: readonly [hertz: number, seconds: number][], loudness: number, wave: OscillatorType = 'sine', apart = 0): void {
   if (!audio || audio.state !== 'running' || !soundOn()) return;
   const FADE = 0.02;
   let at = audio.currentTime;
   for (const [hertz, seconds] of notes) {
     const tone = audio.createOscillator();
     const volume = audio.createGain();
+    tone.type = wave;
     tone.frequency.value = hertz;
     volume.gain.setValueAtTime(0, at);
     volume.gain.linearRampToValueAtTime(loudness, at + FADE);
@@ -54,7 +55,7 @@ function play(notes: readonly [hertz: number, seconds: number][], loudness: numb
     tone.connect(volume).connect(audio.destination);
     tone.start(at);
     tone.stop(at + seconds);
-    at += seconds;
+    at += Math.max(seconds, apart);
   }
 }
 
@@ -83,4 +84,14 @@ export function playTurn(): void {
 /** The same two notes twice, a little louder: it is still your turn. */
 export function playReminder(): void {
   play([...TURN, ...TURN], 0.12);
+}
+
+/** Three sharp pings, 90 milliseconds apart: the other player is waiting. Meant to be noticed, not to hurt. */
+export function playNudge(): void {
+  play([[1200, 0.08], [1200, 0.08], [1200, 0.08]], 0.15, 'square', 0.09);
+}
+
+/** One small soft pop: a reaction has come. */
+export function playPop(): void {
+  play([[520, 0.06]], 0.05);
 }
