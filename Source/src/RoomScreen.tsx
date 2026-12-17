@@ -17,6 +17,7 @@ import { startRoom } from './startRoom';
 import { type Connection, useRoom } from './useRoom';
 import { useSoloRoom } from './useSoloRoom';
 import { useAccount } from './WhoAmI';
+import { Word } from './Word';
 
 /** `startedAs` is the name the player used in the computer game that made this room: they made it, so they are not asked again. */
 export function RoomScreen({ code, startedAs, onLeave }: { code: string; startedAs?: string; onLeave: () => void }) {
@@ -224,13 +225,7 @@ function Score({ word, name, score, active, theirs }: { word: string; name: Reac
   return (
     <div className={'score' + (active ? ' active' : '') + (theirs ? ' theirs' : '')}>
       <span className="who">{name}</span>
-      <span className="word" aria-label={Math.min(score, word.length) + ' of ' + word.length + ' lines'}>
-        {[...word].map((letter, index) => (
-          <span key={index} className={index < score ? 'crossed' : ''} aria-hidden="true">
-            {letter}
-          </span>
-        ))}
-      </span>
+      <Word word={word} crossed={score} theirs={theirs} label={Math.min(score, word.length) + ' of ' + word.length + ' lines'} />
     </div>
   );
 }
