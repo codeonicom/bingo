@@ -103,6 +103,22 @@ It gets the pulse, the 15-second reminder with its sound, the title and the Soun
 - **Messages:** outgoing ones are free, 20 incoming count as one request. A reaction every 2 seconds for an hour is 90 requests, and keeps the room awake for about 450 of the 13,000 GB-seconds in the free daily allowance.
 - **Flooding:** dropped messages still wake the room, as any message does today. Only the two seated players can send them. A limit on all messages belongs with the lobby.
 
+## As built: what changed since this plan was written
+
+Pull request 1 is live. First moves, missed turns, pause and give up (`2026-12-17-bingo-fair-play.md`) came in between. Where this section and the rest differ, this section holds. Pull requests 2, 3 and 4 are built together on `features/nudges-and-taunts`.
+
+| Point | Now |
+|---|---|
+| First moves | 15 seconds with a 30-second or 1-minute clock. "No limit" has no clock at all, so none for a first move either: a game can be played over a day |
+| Missed turns | The second miss in a game loses it, with 30 or 60 seconds. Cannot happen with no limit |
+| Pause | Refused with no limit ("This game has no clock to pause."), and the button is not shown |
+| Give up | As now, with any clock |
+| Start of a turn | `turnStartedAt` on the game, sent in the state. After a pause it is moved on, so the time already used still counts. A room saved without it: the deadline minus the length of the turn |
+| Reminder and nudge | 15 seconds after the start of a turn; 7 seconds into a 15-second first move |
+| Nudge while paused | Refused |
+| Where a nudge shows | The button sits in the turn bar, which keeps its height |
+| Questions at the end | Both as recommended: a no-limit game can simply be left, and there is no typed chat |
+
 ## Tasks
 
 Four pull requests, each live on its own. Branches: `features/turn-signal`, `features/turn-clock-setting`, `features/nudge`, `features/reactions`. Write the tests first. Before each merge: `npm test`, `npm run build`, `node tests/room.live.mjs`, and one game by hand in two browsers.
