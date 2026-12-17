@@ -16,7 +16,8 @@ const COMPUTER = 1;
 const THINKING = [700, 1300];
 
 function start(name: string): Game {
-  const game = newGame('solo', { word: 'BINGO', fill: 'random', starts: 'random' });
+  // 30 seconds, always: the timer below would fire again and again with no deadline.
+  const game = newGame('solo', { word: 'BINGO', fill: 'random', starts: 'random', turnSeconds: 30 });
   game.solo = true; // before the players join: the first turn has no 15-second limit
   join(game, 'me', name, Date.now());
   join(game, 'computer', 'Computer', Date.now());

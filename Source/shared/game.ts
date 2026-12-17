@@ -15,6 +15,9 @@ export type Starts = 'creator' | 'opponent' | 'random';
 /** A player's own first move of a round, against another person. If it does not come the game is called off. */
 export const FIRST_MOVE_SECONDS = 15;
 export const TURN_SECONDS = 30;
+/** A player can nudge the other this long into their turn, or this long into a first move on the 15-second clock. */
+export const NUDGE_AFTER_SECONDS = 15;
+export const FIRST_MOVE_NUDGE_AFTER_SECONDS = 7;
 /** This many turns lost to the clock in one round (not in a row) give the game to the other player. */
 export const TIMEOUTS_TO_FORFEIT = 2;
 /** A pause ends by itself after this long. */
@@ -23,10 +26,14 @@ export const PAUSE_SECONDS = 120;
 export const RESUME_AT_LEAST_MS = 5000;
 export const NAME_MAX_LENGTH = 200;
 
+/** How long a turn lasts. 0 is no limit, and not null, so that a missing value can be told from it. */
+export type TurnSeconds = 30 | 60 | 0;
+
 export interface Settings {
   word: string;
   fill: Fill;
   starts: Starts;
+  turnSeconds: TurnSeconds;
 }
 
 export type AccountKind = 'guest' | 'full';
@@ -78,7 +85,7 @@ export interface Game {
   turn: Seat;
   /** Who had the first turn of this round, so the next round can give it to the other player. */
   firstTurn: Seat;
-  /** When the current turn runs out, in milliseconds since 1970. While the game is paused, when the pause ends. */
+  /** When the current turn runs out, in milliseconds since 1970. While the game is paused, when the pause ends. Null with no limit. */
   deadline: number | null;
   result: Result | null;
   round: number;
@@ -88,6 +95,10 @@ export interface Game {
   pause?: { by: Seat; left: number } | null;
   /** A game against the computer: nobody is waiting, so a first move has no 15-second limit. */
   solo?: boolean;
+  /** How long a turn lasts. Optional so a room saved earlier still reads; a missing one reads as 30. */
+  turnSeconds?: TurnSeconds;
+  /** When the current turn began, in milliseconds since 1970 (see turnStart for a room saved without it). Null when no turn is running. */
+  turnStartedAt?: number | null;
 }
 
 /** Checks what a browser sent when asking for a room, and fills in what it left out. */
@@ -99,7 +110,9 @@ export function readSettings(input: unknown): Settings | null {
   const starts = given.starts ?? 'random';
   if (fill !== 'random' && fill !== 'manual') return null;
   if (starts !== 'creator' && starts !== 'opponent' && starts !== 'random') return null;
-  return { word, fill, starts };
+  const turnSeconds = given.turnSeconds === undefined ? TURN_SECONDS : given.turnSeconds; // not ??, which would turn null into 30
+  if (turnSeconds !== 30 && turnSeconds !== 60 && turnSeconds !== 0) return null;
+  return { word, fill, starts, turnSeconds };
 }
 
 export function newGame(code: string, settings: Settings): Game {
@@ -109,6 +122,7 @@ export function newGame(code: string, settings: Settings): Game {
     n: settings.word.length,
     fill: settings.fill,
     starts: settings.starts,
+    turnSeconds: settings.turnSeconds,
     players: [null, null],
     phase: 'waiting',
     called: [],
@@ -135,9 +149,37 @@ function hasMoved(game: Game, seat: Seat): boolean {
   return (game.calledBy ?? []).includes(seat); // a room saved before this list existed has none
 }
 
-/** How long the player to move has: 15 seconds for a first move against a person, otherwise 30. */
-function turnMs(game: Game): number {
-  return (!game.solo && !hasMoved(game, game.turn) ? FIRST_MOVE_SECONDS : TURN_SECONDS) * 1000;
+/**
+ * Whether the player to move is on the 15-second clock of a first move: against a person, before their first
+ * call, and with a clock at all. Takes what a browser is told as well as a Game.
+ */
+export function onFirstMoveClock(game: { turn: Seat | null; calledBy?: readonly Seat[]; solo?: boolean; turnSeconds?: TurnSeconds }): boolean {
+  return !game.solo && game.turnSeconds !== 0 && game.turn !== null && !(game.calledBy ?? []).includes(game.turn);
+}
+
+/** How long the player to move has, or null with no limit. */
+function turnMs(game: Game): number | null {
+  const seconds = game.turnSeconds ?? TURN_SECONDS;
+  return seconds === 0 ? null : (onFirstMoveClock(game) ? FIRST_MOVE_SECONDS : seconds) * 1000;
+}
+
+/** Starts a turn: the deadline (none with no limit) and the start time are set together. */
+function beginTurn(game: Game, now: number): void {
+  const length = turnMs(game);
+  game.deadline = length === null ? null : now + length;
+  game.turnStartedAt = now;
+}
+
+/** When the current turn began. A room saved without it works it out from the deadline; null when that cannot be done (a paused one). */
+export function turnStart(game: Game): number | null {
+  if (game.turnStartedAt !== undefined) return game.turnStartedAt;
+  const length = turnMs(game);
+  return game.phase === 'playing' && !game.pause && game.deadline !== null && length !== null ? game.deadline - length : null;
+}
+
+/** When a nudge becomes possible in a turn that began at `turnStartedAt`, by the same clock. */
+export function nudgeAt(turnStartedAt: number, firstMoveClock: boolean): number {
+  return turnStartedAt + (firstMoveClock ? FIRST_MOVE_NUDGE_AFTER_SECONDS : NUDGE_AFTER_SECONDS) * 1000;
 }
 
 /** Starts the round once both players are here and both boards are filled. */
@@ -154,7 +196,7 @@ function startWhenReady(game: Game, now: number, random: Random): void {
   }
   game.turn = game.firstTurn;
   game.phase = 'playing';
-  game.deadline = now + turnMs(game);
+  beginTurn(game, now);
 }
 
 /**
@@ -256,13 +298,14 @@ function markAndMoveOn(game: Game, number: number, now: number): void {
     return;
   }
   game.turn = otherSeat(game.turn);
-  game.deadline = now + turnMs(game);
+  beginTurn(game, now);
 }
 
 function finish(game: Game, result: Result): void {
   game.phase = 'finished';
   game.result = result;
   game.deadline = null;
+  game.turnStartedAt = null;
   game.pause = null;
 }
 
@@ -280,12 +323,14 @@ export function call(game: Game, seat: Seat, number: unknown, now: number): stri
 /** Ends a pause: the turn goes on with the time that was left, and at least 5 seconds. */
 function endPause(game: Game, now: number): void {
   game.deadline = now + Math.max(game.pause!.left, RESUME_AT_LEAST_MS);
+  game.turnStartedAt = game.deadline - turnMs(game)!; // the time already used still counts; a pause needs a clock
   game.pause = null;
 }
 
 /** A player stops the clock for up to 2 minutes, once a round, on either player's turn. */
 export function pause(game: Game, seat: Seat, now: number): string | null {
   if (game.phase !== 'playing') return 'The game is not being played right now.';
+  if ((game.turnSeconds ?? TURN_SECONDS) === 0) return 'This game has no clock to pause.';
   if (!hasMoved(game, 0) || !hasMoved(game, 1)) return 'You can pause once you have both made a move.';
   if (game.pause) return 'The game is already paused.';
   const player = game.players[seat]!;
@@ -403,6 +448,8 @@ export function stateFor(game: Game, seat: Seat, connected: readonly [boolean, b
     calledBy: game.calledBy ?? [],
     turn: game.phase === 'playing' ? game.turn : null,
     deadline: game.deadline,
+    turnSeconds: game.turnSeconds ?? TURN_SECONDS,
+    turnStartedAt: turnStart(game),
     now,
     result: game.result,
     pause: game.pause ? { by: game.pause.by } : null,

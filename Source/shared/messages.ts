@@ -1,6 +1,7 @@
 // What the browser and the room say to each other over the WebSocket. Every
 // message is JSON with a "type".
-import type { AccountKind, Fill, Result, Seat } from './game';
+import type { AccountKind, Fill, Result, Seat, TurnSeconds } from './game';
+import type { ReactionId } from './reactions';
 import type { Board } from './rules';
 
 /** From the browser to the room. */
@@ -13,10 +14,19 @@ export type ClientMessage =
   | { type: 'pause' }
   | { type: 'resume' }
   | { type: 'more-time' }
-  | { type: 'give-up'; callOff?: boolean };
+  | { type: 'give-up'; callOff?: boolean }
+  // Neither is stored or changes the game; the room checks the limits and may drop them (worker/signals.ts).
+  | { type: 'nudge' }
+  | { type: 'reaction'; id: ReactionId };
 
 /** From the room to the browser. */
-export type ServerMessage = { type: 'state'; state: RoomState } | { type: 'error'; message: string };
+export type ServerMessage =
+  | { type: 'state'; state: RoomState }
+  | { type: 'error'; message: string }
+  // Sent to both players. nextAt is when the next nudge to this player can be sent, by the room's clock.
+  | { type: 'nudge'; from: Seat; nextAt: number }
+  // Sent to both players, only when it was passed on.
+  | { type: 'reaction'; from: Seat; id: ReactionId };
 
 /**
  * The whole game as one player may see it. The room sends this again after
@@ -44,6 +54,10 @@ export interface RoomState {
   turn: Seat | null;
   /** When the turn runs out, by the room's clock. */
   deadline: number | null;
+  /** How long a turn lasts; 0 is no limit, and then `deadline` is always null. */
+  turnSeconds: TurnSeconds;
+  /** When the current turn began, by the room's clock. Null when no turn is running, and while a room saved without it is paused. */
+  turnStartedAt: number | null;
   /** The room's clock when this was sent, so the browser can correct for its own being off. */
   now: number;
   result: Result | null;

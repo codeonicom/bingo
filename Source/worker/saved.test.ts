@@ -3,7 +3,7 @@ import { join, newGame } from '../shared/game';
 import type { GameRecord } from './record';
 import { DAY, keepRecord, mayDelete, newSaved, nextAlarmAt, queueRecord, readSaved, recordFailed, recordWritten, RETRY_FIRST_MS, RETRY_MAX_MS, type Saved } from './saved';
 
-const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'random' });
+const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'random', turnSeconds: 30 });
 
 describe('saved room', () => {
   it('gives a new room a random id', () => {
@@ -25,7 +25,7 @@ describe('saved room', () => {
     expect(read.saved.game).toEqual(game);
   });
 
-  const at = (overrides: Partial<Saved> = {}): Saved => ({ ...newSaved(newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'random' }), 'https://bingo.codeoni.com', 0), ...overrides });
+  const at = (overrides: Partial<Saved> = {}): Saved => ({ ...newSaved(newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'random', turnSeconds: 30 }), 'https://bingo.codeoni.com', 0), ...overrides });
   const rec = (id: string) => ({ id }) as GameRecord;
   it('wakes for the turn, a retry or the clean-up, whichever is first', () => {
     expect(nextAlarmAt(at())).toBe(DAY);
@@ -41,6 +41,17 @@ describe('saved room', () => {
     paused.game.pause = { by: 0, left: 12_000 };
     paused.game.deadline = 120_000;
     expect(nextAlarmAt(paused)).toBe(120_000);
+  });
+  it('wakes a game with no limit, which has no deadline, only for the clean-up day, or the retry when a record waits', () => {
+    const free = at({ lastActive: 1000 });
+    free.game.turnSeconds = 0;
+    free.game.phase = 'playing';
+    expect(free.game.deadline).toBeNull();
+    expect(nextAlarmAt(free)).toBe(1000 + DAY);
+    queueRecord(free, rec('a'));
+    expect(nextAlarmAt(free)).toBe(1000 + RETRY_FIRST_MS);
+    recordFailed(free, 5000);
+    expect(nextAlarmAt(free)).toBe(5000 + RETRY_FIRST_MS);
   });
   it('wakes soon for a record queued but not yet tried, and never in the past while one waits', () => {
     const s = at({ lastActive: 5 * DAY });
