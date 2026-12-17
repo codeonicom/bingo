@@ -149,7 +149,8 @@ export class Room extends DurableObject<Env> {
    */
   private signal(game: Game, from: Seat, socket: WebSocket, message: Extract<ClientMessage, { type: 'nudge' | 'reaction' }>, now: number): void {
     const to: Seat = from === 0 ? 1 : 0;
-    const target = this.ctx.getWebSockets().find((other) => this.seatOf(other) === to);
+    // Only an open socket: one that a newer connection has just replaced stays in the list for a moment while it closes.
+    const target = this.ctx.getWebSockets().find((other) => this.seatOf(other) === to && other.readyState === WebSocket.OPEN);
     if (message.type === 'nudge') {
       if (!target) return this.send(socket, { type: 'error', message: 'The other player is away.' });
       const result = nudge(game, from, target.deserializeAttachment() as SocketNote, now);
