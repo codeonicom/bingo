@@ -5,6 +5,7 @@
 // be reached, the game goes ahead and simply is not recorded. A ticket is kept in memory only,
 // never in storage, the address or a log.
 
+import { NAME_MAX_LENGTH } from '../shared/game';
 import type { ClientMessage } from '../shared/messages';
 
 export interface TicketAccount {
@@ -109,8 +110,8 @@ export function forgetTickets(): void {
   inFlight = null;
 }
 
-/** The name the CodeOni Passport will give a guest for what was typed (it trims, caps at 20, defaults to Player). */
-const cleanName = (name: string) => name.trim().slice(0, 20) || 'Player';
+/** The name the CodeOni Passport will give a guest for what was typed (it trims, caps the length, defaults to Player). */
+const cleanName = (name: string) => name.trim().slice(0, NAME_MAX_LENGTH) || 'Player';
 
 function reusable(create: boolean, name: string | undefined, now: number): Known | undefined {
   if (!cache) return undefined;
