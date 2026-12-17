@@ -9,6 +9,7 @@ import type { ClientMessage, RoomState } from '../shared/messages';
 import { Board, type Call } from './Board';
 import { Fireworks } from './Fireworks';
 import { accountsAddress, fullAccount, noticeKind } from './account';
+import { useAttention } from './attention';
 import { clockText, playerLabel } from './labels';
 import { myName, rememberName } from './me';
 import { PlaceBoard } from './PlaceBoard';
@@ -97,6 +98,8 @@ type Challenge = { start: () => void; starting: boolean; problem: string };
 
 function Room({ room, code, onLeave, challenge }: { room: ReturnType<typeof useRoom>; code: string; onLeave: () => void; challenge?: Challenge }) {
   const { state, connection, problem, clockAhead, send, banned, recordingExpected } = room;
+  // No turn sound against the computer: it answers in a second, so it would chirp all game.
+  const attention = useAttention(state, clockAhead, { turnSound: !challenge, solo: !!challenge, connection });
 
   const stopped = CONNECTION_PROBLEMS[connection];
   if (stopped) {
@@ -120,6 +123,9 @@ function Room({ room, code, onLeave, challenge }: { room: ReturnType<typeof useR
 
   return (
     <div className="room">
+      <p className="hidden" role="status">
+        {attention.said}
+      </p>
       {connection === 'lost' && (
         <p className="banner" role="status">
           Connection lost. Trying again…
@@ -161,8 +167,10 @@ function Room({ room, code, onLeave, challenge }: { room: ReturnType<typeof useR
 
       {state.phase === 'playing' && state.board && (
         <>
-          <Turn state={state} clockAhead={clockAhead} theirName={theirName} solo={!!challenge} send={send} />
-          <div className={'sheet' + (state.pause ? ' rest' : '')}>
+          <Turn state={state} clockAhead={clockAhead} theirName={theirName} solo={!!challenge} reminded={attention.reminded} send={send} />
+          <div className={'sheet' + (state.pause ? ' rest' : '') + (state.turn === state.you && !state.pause ? ' yours' : '')}>
+            {/* One short pulse for each signal; a new key starts it again without touching the board. */}
+            {attention.ping > 0 && <span key={attention.ping} className="ping" aria-hidden="true" />}
             <Calls calls={calls} theirName={theirName} />
             <Board
               n={state.n}
@@ -286,9 +294,10 @@ function Invite({ code }: { code: string }) {
 /**
  * Whose turn it is and how long is left, counted down by this device from the room's deadline. It says what is at
  * stake (a first move that does not come calls the game off; a second missed turn loses) and, while the game is
- * paused, who paused it and what each player can do. Only the words are a status: the clock ticks every second.
+ * paused, who paused it and what each player can do. It is not a status: the clock ticks every second, and what
+ * a screen reader hears is said in the hidden status at the top of the room. After the reminder it says "Still your turn."
  */
-function Turn({ state, clockAhead, theirName, solo, send }: { state: RoomState; clockAhead: number; theirName: string; solo: boolean; send: (message: ClientMessage) => void }) {
+function Turn({ state, clockAhead, theirName, solo, reminded, send }: { state: RoomState; clockAhead: number; theirName: string; solo: boolean; reminded: boolean; send: (message: ClientMessage) => void }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 250);
@@ -302,13 +311,27 @@ function Turn({ state, clockAhead, theirName, solo, send }: { state: RoomState; 
   const other: Seat = state.you === 0 ? 1 : 0;
   const name = <bdi>{theirName}</bdi>;
 
+  // Focus goes with the buttons: to Resume when the pause starts, and back to the bar when it ends and Resume goes away.
+  const bar = useRef<HTMLDivElement>(null);
+  const action = useRef<HTMLButtonElement>(null);
+  const paused = !!state.pause;
+  const wasPaused = useRef(paused);
+  useEffect(() => {
+    if (paused === wasPaused.current) return;
+    wasPaused.current = paused;
+    const focused = document.activeElement;
+    const lost = !focused || focused === document.body || (focused as HTMLButtonElement).disabled;
+    if (paused && state.pause!.by === state.you) action.current?.focus();
+    else if (!paused && lost) bar.current?.focus();
+  }, [paused, state.pause, state.you]);
+
   let words: ReactNode;
   if (state.pause) {
     words = <strong>{state.pause.by === state.you ? 'You' : name} paused the game.</strong>;
   } else if (mine) {
     words = (
       <>
-        <strong>Your turn.</strong>{' '}
+        <strong>{reminded ? 'Still your turn.' : 'Your turn.'}</strong>{' '}
         {!solo && !moved(state.you)
           ? 'Make your first move, or the game is called off.'
           : (state.players[state.you]!.missed ?? 0) > 0
@@ -329,19 +352,19 @@ function Turn({ state, clockAhead, theirName, solo, send }: { state: RoomState; 
   }
 
   return (
-    <div className={'turn' + (mine && !state.pause ? ' mine' : '')}>
-      <span role="status">{words}</span>
+    <div className={'turn' + (mine && !state.pause ? ' mine' : '')} ref={bar} tabIndex={-1}>
+      <span className="words">{words}</span>
       <span className={'clock' + (!state.pause && seconds <= 5 ? ' low' : '')} aria-label={seconds + ' seconds left'}>
         {clockText(seconds)}
       </span>
       {state.pause && (
         <div className="actions">
           {state.pause.by === state.you ? (
-            <button className="button primary" onClick={() => send({ type: 'resume' })}>
+            <button className="button primary" ref={action} onClick={() => send({ type: 'resume' })}>
               Resume
             </button>
           ) : (
-            <button className="button" onClick={() => send({ type: 'more-time' })}>
+            <button className="button" ref={action} onClick={() => send({ type: 'more-time' })}>
               Give more time
             </button>
           )}
@@ -378,7 +401,7 @@ function Controls({ state, solo, send }: { state: RoomState; solo: boolean; send
         <button className="button" ref={giveUp} onClick={() => setAsking(true)}>
           Give up
         </button>
-        {!solo && <SoundButton />}
+        <SoundButton />
       </div>
       {asking && (
         <div className="card ask" role="group" aria-labelledby="ask" onKeyDown={(event) => event.key === 'Escape' && close()}>
