@@ -8,3 +8,9 @@ export function playerLabel(player: { name: string; account: { kind: 'guest' | '
   // A signed-in player can have no username yet; the name alone then.
   return account.handle ? name + ' @' + account.handle : name;
 }
+
+/** A time left on a clock: 1:32 from a minute up, 27s below it. */
+export function clockText(seconds: number): string {
+  if (seconds < 60) return seconds + 's';
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+}

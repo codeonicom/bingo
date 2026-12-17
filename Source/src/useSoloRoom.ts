@@ -5,7 +5,7 @@
 // difference. Nothing is kept after the page closes; when a game ends it is reported once so it counts in the player's stats.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { computerPick } from '../shared/computer';
-import { type Game, call, join, newGame, rematch, stateFor, turnTimedOut } from '../shared/game';
+import { type Game, call, giveUp, join, moreTime, newGame, pause, rematch, resume, stateFor, turnTimedOut } from '../shared/game';
 import type { ClientMessage, RoomState } from '../shared/messages';
 import { computerReportFor, newGameId, reportComputerGame } from './report';
 import type { Connection } from './useRoom';
@@ -17,6 +17,7 @@ const THINKING = [700, 1300];
 
 function start(name: string): Game {
   const game = newGame('solo', { word: 'BINGO', fill: 'random', starts: 'random' });
+  game.solo = true; // before the players join: the first turn has no 15-second limit
   join(game, 'me', name, Date.now());
   join(game, 'computer', 'Computer', Date.now());
   return game;
@@ -34,10 +35,10 @@ export function useSoloRoom(name: string) {
   const [state, setState] = useState(view);
   const [problem, setProblem] = useState('');
 
-  // Whenever the game changes: the computer's move, or the end of the player's 30 seconds.
+  // Whenever the game changes: the computer's move, or the end of the clock (a turn, or a pause: the deadline is then the pause's end).
   useEffect(() => {
     if (state.phase !== 'playing') return;
-    const computersTurn = state.turn === COMPUTER;
+    const computersTurn = state.turn === COMPUTER && !state.pause; // the computer waits out a pause
     const wait = computersTurn ? THINKING[0] + Math.random() * (THINKING[1] - THINKING[0]) : state.deadline! - Date.now();
     const timer = setTimeout(() => {
       if (computersTurn) call(game, COMPUTER, computerPick(game.players[COMPUTER]!.board!, game.called, game.n), Date.now());
@@ -50,13 +51,18 @@ export function useSoloRoom(name: string) {
   useEffect(() => {
     if (state.phase !== 'finished' || round.current.reported) return;
     round.current.reported = true;
+    if (state.result?.reason === 'abandoned') return; // called off: nothing to count
     void reportComputerGame(computerReportFor(game, newGameId(), round.current.startedAt), name);
-  }, [state.phase, game, name]);
+  }, [state.phase, state.result, game, name]);
 
   const send = useCallback(
     (message: ClientMessage) => {
       let refused: string | null = null;
       if (message.type === 'call') refused = call(game, ME, message.number, Date.now());
+      if (message.type === 'pause') refused = pause(game, ME, Date.now());
+      if (message.type === 'resume') refused = resume(game, ME, Date.now());
+      if (message.type === 'more-time') refused = moreTime(game, ME, Date.now());
+      if (message.type === 'give-up') refused = giveUp(game, ME, message.callOff);
       if (message.type === 'rematch') {
         rematch(game, COMPUTER, Date.now()); // the computer is always up for another game
         refused = rematch(game, ME, Date.now());

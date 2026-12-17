@@ -2,6 +2,7 @@
 import { type FormEvent, useState } from 'react';
 import { type Fill, NAME_MAX_LENGTH, type Starts } from '../shared/game';
 import { fullAccount } from './account';
+import { GamesInProgress } from './GamesInProgress';
 import { myName, rememberName } from './me';
 import { startRoom } from './startRoom';
 import { useAccount } from './WhoAmI';
@@ -46,6 +47,8 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
           complete crosses out a letter of BINGO. Cross out all five first and you win.
         </p>
       </section>
+
+      <GamesInProgress onOpen={onOpen} />
 
       {signedIn ? (
         <p className="muted">

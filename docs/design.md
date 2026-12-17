@@ -38,7 +38,9 @@ A game with at least one account in it (a guest counts) leaves a record: when it
 - **Score:** the number of complete rows, columns and diagonals on your own board, recounted after every call.
 - **Win:** your score reaches N, one line for every letter of the word.
 - **Draw:** both players reach N on the same call.
-- **Clock:** 30 seconds a turn. If it runs out, a number is called at random for that player. Three timeouts in a row forfeit the game. Calling a number yourself clears the count.
+- **Clock:** against a person, 15 seconds for each player's own first move; if it runs out the game is called off (no winner, not counted). After that, 30 seconds a turn. If it runs out, a number is called at random for that player; a second timeout in the same round forfeits the game, and calling a number yourself does not clear the count. Against the computer there is no first-move limit.
+- **Pause:** once both players have moved, each may pause once a round, on either player's turn, for 2 minutes or until the player who paused resumes. The other player can give 2 more minutes, again and again. The turn goes on with the time it had left, at least 5 seconds. Nobody can call while it is paused.
+- **Give up:** the other player wins; before both have moved the game is called off instead. It works during a pause.
 - **Rematch:** when both players ask, a new round starts with the same settings and the other player goes first.
 - **What you can see:** your own board, both scores and the called numbers. The other board is shown when the game ends.
 

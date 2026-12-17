@@ -35,6 +35,13 @@ describe('saved room', () => {
     recordFailed(waiting, 100);
     expect(nextAlarmAt(waiting)).toBe(100 + RETRY_FIRST_MS);
   });
+  it('wakes for the end of a pause, which is the deadline while the game is paused', () => {
+    const paused = at();
+    paused.game.phase = 'playing';
+    paused.game.pause = { by: 0, left: 12_000 };
+    paused.game.deadline = 120_000;
+    expect(nextAlarmAt(paused)).toBe(120_000);
+  });
   it('wakes soon for a record queued but not yet tried, and never in the past while one waits', () => {
     const s = at({ lastActive: 5 * DAY });
     queueRecord(s, rec('a'));

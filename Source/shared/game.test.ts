@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { gameRecord } from '../worker/record';
-import { call, type Game, join, newGame, type Player, place, readSettings, rematch, stateFor, TIMEOUTS_TO_FORFEIT, TURN_SECONDS, turnTimedOut } from './game';
+import { call, FIRST_MOVE_SECONDS, type Game, giveUp, join, moreTime, newGame, PAUSE_SECONDS, type Player, pause, place, readSettings, rematch, RESUME_AT_LEAST_MS, resume, stateFor, statusFor, TIMEOUTS_TO_FORFEIT, TURN_SECONDS, turnTimedOut } from './game';
 
 const NOW = 1_000_000;
 const TURN = TURN_SECONDS * 1000;
+const FIRST = FIRST_MOVE_SECONDS * 1000;
+const PAUSE = PAUSE_SECONDS * 1000;
 const inOrder = (n: number) => Array.from({ length: n * n }, (_, index) => index + 1);
 
 /** Both players seated with boards they placed themselves, seat 0 to move. */
@@ -13,6 +15,13 @@ function started(boards: [number[], number[]] = [inOrder(5), inOrder(5).reverse(
   join(game, 'key-b', 'Bob', NOW);
   expect(place(game, 0, boards[0], NOW)).toBeNull();
   expect(place(game, 1, boards[1], NOW)).toBeNull();
+  return game;
+}
+
+/** The same game after each player has called once (seat 0, then seat 1), with seat 0 to move and a full turn. */
+function moved(): Game {
+  const game = started();
+  play(game, [1, 2]);
   return game;
 }
 
@@ -50,7 +59,7 @@ describe('joining', () => {
     expect(join(game, 'key-b', ' Bob ', NOW)).toBe(1);
     expect(game.phase).toBe('playing');
     expect(game.turn).toBe(0);
-    expect(game.deadline).toBe(NOW + TURN);
+    expect(game.deadline).toBe(NOW + FIRST);
     expect(game.players[1]!.name).toBe('Bob');
   });
 
@@ -118,7 +127,9 @@ describe('calling a number', () => {
     expect(game.called).toEqual([7]);
     expect(game.calledBy).toEqual([0]);
     expect(game.turn).toBe(1);
-    expect(game.deadline).toBe(NOW + 5000 + TURN);
+    expect(game.deadline).toBe(NOW + 5000 + FIRST); // the other player's first move
+    expect(call(game, 1, 8, NOW + 6000)).toBeNull();
+    expect(game.deadline).toBe(NOW + 6000 + TURN); // both have moved: a full turn
   });
 
   it('is refused out of turn, twice, off the board or before the game starts', () => {
@@ -174,48 +185,332 @@ describe('the end of a game', () => {
   });
 });
 
+describe('first moves', () => {
+  it('give each player 15 seconds for their own first move of the round', () => {
+    const game = started();
+    expect(game.deadline).toBe(NOW + FIRST);
+    play(game, [1]);
+    expect(game.deadline).toBe(NOW + FIRST); // seat 1's first move
+    play(game, [2]);
+    expect(game.deadline).toBe(NOW + TURN); // seat 0 has moved already
+  });
+
+  it('call the game off when the first player does not move in time, with nobody winning', () => {
+    const game = started();
+    expect(turnTimedOut(game, NOW + FIRST - 1)).toBe(false); // 14.999 s
+    expect(game.phase).toBe('playing');
+    expect(turnTimedOut(game, NOW + FIRST)).toBe(true);
+    expect(game).toMatchObject({ phase: 'finished', result: { winner: null, reason: 'abandoned' }, deadline: null, called: [] });
+    expect(game.players[0]!.timeouts).toBe(0);
+  });
+
+  it('call the game off when the second player does not move in time either', () => {
+    const game = started();
+    play(game, [1]);
+    expect(turnTimedOut(game, NOW + FIRST - 1)).toBe(false);
+    expect(turnTimedOut(game, NOW + FIRST)).toBe(true);
+    expect(game.result).toEqual({ winner: null, reason: 'abandoned' });
+    expect(game.called).toEqual([1]);
+  });
+
+  it('are not limited against the computer', () => {
+    const game = newGame('solo', { word: 'BINGO', fill: 'random', starts: 'creator' });
+    game.solo = true;
+    join(game, 'me', 'Ann', NOW);
+    join(game, 'computer', 'Computer', NOW);
+    expect(game.deadline).toBe(NOW + TURN);
+    expect(turnTimedOut(game, NOW + TURN, () => 0)).toBe(true);
+    expect(game.phase).toBe('playing');
+    expect(game.called).toEqual([1]);
+    expect(game.deadline).toBe(NOW + 2 * TURN);
+  });
+
+  it('start again with a rematch, which both players can ask for after a game is called off', () => {
+    const game = started();
+    turnTimedOut(game, NOW + FIRST);
+    expect(rematch(game, 0, NOW + 20000)).toBeNull();
+    expect(rematch(game, 1, NOW + 21000)).toBeNull();
+    expect(game).toMatchObject({ phase: 'placing', round: 2, called: [], result: null });
+    place(game, 0, inOrder(5), NOW + 22000);
+    place(game, 1, inOrder(5), NOW + 23000);
+    expect(game).toMatchObject({ phase: 'playing', turn: 1, deadline: NOW + 23000 + FIRST });
+  });
+});
+
 describe('the clock', () => {
   it('does nothing before the turn has run out', () => {
-    const game = started();
+    const game = moved();
     expect(turnTimedOut(game, NOW + TURN - 1)).toBe(false);
-    expect(game.called).toEqual([]);
+    expect(game.called).toEqual([1, 2]);
   });
 
   it('calls a number at random for a player who is too slow, and passes the turn', () => {
-    const game = started();
+    const game = moved();
     expect(turnTimedOut(game, NOW + TURN, () => 0)).toBe(true);
-    expect(game.called).toEqual([1]);
-    expect(game.calledBy).toEqual([0]); // it counts as the slow player's call
+    expect(game.called).toEqual([1, 2, 3]);
+    expect(game.calledBy).toEqual([0, 1, 0]); // it counts as the slow player's call
     expect(game.turn).toBe(1);
     expect(game.players[0]!.timeouts).toBe(1);
     expect(game.deadline).toBe(NOW + 2 * TURN);
   });
 
   it('only picks numbers that have not been called', () => {
-    const game = started();
-    play(game, [1, 2]);
+    const game = moved();
+    play(game, [3, 4]);
     turnTimedOut(game, NOW + TURN, () => 0);
-    expect(game.called).toEqual([1, 2, 3]);
+    expect(game.called).toEqual([1, 2, 3, 4, 5]);
   });
 
-  it('forgets earlier timeouts once the player makes a call themselves', () => {
-    const game = started();
+  it('does not forget a missed turn when the player calls a number themselves', () => {
+    const game = moved();
     turnTimedOut(game, NOW + TURN, () => 0); // seat 0 is slow
     play(game, [10]); // seat 1
     play(game, [11]); // seat 0 plays in time
-    expect(game.players[0]!.timeouts).toBe(0);
+    expect(game.players[0]!.timeouts).toBe(1);
   });
 
-  it('gives the game to the other player after three timeouts in a row', () => {
-    const game = started();
-    let now = NOW;
-    for (let round = 1; round <= TIMEOUTS_TO_FORFEIT; round++) {
-      now = game.deadline!;
-      turnTimedOut(game, now, () => 0); // seat 0 is slow
-      if (game.phase === 'finished') break;
-      expect(call(game, 1, 20 + round, now)).toBeNull(); // seat 1 plays in time
-    }
+  it('gives the game to the other player at the second missed turn, even with a call in between', () => {
+    expect(TIMEOUTS_TO_FORFEIT).toBe(2);
+    const game = moved();
+    turnTimedOut(game, game.deadline!, () => 0); // seat 0 is slow
+    play(game, [10]); // seat 1
+    play(game, [11]); // seat 0 plays in time
+    play(game, [12]); // seat 1
+    expect(turnTimedOut(game, game.deadline!, () => 0)).toBe(true); // seat 0 is slow again
     expect(game.result).toEqual({ winner: 1, reason: 'forfeit' });
+    expect(game.deadline).toBeNull();
+  });
+});
+
+describe('pausing', () => {
+  it('is refused until both players have made their first move, and when the game is not on', () => {
+    const game = started();
+    expect(pause(game, 0, NOW)).toBe('You can pause once you have both made a move.');
+    play(game, [1]);
+    expect(pause(game, 1, NOW)).toBe('You can pause once you have both made a move.');
+    expect(pause(game, 0, NOW)).toBe('You can pause once you have both made a move.');
+    const waiting = newGame('x', { word: 'BINGO', fill: 'random', starts: 'creator' });
+    join(waiting, 'a', 'A', NOW);
+    expect(pause(waiting, 0, NOW)).toBe('The game is not being played right now.');
+  });
+
+  it('stops the clock for 2 minutes, on either player\'s turn, and remembers what was left', () => {
+    const own = moved(); // seat 0 to move, 20 s left
+    expect(pause(own, 0, NOW + 10_000)).toBeNull();
+    expect(own.pause).toEqual({ by: 0, left: 20_000 });
+    expect(own.deadline).toBe(NOW + 10_000 + PAUSE);
+    expect(own.players[0]!.pauseUsed).toBe(true);
+
+    const theirs = moved();
+    expect(pause(theirs, 1, NOW + 5000)).toBeNull(); // seat 0 is to move
+    expect(theirs.pause).toEqual({ by: 1, left: 25_000 });
+    expect(theirs.turn).toBe(0);
+  });
+
+  it('refuses calls until it is over', () => {
+    const game = moved();
+    pause(game, 0, NOW);
+    expect(call(game, 0, 9, NOW + 1)).toBe('The game is paused.');
+    expect(call(game, 1, 9, NOW + 1)).toBe('The game is paused.');
+    expect(game.called).toEqual([1, 2]);
+  });
+
+  it('is refused while paused, and a second time by the same player, but the other player still has theirs', () => {
+    const game = moved();
+    pause(game, 0, NOW);
+    expect(pause(game, 1, NOW + 1)).toBe('The game is already paused.');
+    resume(game, 0, NOW + 2);
+    expect(pause(game, 0, NOW + 3)).toBe('You have already used your pause.');
+    expect(pause(game, 1, NOW + 3)).toBeNull();
+    expect(game.pause!.by).toBe(1);
+  });
+
+  it('ends when the player who paused resumes, with the time that was left', () => {
+    const game = moved();
+    pause(game, 0, NOW + 10_000); // 20 s left
+    expect(resume(game, 0, NOW + 50_000)).toBeNull();
+    expect(game.pause).toBeNull();
+    expect(game.deadline).toBe(NOW + 50_000 + 20_000);
+    expect(call(game, 0, 9, NOW + 51_000)).toBeNull();
+  });
+
+  it('gives at least 5 seconds after a pause', () => {
+    expect(RESUME_AT_LEAST_MS).toBe(5000);
+    const game = moved();
+    pause(game, 0, NOW + TURN - 2000); // 2 s left
+    resume(game, 0, NOW + 60_000);
+    expect(game.deadline).toBe(NOW + 65_000);
+    const late = moved();
+    pause(late, 0, NOW + TURN + 500); // after the deadline, before the alarm: nothing left
+    expect(late.pause!.left).toBe(0);
+    resume(late, 0, NOW + TURN + 600);
+    expect(late.deadline).toBe(NOW + TURN + 600 + 5000);
+  });
+
+  it('can be resumed only by the player who paused', () => {
+    const game = moved();
+    expect(resume(game, 0, NOW)).toBe('The game is not paused.');
+    pause(game, 0, NOW);
+    expect(resume(game, 1, NOW + 1)).toBe('Only the player who paused can resume.');
+    expect(game.pause).not.toBeNull();
+  });
+
+  it('can be given more time by the other player only, and again', () => {
+    const game = moved();
+    expect(moreTime(game, 1, NOW)).toBe('The game is not paused.');
+    pause(game, 0, NOW);
+    expect(moreTime(game, 0, NOW + 1)).toBe('Only the other player can give more time.');
+    expect(game.deadline).toBe(NOW + PAUSE);
+    expect(moreTime(game, 1, NOW + 60_000)).toBeNull();
+    expect(game.deadline).toBe(NOW + 60_000 + PAUSE);
+    expect(moreTime(game, 1, NOW + 61_000)).toBeNull();
+    expect(game.deadline).toBe(NOW + 61_000 + PAUSE);
+    expect(game.pause).toEqual({ by: 0, left: TURN });
+  });
+
+  it('ends by itself after the 2 minutes and the turn goes on with the time that was left', () => {
+    const game = moved();
+    pause(game, 1, NOW + 10_000); // 20 s left; it is seat 0's turn
+    expect(turnTimedOut(game, NOW + 10_000 + PAUSE - 1)).toBe(false);
+    expect(turnTimedOut(game, NOW + 10_000 + PAUSE)).toBe(true);
+    expect(game.pause).toBeNull();
+    expect(game.phase).toBe('playing');
+    expect(game.called).toEqual([1, 2]); // nothing was called for anyone
+    expect(game.players[0]!.timeouts).toBe(0);
+    expect(game.deadline).toBe(NOW + 10_000 + PAUSE + 20_000);
+  });
+
+  it('is cleared when the game ends', () => {
+    const game = moved();
+    pause(game, 0, NOW);
+    giveUp(game, 0);
+    expect(game.pause).toBeNull();
+  });
+
+  it('is once for each player in a round, and comes back with a rematch together with the missed turns', () => {
+    const game = moved();
+    game.players[1]!.timeouts = 1;
+    pause(game, 0, NOW);
+    giveUp(game, 0);
+    rematch(game, 0, NOW);
+    rematch(game, 1, NOW);
+    expect(game.players.map((player) => [player!.pauseUsed, player!.timeouts])).toEqual([[false, 0], [false, 0]]);
+    expect(game.pause).toBeNull();
+    place(game, 0, inOrder(5), NOW);
+    place(game, 1, inOrder(5), NOW);
+    play(game, [1, 2]);
+    expect(pause(game, 0, NOW)).toBeNull();
+  });
+});
+
+describe('giving up', () => {
+  it('gives the game to the other player once both have made their first move', () => {
+    const game = moved();
+    expect(giveUp(game, 0)).toBeNull();
+    expect(game).toMatchObject({ phase: 'finished', result: { winner: 1, reason: 'resign' }, deadline: null });
+    const other = moved();
+    giveUp(other, 1);
+    expect(other.result).toEqual({ winner: 0, reason: 'resign' });
+  });
+
+  it('calls the game off before that, whoever has moved', () => {
+    const first = started();
+    giveUp(first, 0);
+    expect(first.result).toEqual({ winner: null, reason: 'abandoned' });
+    const second = started();
+    play(second, [1]);
+    giveUp(second, 0); // the one who moved
+    expect(second.result).toEqual({ winner: null, reason: 'abandoned' });
+  });
+
+  it('does not turn "call it off" into a loss when the first moves have just been made', () => {
+    const late = moved();
+    expect(giveUp(late, 0, true)).toBe('The game has just started, so it was not called off.');
+    expect(late.phase).toBe('playing');
+    const early = started();
+    expect(giveUp(early, 0, true)).toBeNull();
+    expect(early.result).toEqual({ winner: null, reason: 'abandoned' });
+  });
+
+  it('works during a pause, by either player', () => {
+    const game = moved();
+    pause(game, 0, NOW);
+    expect(giveUp(game, 1)).toBeNull();
+    expect(game.result).toEqual({ winner: 0, reason: 'resign' });
+    expect(game.pause).toBeNull();
+  });
+
+  it('is refused when the game is not on', () => {
+    const game = moved();
+    giveUp(game, 0);
+    expect(giveUp(game, 1)).toBe('The game is not being played right now.');
+    const waiting = newGame('x', { word: 'BINGO', fill: 'random', starts: 'creator' });
+    join(waiting, 'a', 'A', NOW);
+    expect(giveUp(waiting, 0)).toBe('The game is not being played right now.');
+  });
+
+  it('against the computer is a resignation once the player has moved, and is called off before', () => {
+    const solo = () => {
+      const game = newGame('solo', { word: 'BINGO', fill: 'random', starts: 'opponent' });
+      game.solo = true;
+      join(game, 'me', 'Ann', NOW);
+      join(game, 'computer', 'Computer', NOW);
+      return game; // the computer is to move
+    };
+    const before = solo();
+    play(before, [1]); // only the computer has moved
+    giveUp(before, 0);
+    expect(before.result).toEqual({ winner: null, reason: 'abandoned' });
+    const after = solo();
+    play(after, [1, 2]);
+    giveUp(after, 0);
+    expect(after.result).toEqual({ winner: 1, reason: 'resign' });
+  });
+});
+
+describe('a game saved by the earlier rules', () => {
+  /** What the old code stored: no pause, solo, pauseUsed or calledBy, two missed turns, a first turn with 30 seconds. */
+  function old(): Game {
+    const game = started();
+    delete game.pause;
+    delete game.solo;
+    delete (game as Partial<Game>).calledBy;
+    for (const player of game.players) delete player!.pauseUsed;
+    game.players[0]!.timeouts = 2;
+    game.deadline = NOW + TURN;
+    return game;
+  }
+
+  it('is read, played and told without error', () => {
+    const game = old();
+    expect(() => stateFor(game, 0, [true, true], NOW)).not.toThrow();
+    expect(stateFor(game, 0, [true, true], NOW)).toMatchObject({ pause: null, started: false });
+    expect(stateFor(game, 0, [true, true], NOW).players[0]!.pauseUsed).toBe(false);
+    expect(statusFor(game, 'key-a')).toMatchObject({ yourTurn: true, paused: false });
+    expect(pause(game, 0, NOW)).toBe('You can pause once you have both made a move.');
+    expect(call(game, 0, 5, NOW + 1000)).toBeNull();
+    expect(game.deadline).toBe(NOW + 1000 + FIRST);
+  });
+
+  it('is called off if its first move runs out, and forfeited at the next missed turn after both have moved', () => {
+    const first = old();
+    expect(turnTimedOut(first, NOW + TURN)).toBe(true);
+    expect(first.result).toEqual({ winner: null, reason: 'abandoned' });
+
+    const later = old();
+    play(later, [1, 2]);
+    expect(turnTimedOut(later, later.deadline!)).toBe(true);
+    expect(later.result).toEqual({ winner: 1, reason: 'forfeit' });
+  });
+
+  it('can be given up and rematched', () => {
+    const game = old();
+    expect(giveUp(game, 1)).toBeNull();
+    expect(game.result).toEqual({ winner: null, reason: 'abandoned' });
+    rematch(game, 0, NOW);
+    rematch(game, 1, NOW);
+    expect(game.phase).toBe('placing');
+    expect(game.round).toBe(2);
   });
 });
 
@@ -265,6 +560,35 @@ describe('a rematch', () => {
   });
 });
 
+describe('how the game stands for a browser', () => {
+  it('is nothing for a key that holds no seat', () => {
+    expect(statusFor(moved(), 'key-c')).toBeNull();
+    expect(statusFor(moved(), '')).toBeNull();
+  });
+
+  it('tells each seat the phase, whose turn it is and the other player', () => {
+    const game = moved();
+    expect(statusFor(game, 'key-a')).toEqual({ phase: 'playing', yourTurn: true, opponent: 'Bob', paused: false });
+    expect(statusFor(game, 'key-b')).toEqual({ phase: 'playing', yourTurn: false, opponent: 'Ann', paused: false });
+  });
+
+  it('says nobody is to move while paused, and that no one has joined yet', () => {
+    const game = moved();
+    pause(game, 1, NOW);
+    expect(statusFor(game, 'key-a')).toMatchObject({ yourTurn: false, paused: true });
+    const waiting = newGame('x', { word: 'BINGO', fill: 'random', starts: 'creator' });
+    join(waiting, 'key-a', 'Ann', NOW);
+    expect(statusFor(waiting, 'key-a')).toEqual({ phase: 'waiting', yourTurn: false, opponent: null, paused: false });
+  });
+
+  it('changes nothing', () => {
+    const game = moved();
+    const before = structuredClone(game);
+    statusFor(game, 'key-a');
+    expect(game).toEqual(before);
+  });
+});
+
 describe('start time', () => {
   it('starts the clock when both players are seated, and again at a rematch', () => {
     const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator' });
@@ -289,6 +613,26 @@ describe('what a player is told', () => {
     expect(view.players[1]).toMatchObject({ name: 'Bob', connected: false, score: 0, placed: true });
     expect(view.turn).toBe(0);
     expect(JSON.stringify(view)).not.toContain('key-');
+  });
+
+  it('says whether it is paused, who paused, and whether both have made their first move', () => {
+    const game = started();
+    expect(stateFor(game, 0, [true, true], NOW)).toMatchObject({ pause: null, started: false });
+    play(game, [1, 2]);
+    expect(stateFor(game, 0, [true, true], NOW)).toMatchObject({ pause: null, started: true });
+    pause(game, 1, NOW);
+    const view = stateFor(game, 0, [true, true], NOW);
+    expect(view).toMatchObject({ pause: { by: 1 }, deadline: NOW + PAUSE });
+    expect(view.players.map((player) => player!.pauseUsed)).toEqual([false, true]);
+    expect(JSON.stringify(view)).not.toContain('left');
+  });
+
+  it('says how many turns each player has lost to the clock', () => {
+    const game = started();
+    play(game, [1, 2]);
+    expect(stateFor(game, 1, [true, true], NOW).players.map((player) => player!.missed)).toEqual([0, 0]);
+    turnTimedOut(game, game.deadline!);
+    expect(stateFor(game, 1, [true, true], NOW).players.map((player) => player!.missed)).toEqual([1, 0]);
   });
 
   it('shows both boards once the game is over', () => {

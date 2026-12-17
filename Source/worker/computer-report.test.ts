@@ -66,6 +66,20 @@ describe('checking a report of a game against the computer', () => {
     expect(checkComputerReport({ ...forfeit, called: base.called }, ann, NOW)).toBe(CANNOT);
   });
 
+  it("takes a resignation like a forfeit: only as the player's loss, and not for a game that had already ended", () => {
+    const base = computerReportFor(realGame(), UUID, NOW);
+    const resign = { ...base, called: base.called.slice(0, 3), result: { winner: 1, reason: 'resign' } };
+    expect(checkComputerReport(resign, ann, NOW)).toMatchObject({ reason: 'resign', winnerSeat: 1, seats: [{ outcome: 'loss' }, { outcome: 'win' }] });
+    expect(checkComputerReport({ ...resign, result: { winner: 0, reason: 'resign' } }, ann, NOW)).toBe(CANNOT);
+    expect(checkComputerReport({ ...resign, result: { winner: null, reason: 'resign' } }, ann, NOW)).toBe(CANNOT);
+    expect(checkComputerReport({ ...resign, called: base.called }, ann, NOW)).toBe(CANNOT);
+  });
+
+  it('refuses a game called off, which is never reported', () => {
+    const base = computerReportFor(realGame(), UUID, NOW);
+    expect(checkComputerReport({ ...base, called: [], result: { winner: null, reason: 'abandoned' } }, ann, NOW)).toBe(CANNOT);
+  });
+
   it('drops a start time that is in the future or over 6 hours old', () => {
     const game = realGame();
     const at = (startedAt: unknown) => (checkComputerReport({ ...computerReportFor(game, UUID, 0), startedAt }, ann, NOW) as GameRecord).startedAt;

@@ -19,7 +19,7 @@ function fitsCalls(boards: [number[], number[]], called: number[], result: Resul
     return outcome([score(boards[0], soFar, SIZE), score(boards[1], soFar, SIZE)], SIZE);
   };
   for (let count = 1; count < called.length; count++) if (ends(count)) return false;
-  if (result.reason === 'forfeit') return result.winner === 1 && !ends(called.length);
+  if (result.reason === 'forfeit' || result.reason === 'resign') return result.winner === 1 && !ends(called.length);
   const last = ends(called.length);
   return last !== null && last.winner === result.winner && last.reason === result.reason;
 }
@@ -37,7 +37,7 @@ export function checkComputerReport(input: unknown, player: { account: PlayerAcc
   if (!Array.isArray(called) || called.length > SIZE * SIZE || !called.every((n) => Number.isInteger(n) && n >= 1 && n <= SIZE * SIZE) || new Set(called).size !== called.length) return CANNOT_READ;
   if (!isRecord(result) || (result.winner !== 0 && result.winner !== 1 && result.winner !== null)) return CANNOT_READ;
   const reason = result.reason;
-  if (reason !== 'win' && reason !== 'draw' && reason !== 'forfeit') return CANNOT_READ;
+  if (reason !== 'win' && reason !== 'draw' && reason !== 'forfeit' && reason !== 'resign') return CANNOT_READ;
   const claimed: Result = { winner: result.winner, reason };
   if (!fitsCalls([boards[0], boards[1]], called as number[], claimed)) return CANNOT_READ;
 

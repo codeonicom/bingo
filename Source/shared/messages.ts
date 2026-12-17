@@ -9,7 +9,11 @@ export type ClientMessage =
   | { type: 'join'; name: string; secret: string; ticket?: string }
   | { type: 'place'; board: Board }
   | { type: 'call'; number: number }
-  | { type: 'rematch' };
+  | { type: 'rematch' }
+  | { type: 'pause' }
+  | { type: 'resume' }
+  | { type: 'more-time' }
+  | { type: 'give-up'; callOff?: boolean };
 
 /** From the room to the browser. */
 export type ServerMessage = { type: 'state'; state: RoomState } | { type: 'error'; message: string };
@@ -43,6 +47,20 @@ export interface RoomState {
   /** The room's clock when this was sent, so the browser can correct for its own being off. */
   now: number;
   result: Result | null;
+  /** Who paused the game, while it is paused. Then `deadline` is when the pause ends. */
+  pause: { by: Seat } | null;
+  /** Both players have made their first move of this round. */
+  started: boolean;
+}
+
+/** What `POST /api/rooms/CODE/status` answers a browser that holds a seat. */
+export interface RoomStatus {
+  phase: RoomState['phase'];
+  /** False while the game is paused. */
+  yourTurn: boolean;
+  /** The other player's name, or null while nobody has joined. */
+  opponent: string | null;
+  paused: boolean;
 }
 
 export interface PlayerState {
@@ -51,6 +69,10 @@ export interface PlayerState {
   score: number;
   placed: boolean;
   wantsRematch: boolean;
+  /** This player has used their pause of the round. */
+  pauseUsed: boolean;
+  /** Turns this player has lost to the clock this round. Two lose the game. Read a missing value as 0. */
+  missed: number;
   /** Which kind of account the player has and its handle. The id is deliberately not sent to the other player. */
   account: { kind: AccountKind; handle: string | null } | null;
 }

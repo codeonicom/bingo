@@ -6,7 +6,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClientMessage, RoomState, ServerMessage } from '../shared/messages';
 import { getTicket, isBanned, joinMessage } from './account';
+import { otherJoined } from './joined';
 import { mySecret } from './me';
+import { forgetGame, rememberGame } from './rememberedGames';
+import { playJoined } from './sound';
 
 export type Connection = 'connecting' | 'open' | 'lost' | 'full' | 'replaced' | 'gone';
 
@@ -25,11 +28,31 @@ export function useRoom(code: string, name: string) {
   const [banned, setBanned] = useState(false);
   const socketRef = useRef<WebSocket | null>(null);
 
+  // When the other player arrives while this tab is in the background, the tab's title says so until it is looked at.
+  useEffect(() => {
+    const looked = () => {
+      if (!document.hidden) document.title = 'Bingo';
+    };
+    document.addEventListener('visibilitychange', looked);
+    return () => {
+      document.removeEventListener('visibilitychange', looked);
+      document.title = 'Bingo';
+    };
+  }, []);
+
   useEffect(() => {
     let stopped = false;
     let failures = 0;
     let everOpened = false;
     let retry: ReturnType<typeof setTimeout>;
+    // The state before the one that just arrived. Forgotten on every new connection, so a change while away is not news.
+    let previous: RoomState | null = null;
+
+    /** This player has no way back into the game, so the front page stops offering one. */
+    function closed(result: 'full' | 'gone') {
+      forgetGame(code);
+      setConnection(result);
+    }
 
     async function connect() {
       // Ask who this is before every new socket: a ticket is short-lived, and a lost connection may outlast it.
@@ -44,6 +67,7 @@ export function useRoom(code: string, name: string) {
       socket.onopen = () => {
         failures = 0;
         everOpened = true;
+        previous = null;
         setConnection('open');
         socket.send(JSON.stringify(joinMessage(name, mySecret(), known)));
       };
@@ -51,7 +75,20 @@ export function useRoom(code: string, name: string) {
       socket.onmessage = (event) => {
         const message = JSON.parse(event.data) as ServerMessage;
         if (message.type === 'state') {
-          setState(message.state);
+          const next = message.state;
+          if (otherJoined(previous, next)) {
+            playJoined();
+            if (document.hidden) document.title = next.players[next.you === 0 ? 1 : 0]!.name + ' joined - Bingo';
+          } else if (previous?.phase === 'placing' && next.phase === 'playing') {
+            // Whoever placed their board first has been waiting, and has 15 seconds for a first move.
+            playJoined();
+            if (document.hidden) document.title = 'Your game has started - Bingo';
+          }
+          // The front page lists games that are not over; a rematch makes this one one again.
+          if (next.phase === 'finished') forgetGame(code);
+          else if (!previous || previous.phase === 'finished') rememberGame(code);
+          previous = next;
+          setState(next);
           setClockAhead(message.state.now - Date.now());
           setProblem('');
         } else {
@@ -61,11 +98,12 @@ export function useRoom(code: string, name: string) {
 
       socket.onclose = (event) => {
         if (stopped) return;
-        if (event.code === FULL) return setConnection('full');
+        if (event.code === FULL) return closed('full');
         if (event.code === REPLACED) return setConnection('replaced');
-        if (event.code === EXPIRED) return setConnection('gone');
+        if (event.code === EXPIRED) return closed('gone');
         failures += 1;
-        // A room that never answered does not exist, or no longer does.
+        // A room that never answered does not exist, or no longer does. Its code is kept: it may only have been
+        // the network, and the front page finds out for itself.
         if (!everOpened && failures >= 2) return setConnection('gone');
         setConnection('lost');
         retry = setTimeout(() => void connect(), Math.min(5000, 500 * 2 ** failures));

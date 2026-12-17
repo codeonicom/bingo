@@ -1,13 +1,14 @@
 // Plays against a running copy of the server, as two real players would, to
 // check the room end to end: joining, a full game, a dropped connection, a
-// third visitor, the turn clock and a rematch.
+// third visitor, the turn clock, a game called off, pause, giving up and a rematch.
 //
 //   cp .dev.vars.example .dev.vars     (once; lets a local copy trust the development ticket key)
 //   npx wrangler d1 migrations apply bingo --local   (in the repo's top folder; once before the first run)
 //   npx wrangler dev --port 8788 --local-upstream 127.0.0.1:8788   (in the repo's top folder)
 //   node tests/room.live.mjs            (in Source; add an address to test another copy)
 //
-// It takes about 90 seconds, because it waits for one turn to run out and for the room to retry a record.
+// It takes about 85 seconds, because it waits for one turn to run out and for the room to retry a record.
+// (The game left alone waits out its 15 seconds while that turn does.)
 import assert from 'node:assert/strict';
 import { signTestTicket } from './tickets.mjs';
 
@@ -106,10 +107,34 @@ assert.equal(bob.state.called.length, 1);
 await ann.until((p) => p.state.players[1].connected === true, 'Ann sees Bob back');
 step('a player who drops and returns gets their seat and the game back');
 
-// Bob lets his turn run out: the room calls a number for him.
-const before = bob.state.called.length;
-await ann.until((p) => p.state.called.length === before + 1 && p.state.turn === 0, 'the clock to call for Bob', 40000);
+// Two players who never move: the room calls the game off after 15 seconds. It is left to wait while the next step runs.
+const idleRoom = await makeRoom({ fill: 'random', starts: 'creator' });
+const idleAnn = player(idleRoom, 'Ann');
+const idleBob = player(idleRoom, 'Bob');
+await idleBob.until((p) => p.state?.phase === 'playing', 'the idle game to start');
+assert.ok(idleBob.state.deadline - idleBob.state.now > 13000 && idleBob.state.deadline - idleBob.state.now <= 15000);
+assert.equal(idleBob.state.started, false);
+
+// Both have moved, so a turn is 30 seconds. Bob lets his run out: the room calls a number for him.
+bob.send({ type: 'call', number: bob.state.board.find((value) => !bob.state.called.includes(value)) });
+await ann.until((p) => p.state.called.length === 2 && p.state.turn === 0, 'Bob to call');
+ann.send({ type: 'call', number: ann.state.board.find((value) => !ann.state.called.includes(value)) });
+await bob.until((p) => p.state.called.length === 3 && p.state.turn === 1, 'Ann to call');
+assert.equal(bob.state.started, true);
+assert.ok(bob.state.deadline - bob.state.now > 25000);
+await ann.until((p) => p.state.called.length === 4 && p.state.turn === 0, 'the clock to call for Bob', 40000);
 step('the room calls a number for a player whose 30 seconds run out');
+
+await idleAnn.until((p) => p.state.phase === 'finished', 'the idle game to be called off', 5000);
+assert.deepEqual(idleAnn.state.result, { winner: null, reason: 'abandoned' });
+assert.equal(idleAnn.state.deadline, null);
+await idleBob.until((p) => p.state.phase === 'finished', 'the idle game called off for Bob');
+idleAnn.send({ type: 'rematch' });
+idleBob.send({ type: 'rematch' });
+await idleAnn.until((p) => p.state.phase === 'playing' && p.state.round === 2 && p.state.result === null, 'the idle players to play again');
+assert.ok(idleAnn.state.deadline - idleAnn.state.now > 13000 && idleAnn.state.deadline - idleAnn.state.now <= 15000);
+for (const p of [idleAnn, idleBob]) p.socket.close();
+step('a game where nobody moves is called off after 15 seconds, and both can play again');
 
 // Play it out. Each player calls the numbers of their own first rows, which is quick to win with.
 const players = [ann, bob];
@@ -141,6 +166,106 @@ await ann.until((p) => p.state.phase === 'playing' && p.state.round === 2, 'roun
 assert.deepEqual(ann.state.called, []);
 assert.equal(ann.state.turn, 1);
 step('a rematch starts when both ask, with the first turn going to the other player');
+
+// --- pause, give up and the status route ---
+{
+  const status = (room, secret, init = {}) => fetch(site + '/api/rooms/' + room + '/status', { method: 'POST', body: JSON.stringify({ secret }), ...init });
+  const room = await makeRoom({ fill: 'random', starts: 'creator' });
+  const a = player(room, 'Ann');
+  await a.until((p) => p.state?.phase === 'waiting', 'Ann waiting');
+  const b = player(room, 'Bob');
+  await b.until((p) => p.state?.phase === 'playing', 'Bob playing');
+  const callFirst = async (p, other) => {
+    const count = p.state.called.length;
+    p.send({ type: 'call', number: p.state.board.find((value) => !p.state.called.includes(value)) });
+    await other.until((o) => o.state.called.length > count, 'the call to land');
+    await p.until((o) => o.state.called.length > count, 'the call to land for the caller');
+  };
+  await a.until((p) => p.state.turn === 0, 'Ann to move');
+  b.send({ type: 'pause' });
+  await b.until((p) => p.errors.length === 1, 'a pause before both have moved to be refused');
+  assert.equal(b.errors[0], 'You can pause once you have both made a move.');
+  await callFirst(a, b);
+  await callFirst(b, a);
+  assert.equal(a.state.started, true);
+
+  b.send({ type: 'pause' });
+  await a.until((p) => p.state.pause?.by === 1, 'Ann to see the pause');
+  assert.deepEqual(a.state.pause, { by: 1 });
+  assert.equal(a.state.players[1].pauseUsed, true);
+  assert.equal(a.state.players[0].pauseUsed, false);
+  const pausedFor = a.state.deadline - a.state.now;
+  assert.ok(pausedFor > 119000 && pausedFor <= 120000);
+  step('a player pauses on the other one\'s turn, once both have moved');
+
+  a.send({ type: 'call', number: a.state.board.find((value) => !a.state.called.includes(value)) });
+  await a.until((p) => p.errors.length === 1, 'a call during a pause to be refused');
+  assert.equal(a.errors[0], 'The game is paused.');
+  assert.equal(a.state.called.length, 2);
+  step('nobody can call while it is paused');
+
+  const asked = async (who, secret) => (await status(room, secret)).json().then((body) => [who, body]);
+  assert.deepEqual((await asked('Ann', a.secret))[1], { phase: 'playing', yourTurn: false, opponent: 'Bob', paused: true });
+  assert.deepEqual((await asked('Bob', b.secret))[1], { phase: 'playing', yourTurn: false, opponent: 'Ann', paused: true });
+  const reply = await status(room, a.secret);
+  assert.equal(reply.headers.get('Cache-Control'), 'no-store');
+  assert.equal((await status(room, 'a-stranger-secret-0123456789')).status, 404);
+  assert.equal((await status('zzzzzz', a.secret)).status, 404);
+  assert.equal((await fetch(site + '/api/rooms/zzzzzz/socket')).status, 404); // asking made no room
+  assert.equal((await status(room, 'short')).status, 400);
+  assert.equal((await status(room, 'x'.repeat(201))).status, 400);
+  assert.equal((await status(room, 7)).status, 400);
+  assert.equal((await fetch(site + '/api/rooms/' + room + '/status', { method: 'POST', body: 'not json' })).status, 400);
+  assert.equal((await fetch(site + '/api/rooms/' + room + '/status', { method: 'POST', body: JSON.stringify({ secret: a.secret, more: 'x'.repeat(2000) }) })).status, 400);
+  assert.equal((await status(room, a.secret, { headers: { Origin: 'https://evil.example' } })).status, 403);
+  assert.equal((await fetch(site + '/api/rooms/' + room + '/status')).status, 404); // a GET is no route
+  assert.equal(a.state.players[1].connected, true);
+  step('the status route answers a seat, and nobody else');
+
+  b.send({ type: 'more-time' });
+  a.send({ type: 'resume' });
+  await a.until((p) => p.errors.length === 2, 'Ann to be refused a resume');
+  assert.equal(a.errors[1], 'Only the player who paused can resume.');
+  await b.until((p) => p.errors.length === 2, 'Bob to be refused more time');
+  assert.equal(b.errors[1], 'Only the other player can give more time.');
+  const sooner = a.state.deadline;
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  a.send({ type: 'more-time' });
+  await a.until((p) => p.state.deadline > sooner, 'more time to be given');
+  assert.ok(a.state.deadline - a.state.now > 119000);
+  step('the other player can give more time, the one who paused cannot, and only they can resume');
+
+  b.send({ type: 'resume' });
+  await a.until((p) => p.state.pause === null, 'the game to resume');
+  const left = a.state.deadline - a.state.now;
+  assert.ok(left >= 5000 && left <= 30000);
+  assert.equal((await asked('Ann', a.secret))[1].yourTurn, true);
+  await callFirst(a, b);
+  step('resuming goes on with the turn');
+
+  a.send({ type: 'pause' });
+  await b.until((p) => p.state.pause?.by === 0, 'Bob to see the pause');
+  b.send({ type: 'give-up' });
+  await a.until((p) => p.state.phase === 'finished', 'the game to end');
+  assert.deepEqual(a.state.result, { winner: 0, reason: 'resign' });
+  assert.equal(a.state.pause, null);
+  b.send({ type: 'give-up' });
+  await b.until((p) => p.errors.length === 3, 'a second give up to be refused');
+  step('giving up in a pause gives the game to the other player');
+
+  const early = await makeRoom({ fill: 'random', starts: 'creator' });
+  const c = player(early, 'Cy');
+  const d = player(early, 'Di');
+  await d.until((p) => p.state?.phase === 'playing', 'Di playing');
+  await c.until((p) => p.state?.phase === 'playing' && p.state.turn === 0, 'Cy to move');
+  await callFirst(c, d);
+  d.send({ type: 'give-up' });
+  await c.until((p) => p.state.phase === 'finished', 'the early game to end');
+  assert.deepEqual(c.state.result, { winner: null, reason: 'abandoned' });
+  step('giving up before both have moved calls the game off');
+
+  for (const p of [a, b, c, d]) p.socket.close();
+}
 
 // --- placing your own numbers ---
 const manual = await makeRoom({ fill: 'manual' });

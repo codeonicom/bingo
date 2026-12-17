@@ -90,12 +90,26 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 .word .crossed { color: var(--mine); text-decoration: line-through; text-decoration-thickness: 3px; }
 .theirs .word .crossed { color: var(--theirs); }
 
-.turn { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; background: var(--well); }
+.turn { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; background: var(--well); overflow-wrap: anywhere; }
+.turn > [role="status"] { flex: 1 1 0; min-width: 0; }
+.turn > .actions { flex-basis: 100%; }
 .turn.mine { background: var(--mine); color: var(--mine-ink); }
 .clock { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 1.2rem; }
 .clock.low { animation: pulse 0.5s steps(2) infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .clock.low { animation: none; } }
+
+/* paused: the board is at rest */
+.sheet.rest .grid { opacity: 0.45; }
+.ask { border-color: var(--ink); }
+
+/* games in progress: the name is cut with dots where more lines would move the page */
+.resume ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.resume li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-width: 0; }
+.resume .what { display: grid; gap: 2px; min-width: 0; }
+.resume .what > span { display: flex; gap: 0.3em; min-width: 0; white-space: nowrap; }
+.resume bdi { overflow: hidden; text-overflow: ellipsis; }
+.resume .button { flex: none; }
 
 /* the board */
 .board { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; }

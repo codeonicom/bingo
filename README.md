@@ -11,7 +11,11 @@ Play it at [bingo.codeoni.com](https://bingo.codeoni.com). More about it on [cod
 - Every row, column or diagonal you complete crosses out a letter of BINGO.
 - Cross out all five letters first and you win. If one call finishes both players, it is a draw.
 - No friend around? Play against the computer. That game runs entirely in your browser. When it ends, you can challenge a friend to a game of their own.
-- A turn lasts 30 seconds. If it runs out, a number is called for you. Three of those in a row and you lose the game.
+- Against a friend, each of you has 15 seconds for your own first move. If one does not come, the game is called off: nobody wins or loses, and it is not counted.
+- After that a turn lasts 30 seconds. If it runs out, a number is called for you. Miss a second turn in the same round and you lose the game.
+- Once you have both made a move, each of you can pause once a round, for up to 2 minutes. The other player can give more time. Or give up: the other player wins, or, before both have moved, the game is called off.
+- Another player joining your waiting game, or the last board being placed, plays a short sound, and the tab says so until you look at it. Sound can be turned off in the game.
+- The front page lists your games that are still going, with whose turn it is and a way back.
 
 The game itself is not tied to 5: the board is as wide as the word is long, from 4 to 8 letters. The app only offers BINGO for now.
 
@@ -89,7 +93,7 @@ This builds the app and publishes the Worker. Change the address under `routes` 
 
 You can play as a guest, or sign in at [passport.codeoni.com](https://passport.codeoni.com). A guest is an account made for that browser when you start or join a game. When you join, the app asks the CodeOni Passport who you are and gets a short-lived signed ticket, which it hands to the game; the game never sees your sign-in secret. If the CodeOni Passport cannot be reached, the game still works and says it is not being recorded. Opening the page asks the CodeOni Passport who you are, with its cookie; that never makes an account. The name you type is sent to the CodeOni Passport each time you open a game, so a guest account can carry it. The ticket is kept in memory only. The pages that show your games send it to the game's own server, and so does a finished game against the computer, which is reported once so it counts in your stats. More in the accounts [privacy notes](https://passport.codeoni.com/privacy).
 
-Your browser also keeps the name you typed and a random secret that lets you back into your seat; the room stores only a fingerprint of that secret, and the room is deleted a day after its last move.
+Your browser also keeps the name you typed, whether sound is on, the codes of up to five games that are not over (to list them on the front page), and a random secret that lets you back into your seat; the room stores only a fingerprint of that secret, and the room is deleted a day after its last move.
 
 The copy at bingo.codeoni.com adds one to two public totals on codeoni.com: one when the app is opened, and one when a game is finished. Each request carries the name of the total and nothing else. A copy running anywhere else sends nothing. The code is in `Source/src/report.ts` and `Source/worker/room.ts`.
 

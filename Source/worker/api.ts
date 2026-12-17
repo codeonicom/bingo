@@ -31,7 +31,7 @@ function beforeOf(url: URL): number | null {
 }
 
 /** The body as text, or null when it is over the cap. Counted in bytes as it arrives, so a huge body is never held. */
-async function boundedText(request: Request, max: number): Promise<string | null> {
+export async function boundedText(request: Request, max: number): Promise<string | null> {
   const declared = Number(request.headers.get('Content-Length') ?? 0);
   if (declared > max || !request.body) return declared > max ? null : '';
   const reader = request.body.getReader();

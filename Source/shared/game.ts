@@ -5,16 +5,22 @@
 // functions for each thing that happens, saves the result, and tells both
 // players. Each function changes the game it is given and returns an error
 // message when the action is not allowed.
-import type { RoomState } from './messages';
+import type { RoomState, RoomStatus } from './messages';
 import { type Board, isValidBoard, MAX_SIZE, MIN_SIZE, outcome, type Random, randomBoard, score } from './rules';
 
 export type Seat = 0 | 1;
 export type Fill = 'random' | 'manual';
 export type Starts = 'creator' | 'opponent' | 'random';
 
+/** A player's own first move of a round, against another person. If it does not come the game is called off. */
+export const FIRST_MOVE_SECONDS = 15;
 export const TURN_SECONDS = 30;
-/** This many turns in a row lost to the clock give the game to the other player. */
-export const TIMEOUTS_TO_FORFEIT = 3;
+/** This many turns lost to the clock in one round (not in a row) give the game to the other player. */
+export const TIMEOUTS_TO_FORFEIT = 2;
+/** A pause ends by itself after this long. */
+export const PAUSE_SECONDS = 120;
+/** After a pause the turn has at least this long left. */
+export const RESUME_AT_LEAST_MS = 5000;
 export const NAME_MAX_LENGTH = 200;
 
 export interface Settings {
@@ -47,11 +53,14 @@ export interface Player {
   wantsRematch: boolean;
   /** Optional so a room saved before accounts existed still type-checks; a missing one reads as null. */
   account?: PlayerAccount | null;
+  /** Whether this player has used their one pause of the round. Optional so a room saved earlier still reads. */
+  pauseUsed?: boolean;
 }
 
 export interface Result {
+  /** Null for a draw, and for a game called off ('abandoned'). */
   winner: Seat | null;
-  reason: 'win' | 'draw' | 'forfeit';
+  reason: 'win' | 'draw' | 'forfeit' | 'resign' | 'abandoned';
 }
 
 export interface Game {
@@ -69,12 +78,16 @@ export interface Game {
   turn: Seat;
   /** Who had the first turn of this round, so the next round can give it to the other player. */
   firstTurn: Seat;
-  /** When the current turn runs out, in milliseconds since 1970. */
+  /** When the current turn runs out, in milliseconds since 1970. While the game is paused, when the pause ends. */
   deadline: number | null;
   result: Result | null;
   round: number;
   /** When both seats were first filled in this round, in milliseconds since 1970. Optional so a room saved earlier still reads. */
   startedAt?: number | null;
+  /** Who paused the game, and how much of the turn was left then, in milliseconds. Optional so a room saved earlier still reads. */
+  pause?: { by: Seat; left: number } | null;
+  /** A game against the computer: nobody is waiting, so a first move has no 15-second limit. */
+  solo?: boolean;
 }
 
 /** Checks what a browser sent when asking for a room, and fills in what it left out. */
@@ -117,6 +130,16 @@ function otherSeat(seat: Seat): Seat {
   return seat === 0 ? 1 : 0;
 }
 
+/** A player has made their first move of the round when they have called a number. */
+function hasMoved(game: Game, seat: Seat): boolean {
+  return (game.calledBy ?? []).includes(seat); // a room saved before this list existed has none
+}
+
+/** How long the player to move has: 15 seconds for a first move against a person, otherwise 30. */
+function turnMs(game: Game): number {
+  return (!game.solo && !hasMoved(game, game.turn) ? FIRST_MOVE_SECONDS : TURN_SECONDS) * 1000;
+}
+
 /** Starts the round once both players are here and both boards are filled. */
 function startWhenReady(game: Game, now: number, random: Random): void {
   const [first, second] = game.players;
@@ -131,7 +154,7 @@ function startWhenReady(game: Game, now: number, random: Random): void {
   }
   game.turn = game.firstTurn;
   game.phase = 'playing';
-  game.deadline = now + TURN_SECONDS * 1000;
+  game.deadline = now + turnMs(game);
 }
 
 /**
@@ -233,33 +256,91 @@ function markAndMoveOn(game: Game, number: number, now: number): void {
     return;
   }
   game.turn = otherSeat(game.turn);
-  game.deadline = now + TURN_SECONDS * 1000;
+  game.deadline = now + turnMs(game);
 }
 
 function finish(game: Game, result: Result): void {
   game.phase = 'finished';
   game.result = result;
   game.deadline = null;
+  game.pause = null;
 }
 
 /** The player whose turn it is calls a number. */
 export function call(game: Game, seat: Seat, number: unknown, now: number): string | null {
   if (game.phase !== 'playing') return 'The game is not being played right now.';
+  if (game.pause) return 'The game is paused.';
   if (game.turn !== seat) return 'It is not your turn.';
   if (!Number.isInteger(number) || (number as number) < 1 || (number as number) > game.n * game.n) return 'That number is not on the board.';
   if (game.called.includes(number as number)) return 'That number has already been called.';
-  game.players[seat]!.timeouts = 0;
   markAndMoveOn(game, number as number, now);
   return null;
 }
 
+/** Ends a pause: the turn goes on with the time that was left, and at least 5 seconds. */
+function endPause(game: Game, now: number): void {
+  game.deadline = now + Math.max(game.pause!.left, RESUME_AT_LEAST_MS);
+  game.pause = null;
+}
+
+/** A player stops the clock for up to 2 minutes, once a round, on either player's turn. */
+export function pause(game: Game, seat: Seat, now: number): string | null {
+  if (game.phase !== 'playing') return 'The game is not being played right now.';
+  if (!hasMoved(game, 0) || !hasMoved(game, 1)) return 'You can pause once you have both made a move.';
+  if (game.pause) return 'The game is already paused.';
+  const player = game.players[seat]!;
+  if (player.pauseUsed) return 'You have already used your pause.';
+  player.pauseUsed = true;
+  game.pause = { by: seat, left: Math.max(0, (game.deadline ?? now) - now) };
+  game.deadline = now + PAUSE_SECONDS * 1000;
+  return null;
+}
+
+/** The player who paused ends it early. */
+export function resume(game: Game, seat: Seat, now: number): string | null {
+  if (game.phase !== 'playing' || !game.pause) return 'The game is not paused.';
+  if (game.pause.by !== seat) return 'Only the player who paused can resume.';
+  endPause(game, now);
+  return null;
+}
+
+/** The other player gives the pause 2 more minutes, counted from now. */
+export function moreTime(game: Game, seat: Seat, now: number): string | null {
+  if (game.phase !== 'playing' || !game.pause) return 'The game is not paused.';
+  if (game.pause.by === seat) return 'Only the other player can give more time.';
+  game.deadline = now + PAUSE_SECONDS * 1000;
+  return null;
+}
+
 /**
- * The clock ran out on the current turn. A number is called at random for the
- * player who was too slow; after too many of those in a row they lose the game.
- * Returns false when the turn had not actually run out.
+ * A player leaves the game. If both had made a move, or this is a game against the computer and the
+ * player had, the other player wins; otherwise the game is called off. It works during a pause.
+ * `callOff` is sent by a player who was asked whether to call the game off: if the other player's first
+ * move got in just before, they are told so and do not lose a game they never agreed to lose.
+ */
+export function giveUp(game: Game, seat: Seat, callOff = false): string | null {
+  if (game.phase !== 'playing') return 'The game is not being played right now.';
+  const resigns = game.solo ? hasMoved(game, seat) : hasMoved(game, 0) && hasMoved(game, 1);
+  if (resigns && callOff) return 'The game has just started, so it was not called off.';
+  finish(game, resigns ? { winner: otherSeat(seat), reason: 'resign' } : { winner: null, reason: 'abandoned' });
+  return null;
+}
+
+/**
+ * The clock ran out. In a pause, the pause ends. On a first move against a person, the game is
+ * called off. Otherwise a number is called at random for the player who was too slow, and on their
+ * second miss of the round they lose the game. Returns false when the clock had not actually run out.
  */
 export function turnTimedOut(game: Game, now: number, random: Random = Math.random): boolean {
   if (game.phase !== 'playing' || game.deadline === null || now < game.deadline) return false;
+  if (game.pause) {
+    endPause(game, now);
+    return true;
+  }
+  if (!game.solo && !hasMoved(game, game.turn)) {
+    finish(game, { winner: null, reason: 'abandoned' });
+    return true;
+  }
   const slow = game.players[game.turn]!;
   slow.timeouts += 1;
   if (slow.timeouts >= TIMEOUTS_TO_FORFEIT) {
@@ -283,11 +364,13 @@ export function rematch(game: Game, seat: Seat, now: number, random: Random = Ma
   for (const player of game.players) {
     player!.wantsRematch = false;
     player!.timeouts = 0;
+    player!.pauseUsed = false;
     player!.board = game.fill === 'random' ? randomBoard(game.n, random) : null;
   }
   game.called = [];
   game.calledBy = [];
   game.result = null;
+  game.pause = null;
   game.round += 1;
   game.startedAt = null;
   game.firstTurn = otherSeat(game.firstTurn);
@@ -312,7 +395,7 @@ export function stateFor(game: Game, seat: Seat, connected: readonly [boolean, b
     you: seat,
     players: [0, 1].map((index) => {
       const player = game.players[index];
-      return player && { name: player.name, connected: connected[index], score: points[index], placed: player.board !== null, wantsRematch: player.wantsRematch, account: player.account ? { kind: player.account.kind, handle: player.account.handle } : null };
+      return player && { name: player.name, connected: connected[index], score: points[index], placed: player.board !== null, wantsRematch: player.wantsRematch, pauseUsed: player.pauseUsed ?? false, missed: player.timeouts ?? 0, account: player.account ? { kind: player.account.kind, handle: player.account.handle } : null };
     }) as RoomState['players'],
     board: game.players[seat]?.board ?? null,
     opponentBoard: game.phase === 'finished' ? (opponent?.board ?? null) : null,
@@ -321,6 +404,23 @@ export function stateFor(game: Game, seat: Seat, connected: readonly [boolean, b
     turn: game.phase === 'playing' ? game.turn : null,
     deadline: game.deadline,
     now,
-    result: game.result
+    result: game.result,
+    pause: game.pause ? { by: game.pause.by } : null,
+    started: hasMoved(game, 0) && hasMoved(game, 1)
+  };
+}
+
+/**
+ * How the game stands for the browser that holds this key, asked without connecting. Null when the key
+ * holds no seat. Nothing is changed. While the game is paused nobody is to move.
+ */
+export function statusFor(game: Game, key: string): RoomStatus | null {
+  const seat = game.players.findIndex((player) => player?.key === key);
+  if (seat === -1) return null;
+  return {
+    phase: game.phase,
+    yourTurn: game.phase === 'playing' && game.turn === seat && !game.pause,
+    opponent: game.players[otherSeat(seat as Seat)]?.name ?? null,
+    paused: !!game.pause
   };
 }
