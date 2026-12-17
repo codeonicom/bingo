@@ -60,7 +60,9 @@ export function announcement(before: RoomState | null, state: RoomState, reminde
   if (state.turn !== state.you) return resumed + them + "'s turn.";
   if (reminded) return 'Still your turn. ' + reminderSeconds(state, solo) + ' seconds left.';
   const last = state.called.length - 1;
-  return resumed + 'Your turn.' + (last >= 0 && state.calledBy[last] !== state.you ? ' ' + them + ' called ' + state.called[last] + '.' : '');
+  const called = last >= 0 && state.calledBy[last] !== state.you ? ' ' + them + ' called ' + state.called[last] + '.' : '';
+  const stake = !solo && !state.calledBy.includes(state.you) ? ' Make your first move, or the game is called off.' : (state.players[state.you]!.missed ?? 0) > 0 ? ' Miss one more and you lose.' : '';
+  return resumed + 'Your turn.' + called + stake;
 }
 
 /**
@@ -98,7 +100,8 @@ export function useAttention(state: RoomState | null, clockAhead: number, option
   }, []);
 
   useEffect(() => {
-    latest.current = state;
+    // A tab that was replaced, or whose game is gone, has no turn of its own any more.
+    latest.current = connection === 'open' || connection === 'lost' ? state : null;
     // A new connection starts again: what changed while away is not news.
     if (connection !== 'open') before.current = null;
     if (connection !== 'open' || !state || state === handled.current) return;
@@ -112,7 +115,7 @@ export function useAttention(state: RoomState | null, clockAhead: number, option
     if (arrived || started) playJoined();
     else if (turn && turnSound) playTurn();
     if (turn) setPing((count) => count + 1);
-    setSaid(announcement(previous, state, remindedRef.current === turnKey(state), solo));
+    setSaid(announcement(previous, state, remindedRef.current === turnKey(state) && !previous?.pause, solo));
     // The latest event wins.
     if (document.hidden) {
       document.title = arrived ? state.players[state.you === 0 ? 1 : 0]!.name + ' joined - Bingo' : started ? 'Your game has started - Bingo' : titleFor(state);
@@ -121,13 +124,16 @@ export function useAttention(state: RoomState | null, clockAhead: number, option
 
   // One timer for the reminder, not a count on a ticking clock: browsers slow those down in a background tab.
   const key = state ? turnKey(state) : '';
-  const at = state ? reminderAt(state, solo) : null;
+  const at = state && connection === 'open' ? reminderAt(state, solo) : null;
   useEffect(() => {
     if (at === null) return;
     const wait = at - (Date.now() + ahead.current);
     if (wait <= 0) return;
     const timer = setTimeout(() => {
+      // A device that slept can wake after the turn has gone.
+      if (Date.now() + ahead.current >= (latest.current?.deadline ?? 0)) return;
       playReminder();
+      setPing((count) => count + 1);
       remindedRef.current = key;
       setRemindedKey(key);
       setSaid(announcement(null, latest.current!, true, solo));

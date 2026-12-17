@@ -92,6 +92,10 @@ it('puts "Your turn" in the title only on my unpaused turn', () => {
 
 it('says what happened in words', () => {
   expect(announcement(theirs(), after())).toBe('Your turn. Bob called 3.');
+  // what is at stake is said too, as the turn bar shows it
+  expect(announcement(null, state({ called: [7], calledBy: [1] }))).toBe('Your turn. Bob called 7. Make your first move, or the game is called off.');
+  expect(announcement(null, state({ called: [], calledBy: [] }), false, true)).toBe('Your turn.');
+  expect(announcement(theirs(), after({ players: [{ ...player('Ann'), missed: 1 }, player('Bob')] }))).toBe('Your turn. Bob called 3. Miss one more and you lose.');
   expect(announcement(state(), state({ called: [7], calledBy: [0] }), true)).toBe('Still your turn. 15 seconds left.');
   expect(announcement(state({ called: [], calledBy: [] }), state({ called: [], calledBy: [] }), true)).toBe('Still your turn. 8 seconds left.');
   expect(announcement(state(), theirs({ called: [7, 12, 3], calledBy: [0, 1, 0] }))).toBe("Bob's turn.");

@@ -126,7 +126,7 @@ function Room({ room, code, onLeave, challenge }: { room: ReturnType<typeof useR
       </p>
       {connection === 'lost' && (
         <p className="banner" role="status">
-          Connection lost. Trying again…
+          Connection lost. Trying againâ€¦
         </p>
       )}
 
@@ -318,9 +318,11 @@ function Match({ state, calls, theirName, clockAhead, attention, challenge, send
       ) : (
         <>
           {playing && <Turn state={state} clockAhead={clockAhead} theirName={theirName} solo={!!challenge} reminded={attention.reminded} send={send} />}
+          {/* The bar's place is kept while the last call is drawn, so the board does not jump under the pen. */}
+          {holding && <div className="turn" aria-hidden="true" />}
           <div className={'sheet' + (state.pause ? ' rest' : '') + (playing && !state.pause ? (state.turn === state.you ? ' yours' : ' lean') : '')}>
             {/* One short pulse for each signal; a new key starts it again without touching the board. */}
-            {attention.ping > 0 && <span key={attention.ping} className="ping" aria-hidden="true" />}
+            {attention.ping > 0 && playing && state.turn === state.you && !state.pause && <span key={attention.ping} className="ping" aria-hidden="true" />}
             <div className="ink-board">
               <Board
                 live
@@ -372,8 +374,8 @@ function Turn({ state, clockAhead, theirName, solo, reminded, send }: { state: R
     wasPaused.current = paused;
     const focused = document.activeElement;
     const lost = !focused || focused === document.body || (focused as HTMLButtonElement).disabled;
-    if (paused && state.pause!.by === state.you) action.current?.focus();
-    else if (!paused && lost) bar.current?.focus();
+    if (paused && state.pause!.by === state.you) action.current?.focus({ preventScroll: true });
+    else if (!paused && lost) bar.current?.focus({ preventScroll: true });
   }, [paused, state.pause, state.you]);
 
   const dots = (

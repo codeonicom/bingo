@@ -58,11 +58,11 @@ main { flex: 1; padding: 8px 0 32px; }
 
 .home, .room { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 /* THE GAME: the column is as wide as the board it holds. With a mouse the board stops at about 520px. On a phone, and on any touch
-   screen, it is as wide as fits, with the smallest side margins that still look deliberate, but never so tall that the turn bar,
-   the players and the buttons are pushed out of reach. */
+   screen, it is as wide as fits, with the smallest side margins that still look deliberate, but never so tall that the turn bar
+   and the players leave the screen with it. `svh` keeps it still while a phone's toolbars come and go. */
 .page.playing { max-width: none; padding: 0 clamp(6px, 2.2vw, 24px); overflow-x: clip; }
-.room { --most: 540px; --around: 420px; width: min(100%, max(340px, 100dvh - var(--around)), var(--most)); margin: 0 auto; gap: 12px; }
-@media (pointer: coarse), (max-width: 899px) { .room { --most: 1100px; } }
+.room { --most: 540px; --least: 470px; --around: 420px; width: min(100%, max(var(--least), 100svh - var(--around)), var(--most)); margin: 0 auto; gap: 12px; }
+@media (pointer: coarse), (max-width: 899px) { .room { --most: 1100px; --least: 340px; --around: 270px; } }
 .match { display: contents; }
 .intro { display: grid; gap: 12px; }
 .intro p, .muted, .status { color: var(--soft); }
@@ -73,7 +73,7 @@ main { flex: 1; padding: 8px 0 32px; }
 .turn bdi, .button bdi { max-width: 8em; }
 
 .card { display: grid; gap: 14px; padding: 20px; background: var(--card); border: 1.5px solid var(--edge); border-radius: 16px; }
-.card.narrow { margin-top: 24px; }
+.card.narrow { width: min(100%, 524px); margin: 24px auto 0; }
 fieldset { border: 0; padding: 0; display: grid; gap: 6px; }
 legend { padding: 0; margin-bottom: 4px; font-weight: 600; font-size: 0.92rem; }
 fieldset label { display: flex; gap: 8px; align-items: center; }

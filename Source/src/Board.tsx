@@ -58,7 +58,7 @@ export function Board({ n, board, calls, onCall, fresh, latest, ring, both, thei
 
   function arrow(event: KeyboardEvent<HTMLDivElement>) {
     const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
-    if (!live || !step) return;
+    if (!live || !step || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     const x = Math.min(n - 1, Math.max(0, (at % n) + step[0]));
     const y = Math.min(n - 1, Math.max(0, Math.floor(at / n) + step[1]));
