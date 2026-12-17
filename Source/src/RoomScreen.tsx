@@ -4,6 +4,7 @@
 // after every change (see shared/messages.ts). This screen only draws that
 // state and sends the player's actions.
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { NAME_MAX_LENGTH } from '../shared/game';
 import type { RoomState } from '../shared/messages';
 import { Board, type Call } from './Board';
 import { Fireworks } from './Fireworks';
@@ -62,7 +63,7 @@ function AskName({ onDone }: { onDone: (name: string) => void }) {
       <h2>You have been invited to a game</h2>
       <label className="field">
         <span>Your name</span>
-        <input value={typed} onChange={(event) => setTyped(event.target.value)} maxLength={20} placeholder="Shown to the other player" autoFocus />
+        <input value={typed} onChange={(event) => setTyped(event.target.value)} maxLength={NAME_MAX_LENGTH} placeholder="Shown to the other player" autoFocus />
       </label>
       <button className="button primary">Join the game</button>
     </form>

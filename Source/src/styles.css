@@ -52,6 +52,10 @@ main { flex: 1; padding: 8px 0 32px; }
 .intro { display: grid; gap: 12px; }
 .intro p, .muted, .status { color: var(--soft); }
 .status { text-align: center; }
+/* A name can be 200 characters. It wraps in running text, and is cut short where more lines would move the board. */
+.status, .card { overflow-wrap: anywhere; }
+.turn bdi, .button bdi, figcaption bdi { display: inline-block; max-width: calc(100% - 3.6em); overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
+.turn bdi, .button bdi { max-width: 8em; }
 
 .card { display: grid; gap: 14px; padding: 20px; background: var(--card); border: 1.5px solid var(--edge); border-radius: 16px; }
 .card.narrow { margin-top: 24px; }
@@ -80,7 +84,8 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 .score.empty { color: var(--soft); align-content: center; font-size: 0.92rem; }
 .score.active { border-color: var(--mine); box-shadow: inset 0 -4px 0 var(--mine); }
 .score.theirs.active { border-color: var(--theirs); box-shadow: inset 0 -4px 0 var(--theirs); }
-.who { font-size: 0.86rem; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.who { display: flex; gap: 0.3em; min-width: 0; font-size: 0.86rem; color: var(--soft); white-space: nowrap; }
+.who bdi { overflow: hidden; text-overflow: ellipsis; }
 .word { display: flex; gap: 0.18em; font-weight: 800; font-size: 1.5rem; letter-spacing: 0.04em; }
 .word .crossed { color: var(--mine); text-decoration: line-through; text-decoration-thickness: 3px; }
 .theirs .word .crossed { color: var(--theirs); }
@@ -101,7 +106,7 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 
 .place { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .invite .link { padding: 12px 14px; background: var(--well); border-radius: 12px; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.92rem; overflow-wrap: anywhere; }
-.boards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .boards figcaption { font-size: 1rem; color: var(--pencil); line-height: 28px; }
 .boards .sq { font-size: 8.4cqw; }
 
@@ -116,10 +121,11 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 }
 
 /* the numbers called so far, in order */
-.calls { display: grid; gap: 2px; line-height: 28px; }
-.calls-top { display: flex; justify-content: space-between; gap: 12px; color: var(--pencil); font-size: 1rem; }
+.calls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; line-height: 28px; }
+.calls-top { display: flex; justify-content: space-between; gap: 12px; white-space: nowrap; color: var(--pencil); font-size: 1rem; }
 .key { display: flex; gap: 12px; min-width: 0; }
-.key span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.key span { overflow: hidden; text-overflow: ellipsis; }
+.key .mine { flex: none; }
 .key span::before { content: ""; display: inline-block; width: 0.6em; height: 0.6em; margin-right: 5px; border-radius: 50%; background: currentColor; }
 .calls ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 1.35rem; }
 .calls li:last-child { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; animation: written 0.14s ease-out; }
