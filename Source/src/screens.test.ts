@@ -26,10 +26,10 @@ it('never mistakes a room code for a page, or a page for a room code', () => {
   expect(screenFor('/r/abc234').kind).toBe('room');
 });
 
-it('has the Worker leave /me and /u/HANDLE to the app, as it does room addresses', () => {
+it('has the Worker leave /me and /u/HANDLE to the app, and answer room addresses itself', () => {
   const config = wrangler.replace(/^\s*\/\/.*$/gm, '');
   const assets = JSON.parse(config).assets as { not_found_handling: string; run_worker_first: string[] };
   expect(assets.not_found_handling).toBe('single-page-application');
-  // Only /api goes to the Worker first, so every other address that is not a file is the app.
-  expect(assets.run_worker_first).toEqual(['/api/*']);
+  // Only /api and invites (worker/preview.ts) go to the Worker first; every other address that is not a file is the app.
+  expect(assets.run_worker_first).toEqual(['/api/*', '/r/*']);
 });
