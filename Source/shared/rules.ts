@@ -55,6 +55,15 @@ export function score(board: Board, called: readonly number[], n: number): numbe
   return completedLines(board, called, n).length;
 }
 
+/**
+ * The numbers not yet called that would have finished the word for this board if they had been called next:
+ * each one takes the board to N lines. In the order they sit on the board; empty when there are none.
+ */
+export function oneAway(board: Board, called: readonly number[], n: number): number[] {
+  const isCalled = new Set(called);
+  return board.filter((number) => !isCalled.has(number) && score(board, [...called, number], n) >= n);
+}
+
 export type Outcome = { winner: 0 | 1 | null; reason: 'win' | 'draw' } | null;
 
 /**

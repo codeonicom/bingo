@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allLines, completedLines, isValidBoard, outcome, randomBoard, score } from './rules';
+import { allLines, completedLines, isValidBoard, oneAway, outcome, randomBoard, score } from './rules';
 
 /** 1 to N×N in reading order, so row r is r*n+1 .. r*n+n. */
 const inOrder = (n: number) => Array.from({ length: n * n }, (_, index) => index + 1);
@@ -80,5 +80,32 @@ describe('who has won', () => {
   it('follows the size of the board, not a fixed 5', () => {
     expect(outcome([4, 0], 4)).toEqual({ winner: 0, reason: 'win' });
     expect(outcome([5, 0], 8)).toBeNull();
+  });
+});
+
+describe('the numbers that were all you needed', () => {
+  it('names the one number that would have finished the word', () => {
+    // A 3 by 3 board with the top row and the first column: two lines. Only 5 gives the third, along the rising diagonal.
+    expect(oneAway(inOrder(3), [1, 2, 3, 4, 7], 3)).toEqual([5]);
+  });
+
+  it('names every such number, in board order', () => {
+    expect(oneAway(inOrder(4), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 4)).toEqual([13, 14, 15, 16]);
+  });
+
+  it('is empty when no single number would have finished the word', () => {
+    expect(oneAway(inOrder(4), [1, 2, 3, 4], 4)).toEqual([]);
+    expect(oneAway(inOrder(5), [], 5)).toEqual([]);
+  });
+
+  it('never names a number that was called', () => {
+    const board = randomBoard(5, () => 0.3);
+    const called = board.slice(0, 18);
+    for (const number of oneAway(board, called, 5)) expect(called).not.toContain(number);
+  });
+
+  it('counts a number that finishes two lines at once', () => {
+    // One line so far, two short of three; 7 finishes the first column and the rising diagonal together.
+    expect(oneAway(inOrder(3), [1, 2, 3, 4, 5], 3)).toEqual([7]);
   });
 });
