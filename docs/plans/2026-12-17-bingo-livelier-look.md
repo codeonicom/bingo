@@ -31,10 +31,12 @@ Two rules hold everywhere. Your mark and theirs differ in shape as well as colou
 ## The layouts
 
 - **Stacked:** players, turn bar, board, calls. The phone at 375 px always uses this one.
-- **Face to face:** you on the left, them on the right, the board as tall as the window. Default from 900 px wide.
+- **Face to face:** you on the left, them on the right, the board between. Default from 900 px wide.
 - **Open book:** board on one page; turn, players and calls in two columns on the other.
 
 Each player has room for a reaction bubble in all three. The header has a sound button, and the settings have a marked gap for the clock. Their rules are planned separately.
+
+**Board size (owner, 17 December):** moderate on a desktop, at most about 520 px, however big the window is. On a phone or tablet it is as big as fits the screen. A touch screen is told apart by `pointer: coarse`, so a tablet on its side also gets the big board.
 
 ## How themes are stored and applied
 

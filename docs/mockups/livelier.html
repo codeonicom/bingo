@@ -13,6 +13,8 @@ ol { list-style: none; }
 fieldset { border: 0; min-width: 0; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
+/* The board is a moderate size with a mouse, and as big as fits on a phone or tablet. */
+:root { --most: 520px; } @media (pointer: coarse), (max-width: 899px) { :root { --most: 1100px; } }
 body { margin: 0; min-height: 100dvh; background: var(--desk-art) var(--desk); background-color: var(--desk); font: 400 1.0625rem/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: clip; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 [hidden] { display: none !important; }
@@ -50,7 +52,7 @@ main { overflow-x: clip; max-width: 1800px; margin: 0 auto; padding: 4px clamp(1
 .home h1 .word { --lw: 0.72em; margin: -0.1em 0.06em 0; }
 [data-theme="hall"] .home h1, [data-theme="chalk"] .home h1, [data-theme="pegs"] .home h1 { font-size: clamp(1.9rem, 4.2vw, 4.9rem); }
 .lead { color: var(--soft); font-size: clamp(1.02rem, 1.2vw, 1.35rem); max-width: 34em; }
-.show { position: relative; aspect-ratio: 1.36; width: 100%; max-width: 1000px; margin: 0 auto; }
+.show { position: relative; aspect-ratio: 1.36; width: 100%; max-width: 760px; margin: 0 auto; }
 .show .sheet { position: absolute; cursor: pointer; padding: 3%; }
 .show .front { width: 59%; left: 0; bottom: 0; transform: rotate(-3deg); z-index: 2; }
 .show .back { width: 48%; right: 1%; top: 2%; transform: rotate(4.5deg); }
@@ -105,7 +107,7 @@ main { overflow-x: clip; max-width: 1800px; margin: 0 auto; padding: 4px clamp(1
 }
 
 /* ---------- A GAME ---------- */
-.game { display: grid; gap: 10px; margin: 0 auto; width: min(100%, max(340px, 100dvh - 390px), 780px);
+.game { display: grid; gap: 10px; margin: 0 auto; width: min(100%, max(340px, 100dvh - 330px), var(--most));
   grid-template: "me them" auto "turn turn" auto "sheet sheet" auto "calls calls" auto / minmax(0, 1fr) minmax(0, 1fr); }
 .player { grid-area: them; position: relative; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 8px 10px; border: 2px dashed var(--edge); border-radius: var(--round); }
 .player.m { grid-area: me; }
@@ -146,7 +148,7 @@ main { overflow-x: clip; max-width: 1800px; margin: 0 auto; padding: 4px clamp(1
   .arrange { display: flex; gap: 4px; } .arrange .icon[aria-pressed="true"] { background: var(--ink); color: var(--desk); }
 
   /* Face to face: you on the left, them on the right, the board as tall as the window. */
-  .game[data-layout="face"] { --board: max(360px, min(100dvh - 234px, 100vw - 560px, 1100px)); width: auto; justify-content: center; gap: 14px clamp(20px, 3vw, 64px);
+  .game[data-layout="face"] { --board: max(360px, min(100dvh - 234px, 100vw - 560px, var(--most))); width: auto; justify-content: center; gap: 14px clamp(20px, 3vw, 64px);
     grid-template: "me turn them" auto "me sheet them" auto / minmax(190px, 340px) var(--board) minmax(190px, 340px); }
   [data-layout="face"] .calls { display: none; }
   [data-layout="face"] .player { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr); align-items: start; gap: 14px 8px; padding: 18px; }
@@ -161,7 +163,7 @@ main { overflow-x: clip; max-width: 1800px; margin: 0 auto; padding: 4px clamp(1
   [data-layout="face"] .turn b { font-size: 2.3rem; }
 
   /* Open book: the board on one page, the running record on the other. */
-  .game[data-layout="book"] { --board: max(360px, min(100dvh - 150px, 100vw - 540px, 1040px)); width: fit-content; max-width: 100%; position: relative; gap: 14px; padding: 18px 26px;
+  .game[data-layout="book"] { --board: max(360px, min(100dvh - 150px, 100vw - 540px, var(--most))); width: fit-content; max-width: 100%; position: relative; gap: 14px; padding: 18px 26px;
     grid-template: "sheet . turn turn" auto "sheet . me them" auto "sheet . calls calls" 1fr / var(--board) 44px minmax(150px, 290px) minmax(150px, 290px);
     background: var(--face-art), linear-gradient(var(--face), var(--face)); border-radius: max(6px, var(--sheet-round)); box-shadow: 0 1px 0 #0002, 0 14px 30px -12px #0007; }
   .game[data-layout="book"]::before { content: ""; position: absolute; top: 14px; bottom: 14px; left: calc(26px + var(--board) + 22px); width: 28px; background: radial-gradient(circle at 5px 15px, var(--ink) 4px, #0000 4.6px) 0 0 / 28px 30px, radial-gradient(circle at 23px 15px, var(--ink) 4px, #0000 4.6px) 0 0 / 28px 30px, linear-gradient(#0000 12px, var(--soft) 12px 18px, #0000 18px) 50% 0 / 18px 30px repeat-y; }
@@ -194,7 +196,7 @@ main { overflow-x: clip; max-width: 1800px; margin: 0 auto; padding: 4px clamp(1
 @media (max-width: 1099px) { .moment:has(.burst) { padding-top: 64px; } .burst { scale: 0.72; } .burst:nth-of-type(3), .burst:nth-of-type(4) { display: none; } }
 @media (min-width: 1100px) {
   .end { grid-template-columns: minmax(0, 1fr) minmax(420px, 1.15fr) minmax(0, 1fr); align-items: center; gap: clamp(20px, 3vw, 64px); min-height: calc(100dvh - 160px); }
-  .end .duo { display: contents; } .end .duo figure { width: 100%; max-width: 560px; } .end .duo figure:first-child { order: 1; justify-self: end; } .end .moment { order: 2; } .end .duo figure:last-child { order: 3; justify-self: start; }
+  .end .duo { display: contents; } .end .duo figure { width: 100%; max-width: 420px; } .end .duo figure:first-child { order: 1; justify-self: end; } .end .moment { order: 2; } .end .duo figure:last-child { order: 3; justify-self: start; }
   .duo .sheet { padding: 18px; } .duo figcaption { font-size: 1.6rem; }
 }
 
