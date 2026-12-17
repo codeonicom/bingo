@@ -10,12 +10,13 @@
 //   GET  /api/me/games?before=MS    their games, newest first, 20 at a time
 //   GET  /api/players/HANDLE        a full account's public profile
 //   POST /api/games/computer        a finished game against the computer, to be counted (api.ts)
+//   POST /api/rooms/CODE/status     how a game stands, for a browser that holds a seat in it
 //   POST /api/rooms/CODE/fail-next-record   local copies only: the live test makes a record write fail
 //
 // A room is a Durable Object (room.ts): one small server per game that both
 // players reach by the room's code, wherever they are.
 import { readSettings } from '../shared/game';
-import { apiRoute } from './api';
+import { apiRoute, boundedText } from './api';
 import { originAllowed } from './origins';
 import { invitePage } from './preview';
 import type { Room } from './room';
@@ -35,6 +36,8 @@ export interface Env {
 // Letters and digits that are hard to mix up when read aloud or typed: no i, l, o, 0 or 1.
 const CODE_CHARACTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
 const CODE_LENGTH = 6;
+/** A status request is a secret and a pair of braces. */
+const MAX_STATUS_BYTES = 1024;
 
 function randomCode(): string {
   const picks = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
@@ -55,6 +58,22 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
     if (await roomFor(env, code).create(code, settings, new URL(request.url).origin)) return Response.json({ code });
   }
   return Response.json({ error: 'Could not make a room. Please try again.' }, { status: 503 });
+}
+
+// The one browser that holds a seat is told how its game stands; anyone else, and a code with no room, gets a 404.
+async function roomStatus(request: Request, env: Env, code: string): Promise<Response> {
+  const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+  const text = await boundedText(request, MAX_STATUS_BYTES);
+  let body: { secret?: unknown } | null = null;
+  try {
+    body = text === null ? null : JSON.parse(text);
+  } catch {
+    // not JSON
+  }
+  const secret = body?.secret;
+  if (typeof secret !== 'string' || secret.length < 16 || secret.length > 200) return reply({ error: 'That request could not be read.' }, 400);
+  const found = await roomFor(env, code).status(secret);
+  return found ? reply(found) : reply({ error: 'There is no game for you with that code.' }, 404);
 }
 
 export default {
@@ -85,6 +104,9 @@ export default {
       const stored = await roomFor(env, failing[1]).failNextRecord(body.mode);
       return stored ? Response.json({ ok: true }) : Response.json({ error: 'There is no game with that code.' }, { status: 404 });
     }
+
+    const status = pathname.match(/^\/api\/rooms\/([a-z0-9]{6})\/status$/);
+    if (status && request.method === 'POST') return roomStatus(request, env, status[1]);
 
     const socket = pathname.match(/^\/api\/rooms\/([a-z0-9]{6})\/socket$/);
     if (socket && request.method === 'GET') return roomFor(env, socket[1]).fetch(request);

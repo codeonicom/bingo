@@ -13,8 +13,8 @@
 // is left in memory, so the game is read back from storage and each socket
 // remembers its player's seat in a small note attached to it.
 import { DurableObject } from 'cloudflare:workers';
-import { call, type Game, join, newGame, place, rematch, type Seat, type Settings, stateFor, turnTimedOut } from '../shared/game';
-import type { ClientMessage, ServerMessage } from '../shared/messages';
+import { call, type Game, giveUp, join, moreTime, newGame, pause, place, rematch, resume, type Seat, type Settings, stateFor, statusFor, turnTimedOut } from '../shared/game';
+import type { ClientMessage, RoomStatus, ServerMessage } from '../shared/messages';
 import type { Env } from './index';
 import { writeRecord } from './records-db';
 import { DAY, keepRecord, mayDelete, newSaved, nextAlarmAt, readSaved, recordFailed, recordWritten, type Saved } from './saved';
@@ -201,6 +201,10 @@ export class Room extends DurableObject<Env> {
       if (message.type === 'place') problem = place(game, seat, message.board, now);
       else if (message.type === 'call') problem = call(game, seat, message.number, now);
       else if (message.type === 'rematch') problem = rematch(game, seat, now);
+      else if (message.type === 'pause') problem = pause(game, seat, now);
+      else if (message.type === 'resume') problem = resume(game, seat, now);
+      else if (message.type === 'more-time') problem = moreTime(game, seat, now);
+      else if (message.type === 'give-up') problem = giveUp(game, seat);
       else return;
     }
 
@@ -217,6 +221,15 @@ export class Room extends DurableObject<Env> {
       this.reportFinishedGame(saved);
       await this.flushIfDue(saved);
     }
+  }
+
+  /**
+   * How the game stands for the browser that holds this secret, or null when it holds no seat or there is
+   * no room. It only reads: it saves nothing, moves no alarm and shows nobody as connected.
+   */
+  async status(secret: string): Promise<RoomStatus | null> {
+    const saved = await this.load();
+    return saved ? statusFor(saved.game, await fingerprint(secret)) : null;
   }
 
   /** A player left or lost their connection. The other player is told; the game goes on. */
@@ -262,10 +275,10 @@ export class Room extends DurableObject<Env> {
   /**
    * Adds one to the public total of games played, shown on codeoni.com. The
    * request carries the name of the total and nothing about the game. It is
-   * sent from here, not from a browser, so a player cannot inflate it.
+   * sent from here, not from a browser, so a player cannot inflate it. A game called off is not counted.
    */
   private reportFinishedGame(saved: Saved): void {
-    if (saved.origin !== LIVE_ADDRESS) return;
+    if (saved.origin !== LIVE_ADDRESS || saved.game.result?.reason === 'abandoned') return;
     const sending = fetch(COUNTS_ADDRESS, {
       method: 'POST',
       // codeoni.com only counts requests that say who is asking, as a browser does.
