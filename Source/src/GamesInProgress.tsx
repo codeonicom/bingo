@@ -40,7 +40,8 @@ export function GamesInProgress({ onOpen }: { onOpen: (code: string) => void }) 
 
     async function refresh() {
       const codes = myGames();
-      if (asking || codes.length === 0) return;
+      if (asking) return;
+      if (codes.length === 0) return setRows([]);
       asking = true;
       const secret = mySecret();
       await Promise.all(codes.map((code) => ask(code, secret)));

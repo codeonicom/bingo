@@ -315,10 +315,13 @@ export function moreTime(game: Game, seat: Seat, now: number): string | null {
 /**
  * A player leaves the game. If both had made a move, or this is a game against the computer and the
  * player had, the other player wins; otherwise the game is called off. It works during a pause.
+ * `callOff` is sent by a player who was asked whether to call the game off: if the other player's first
+ * move got in just before, they are told so and do not lose a game they never agreed to lose.
  */
-export function giveUp(game: Game, seat: Seat): string | null {
+export function giveUp(game: Game, seat: Seat, callOff = false): string | null {
   if (game.phase !== 'playing') return 'The game is not being played right now.';
   const resigns = game.solo ? hasMoved(game, seat) : hasMoved(game, 0) && hasMoved(game, 1);
+  if (resigns && callOff) return 'The game has just started, so it was not called off.';
   finish(game, resigns ? { winner: otherSeat(seat), reason: 'resign' } : { winner: null, reason: 'abandoned' });
   return null;
 }

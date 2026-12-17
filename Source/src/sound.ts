@@ -26,7 +26,7 @@ export function setSoundOn(on: boolean): void {
 function unlock(): void {
   try {
     audio ??= new (window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    if (audio.state === 'suspended') void audio.resume();
+    if (audio.state !== 'running') void audio.resume();
   } catch {
     // no Web Audio
   }
@@ -59,7 +59,7 @@ function play(notes: readonly [hertz: number, seconds: number][]): void {
   }
 }
 
-/** Two soft rising notes: the other player has arrived. */
+/** Two soft rising notes: the other player has arrived, or the game has started. */
 export function playJoined(): void {
   play([
     [660, 0.12],

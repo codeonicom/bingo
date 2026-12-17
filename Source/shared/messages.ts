@@ -13,7 +13,7 @@ export type ClientMessage =
   | { type: 'pause' }
   | { type: 'resume' }
   | { type: 'more-time' }
-  | { type: 'give-up' };
+  | { type: 'give-up'; callOff?: boolean };
 
 /** From the room to the browser. */
 export type ServerMessage = { type: 'state'; state: RoomState } | { type: 'error'; message: string };

@@ -204,7 +204,7 @@ export class Room extends DurableObject<Env> {
       else if (message.type === 'pause') problem = pause(game, seat, now);
       else if (message.type === 'resume') problem = resume(game, seat, now);
       else if (message.type === 'more-time') problem = moreTime(game, seat, now);
-      else if (message.type === 'give-up') problem = giveUp(game, seat);
+      else if (message.type === 'give-up') problem = giveUp(game, seat, message.callOff === true);
       else return;
     }
 

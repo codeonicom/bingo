@@ -423,6 +423,15 @@ describe('giving up', () => {
     expect(second.result).toEqual({ winner: null, reason: 'abandoned' });
   });
 
+  it('does not turn "call it off" into a loss when the first moves have just been made', () => {
+    const late = moved();
+    expect(giveUp(late, 0, true)).toBe('The game has just started, so it was not called off.');
+    expect(late.phase).toBe('playing');
+    const early = started();
+    expect(giveUp(early, 0, true)).toBeNull();
+    expect(early.result).toEqual({ winner: null, reason: 'abandoned' });
+  });
+
   it('works during a pause, by either player', () => {
     const game = moved();
     pause(game, 0, NOW);

@@ -79,6 +79,10 @@ export function useRoom(code: string, name: string) {
           if (otherJoined(previous, next)) {
             playJoined();
             if (document.hidden) document.title = next.players[next.you === 0 ? 1 : 0]!.name + ' joined - Bingo';
+          } else if (previous?.phase === 'placing' && next.phase === 'playing') {
+            // Whoever placed their board first has been waiting, and has 15 seconds for a first move.
+            playJoined();
+            if (document.hidden) document.title = 'Your game has started - Bingo';
           }
           // The front page lists games that are not over; a rematch makes this one one again.
           if (next.phase === 'finished') forgetGame(code);
@@ -98,8 +102,9 @@ export function useRoom(code: string, name: string) {
         if (event.code === REPLACED) return setConnection('replaced');
         if (event.code === EXPIRED) return closed('gone');
         failures += 1;
-        // A room that never answered does not exist, or no longer does.
-        if (!everOpened && failures >= 2) return closed('gone');
+        // A room that never answered does not exist, or no longer does. Its code is kept: it may only have been
+        // the network, and the front page finds out for itself.
+        if (!everOpened && failures >= 2) return setConnection('gone');
         setConnection('lost');
         retry = setTimeout(() => void connect(), Math.min(5000, 500 * 2 ** failures));
       };

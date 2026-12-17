@@ -62,7 +62,7 @@ export function useSoloRoom(name: string) {
       if (message.type === 'pause') refused = pause(game, ME, Date.now());
       if (message.type === 'resume') refused = resume(game, ME, Date.now());
       if (message.type === 'more-time') refused = moreTime(game, ME, Date.now());
-      if (message.type === 'give-up') refused = giveUp(game, ME);
+      if (message.type === 'give-up') refused = giveUp(game, ME, message.callOff);
       if (message.type === 'rematch') {
         rematch(game, COMPUTER, Date.now()); // the computer is always up for another game
         refused = rematch(game, ME, Date.now());

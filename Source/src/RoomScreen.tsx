@@ -317,7 +317,7 @@ function Turn({ state, clockAhead, theirName, solo, send }: { state: RoomState; 
         {!solo && !moved(state.you)
           ? 'Make your first move, or the game is called off.'
           : (state.players[state.you]!.missed ?? 0) > 0
-            ? 'Miss one more and you lose.'
+            ? <>{last ? <>{name} called {last}. </> : ''}Miss one more and you lose.</>
             : last
               ? <>{name} called {last}.</>
               : 'Call a number.'}
@@ -367,6 +367,8 @@ function Controls({ state, solo, send }: { state: RoomState; solo: boolean; send
   }, [asking]);
   // Before both have made a first move, giving up calls the game off instead (shared/game.ts).
   const callsOff = solo ? !state.calledBy.includes(state.you) : !state.started;
+  // The question changes meaning when the game starts, so one that is open then goes away.
+  useEffect(() => setAsking(false), [callsOff]);
   function close() {
     setAsking(false);
     giveUp.current?.focus();
@@ -390,7 +392,7 @@ function Controls({ state, solo, send }: { state: RoomState; solo: boolean; send
             <button
               className="button"
               onClick={() => {
-                send({ type: 'give-up' });
+                send({ type: 'give-up', callOff: callsOff });
                 close();
               }}
             >
