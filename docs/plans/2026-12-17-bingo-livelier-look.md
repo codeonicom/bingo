@@ -85,8 +85,9 @@ If sounds and reactions are built at the same time, do 2 first: both change `Roo
 - A special layout for a phone on its side, and a new look for the number-placing screen, `/me` and profiles (they pick up theme colours only).
 - The mockup draws BINGO only. Another word would need more drawn letters for Chalkboard, Cross-stitch and Blueprint.
 
-## Questions for the owner
+## Decided by the owner, 17 December
 
-1. **Should the other player's calls become loops instead of crosses?** It makes the two players clear without colour, but changes a mark people know. Recommendation: yes.
-2. **Should Face to face be the default on wide screens?** Recommendation: yes, with the switch in plain sight for anyone who prefers today's column.
-3. **All five new themes, or a first pair?** Recommendation: launch the picker with Chalkboard and Bingo hall, the two furthest from paper, then add the rest one by one.
+1. The other player's calls become loops; yours stay crosses.
+2. Face to face is the default on wide screens, with the switch in plain sight.
+3. The picker launches with Chalkboard and Bingo hall; the rest follow one by one.
+4. The board is a moderate size on a desktop, and as big as fits on a phone or tablet.
