@@ -1,8 +1,9 @@
 // The server. It runs on Cloudflare as a Worker and answers the addresses below;
 // every other address is a file of the app, which Cloudflare serves itself
-// (see "assets" in wrangler.jsonc). Every route first checks the Origin, so only
+// (see "assets" in wrangler.jsonc). Every route under /api first checks the Origin, so only
 // the game's own page (or a local one while developing) can use them.
 //
+//   GET  /r/CODE                    the app's page with an invite's title and picture, for link previews (preview.ts)
 //   POST /api/rooms                 makes a room and replies with its code
 //   GET  /api/rooms/CODE/socket     opens the live connection to that room
 //   GET  /api/me                    the signed-in player's stats (api.ts)
@@ -16,6 +17,7 @@
 import { readSettings } from '../shared/game';
 import { apiRoute } from './api';
 import { originAllowed } from './origins';
+import { invitePage } from './preview';
 import type { Room } from './room';
 
 export { Room } from './room';
@@ -23,6 +25,8 @@ export { Games } from './passport-calls';
 
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
+  // The app's files, for the pages the Worker answers first.
+  ASSETS: Fetcher;
   TICKET_PUBLIC_KEY?: string;
   // Game records. Previews have no database, so it is optional and nothing is recorded without it.
   DB?: D1Database;
@@ -56,6 +60,13 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
+
+    // Every address under /r/ reaches the Worker. It is the app's page; a room code also gets an invite's tags, and never wakes the room.
+    if (pathname.startsWith('/r/')) {
+      const invite = /^\/r\/[a-z0-9]{6}\/?$/i.test(pathname) && (request.method === 'GET' || request.method === 'HEAD');
+      const page = await env.ASSETS.fetch(request);
+      return invite ? invitePage(page) : page;
+    }
 
     if (pathname.startsWith('/api/') && !originAllowed(request.headers.get('Origin'), request.url)) {
       return Response.json({ error: 'This address is not allowed to use the game.' }, { status: 403 });

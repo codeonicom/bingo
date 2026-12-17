@@ -16,7 +16,7 @@ browser B ──WebSocket──┘
                               CodeOni Passport ── Games ──────┘
 ```
 
-- **The Worker** (`Source/worker/index.ts`) answers the addresses under `/api`, listed below. Everything else is a file of the app, which Cloudflare serves without running any code.
+- **The Worker** (`Source/worker/index.ts`) answers the addresses under `/api`, listed below. It also answers `/r/*`: it fetches the app's page and, for a room code, changes the title, text and picture to an invite's (`Source/worker/preview.ts`), so a chat app shows what the link is. It never asks the Room, so opening a preview never wakes or joins a game. Everything else is a file of the app, which Cloudflare serves without running any code.
 - **The Room** (`Source/worker/room.ts`) is a Durable Object. Cloudflare creates one for each room code and sends every request for that code to the same one, wherever the players are.
 - **The game** (`Source/shared/game.ts` and `rules.ts`) is plain data and functions. The Room calls them; so do the tests.
 - **The database** is a D1 database named `bingo` (`Source/migrations/0001_history.sql`). It holds the record of each finished game; the Room writes to it, and the history routes and the `Games` calls read and change it. Previews have none, and keep nothing.

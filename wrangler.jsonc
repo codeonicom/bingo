@@ -7,12 +7,14 @@
   "preview_urls": true,
   // Builds the app before every deploy, so "npx wrangler deploy" is the whole release.
   "build": { "command": "npm ci && npm run build", "cwd": "Source" },
-  // The app is static files. Addresses under /api go to the Worker first; any other
-  // address that is not a file gets the app, which reads the room code from it.
+  // The app is static files. Addresses under /api and /r go to the Worker first (the Worker
+  // reaches the files through ASSETS); any other address that is not a file gets the app,
+  // which reads the room code from it. A preview takes this whole block, ASSETS included.
   "assets": {
     "directory": "./Source/dist",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/r/*"]
   },
   // One Room object per game. It keeps its state in its own SQLite storage.
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
