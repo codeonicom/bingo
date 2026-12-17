@@ -71,6 +71,8 @@ export interface PlayerState {
   wantsRematch: boolean;
   /** This player has used their pause of the round. */
   pauseUsed: boolean;
+  /** Turns this player has lost to the clock this round. Two lose the game. Read a missing value as 0. */
+  missed: number;
   /** Which kind of account the player has and its handle. The id is deliberately not sent to the other player. */
   account: { kind: AccountKind; handle: string | null } | null;
 }

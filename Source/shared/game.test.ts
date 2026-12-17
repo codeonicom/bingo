@@ -618,6 +618,14 @@ describe('what a player is told', () => {
     expect(JSON.stringify(view)).not.toContain('left');
   });
 
+  it('says how many turns each player has lost to the clock', () => {
+    const game = started();
+    play(game, [1, 2]);
+    expect(stateFor(game, 1, [true, true], NOW).players.map((player) => player!.missed)).toEqual([0, 0]);
+    turnTimedOut(game, game.deadline!);
+    expect(stateFor(game, 1, [true, true], NOW).players.map((player) => player!.missed)).toEqual([1, 0]);
+  });
+
   it('shows both boards once the game is over', () => {
     const game = started([inOrder(5), inOrder(5)]);
     play(game, inOrder(5).slice(0, 21));

@@ -392,7 +392,7 @@ export function stateFor(game: Game, seat: Seat, connected: readonly [boolean, b
     you: seat,
     players: [0, 1].map((index) => {
       const player = game.players[index];
-      return player && { name: player.name, connected: connected[index], score: points[index], placed: player.board !== null, wantsRematch: player.wantsRematch, pauseUsed: player.pauseUsed ?? false, account: player.account ? { kind: player.account.kind, handle: player.account.handle } : null };
+      return player && { name: player.name, connected: connected[index], score: points[index], placed: player.board !== null, wantsRematch: player.wantsRematch, pauseUsed: player.pauseUsed ?? false, missed: player.timeouts ?? 0, account: player.account ? { kind: player.account.kind, handle: player.account.handle } : null };
     }) as RoomState['players'],
     board: game.players[seat]?.board ?? null,
     opponentBoard: game.phase === 'finished' ? (opponent?.board ?? null) : null,
