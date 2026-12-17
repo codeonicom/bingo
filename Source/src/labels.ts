@@ -14,3 +14,8 @@ export function clockText(seconds: number): string {
   if (seconds < 60) return seconds + 's';
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 }
+
+/** How long a turn lasts, as the settings line says it. 0 is no limit. */
+export function turnLength(seconds: number): string {
+  return seconds === 0 ? 'no time limit' : seconds === 60 ? '1 minute a turn' : seconds + ' seconds a turn';
+}

@@ -8,7 +8,8 @@
 //   node tests/room.live.mjs            (in Source; add an address to test another copy)
 //
 // It takes about 85 seconds, because it waits for one turn to run out and for the room to retry a record.
-// (The game left alone waits out its 15 seconds while that turn does.)
+// (The game left alone waits out its 15 seconds while that turn does, and the nudge test, which waits
+// 15 seconds and then 11, runs beside the database checks.)
 import assert from 'node:assert/strict';
 import { signTestTicket } from './tickets.mjs';
 
@@ -23,11 +24,13 @@ async function makeRoom(settings = {}) {
 /** A player: a socket, the latest state the room sent, and a way to wait for a state that fits. */
 function player(code, name, secret = name + '-secret-' + crypto.randomUUID(), ticket = undefined) {
   const socket = new WebSocket(site.replace(/^http/, 'ws') + '/api/rooms/' + code + '/socket');
-  const me = { name, secret, socket, state: null, errors: [], closed: null, waiting: [] };
+  const me = { name, secret, socket, state: null, errors: [], nudges: [], reactions: [], closed: null, waiting: [] };
   socket.onopen = () => socket.send(JSON.stringify({ type: 'join', name, secret, ticket }));
   socket.onmessage = (event) => {
     const message = JSON.parse(event.data);
     if (message.type === 'error') me.errors.push(message.message);
+    else if (message.type === 'nudge') me.nudges.push(message);
+    else if (message.type === 'reaction') me.reactions.push(message);
     else me.state = message.state;
     me.waiting = me.waiting.filter((check) => !check());
   };
@@ -46,6 +49,15 @@ function player(code, name, secret = name + '-secret-' + crypto.randomUUID(), ti
 }
 
 const step = (text) => console.log('  ' + text);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The player to move calls the first number of their own board that is not called yet, and both see it. */
+async function callNext(p, other) {
+  const count = p.state.called.length;
+  p.send({ type: 'call', number: p.state.board.find((value) => !p.state.called.includes(value)) });
+  await p.until((o) => o.state.called.length > count, 'the call to land for the caller');
+  await other.until((o) => o.state.called.length > count, 'the call to land for the other player');
+}
 
 // --- a room that does not exist ---
 {
@@ -253,6 +265,11 @@ step('a rematch starts when both ask, with the first turn going to the other pla
   await b.until((p) => p.errors.length === 3, 'a second give up to be refused');
   step('giving up in a pause gives the game to the other player');
 
+  a.send({ type: 'reaction', id: 'gg' });
+  await b.until((p) => p.reactions.length === 1, 'a reaction after the result');
+  assert.deepEqual(b.reactions[0], { type: 'reaction', from: 0, id: 'gg' });
+  step('a reaction can be sent after the result');
+
   const early = await makeRoom({ fill: 'random', starts: 'creator' });
   const c = player(early, 'Cy');
   const d = player(early, 'Di');
@@ -266,6 +283,136 @@ step('a rematch starts when both ask, with the first turn going to the other pla
 
   for (const p of [a, b, c, d]) p.socket.close();
 }
+
+// --- the clock setting ---
+{
+  const post = (body) => fetch(site + '/api/rooms', { method: 'POST', body: JSON.stringify(body) });
+  for (const turnSeconds of [45, null, '60', -1]) assert.equal((await post({ turnSeconds })).status, 400);
+  step('a clock of 45 seconds, or one that is not 30, 60 or 0, is refused');
+
+  const room = await makeRoom({ fill: 'random', starts: 'creator', turnSeconds: 60 });
+  const a = player(room, 'Ann');
+  const b = player(room, 'Bob');
+  await b.until((p) => p.state?.phase === 'playing', 'the one-minute game to start');
+  assert.equal(b.state.turnSeconds, 60);
+  assert.ok(b.state.deadline - b.state.now > 13000 && b.state.deadline - b.state.now <= 15000); // a first move is 15 seconds
+  await a.until((p) => p.state?.phase === 'playing' && p.state.turn === 0, 'Ann to move');
+  await callNext(a, b);
+  await callNext(b, a);
+  assert.ok(a.state.deadline - a.state.now > 55000 && a.state.deadline - a.state.now <= 60000);
+  assert.ok(a.state.turnStartedAt <= a.state.now && a.state.now - a.state.turnStartedAt < 5000);
+  const fallback = await makeRoom({ fill: 'random', starts: 'creator' });
+  const c = player(fallback, 'Cy');
+  const d = player(fallback, 'Di');
+  await d.until((p) => p.state?.phase === 'playing', 'the default game to start');
+  assert.equal(d.state.turnSeconds, 30);
+  for (const p of [a, b, c, d]) p.socket.close();
+  step('a one-minute game gives a turn 60 seconds after the first moves, and no clock given means 30');
+}
+
+// --- no limit, nudges and reactions: the waits run beside the database checks below ---
+async function noLimit() {
+  const room = await makeRoom({ fill: 'random', starts: 'creator', turnSeconds: 0 });
+  const a = player(room, 'Ann');
+  const b = player(room, 'Bob');
+  await b.until((p) => p.state?.phase === 'playing', 'the no-limit game to start');
+  await a.until((p) => p.state?.phase === 'playing' && p.state.turn === 0, 'Ann to move');
+  for (const p of [a, b]) {
+    assert.equal(p.state.deadline, null);
+    assert.equal(p.state.turnSeconds, 0);
+    assert.equal(typeof p.state.turnStartedAt, 'number');
+  }
+  await callNext(a, b); // a first move has no limit either
+  await callNext(b, a);
+  assert.equal(a.state.started, true);
+  assert.equal(a.state.deadline, null);
+  b.send({ type: 'pause' });
+  await b.until((p) => p.errors.length === 1, 'a pause with no limit to be refused');
+  assert.equal(b.errors[0], 'This game has no clock to pause.');
+  step('with no limit there is no deadline, not even for a first move, and no pause');
+
+  // It is Ann's turn. Bob is waiting.
+  const began = b.state.turnStartedAt;
+  b.send({ type: 'nudge' });
+  await b.until((p) => p.errors.length === 2, 'an early nudge to be refused');
+  assert.equal(b.errors[1], 'Give them a little longer.');
+  assert.equal(a.nudges.length, 0);
+  step('a nudge before 15 seconds is refused');
+
+  await sleep(Math.max(0, began + 15_000 - Date.now()) + 300);
+  const calmState = a.state;
+  b.send({ type: 'nudge' });
+  await a.until((p) => p.nudges.length === 1, 'Ann to be nudged');
+  await b.until((p) => p.nudges.length === 1, 'Bob to get his own nudge back');
+  assert.equal(a.nudges[0].from, 1);
+  assert.ok(a.nudges[0].nextAt - Date.now() > 9000 && a.nudges[0].nextAt - Date.now() <= 10000);
+  assert.equal(a.state, calmState); // no new state was sent: the game is not touched
+  assert.deepEqual([a.state.called.length, a.state.deadline, a.state.turn], [2, null, 0]);
+  b.send({ type: 'nudge' });
+  await b.until((p) => p.errors.length === 3, 'a second nudge at once to be refused');
+  assert.equal(b.errors[2], 'You can nudge again in a moment.');
+  assert.equal(a.nudges.length, 1);
+  a.send({ type: 'nudge' }); // Ann cannot nudge herself on her own turn; it is dropped without a word
+  await sleep(300);
+  assert.equal(a.errors.length, 0);
+  assert.equal(b.nudges.length, 1);
+  step('a nudge after 15 seconds arrives and changes nothing, and a second at once is refused');
+
+  await sleep(11_000);
+  b.send({ type: 'nudge' });
+  await a.until((p) => p.nudges.length === 2, 'the nudge after 11 seconds to arrive');
+  assert.equal(a.state, calmState);
+  step('one 11 seconds later arrives, by which time the room may have slept');
+
+  await callNext(a, b); // 26 seconds into the turn: still fine
+  assert.equal(a.state.deadline, null);
+  step('a move after more than 16 seconds is fine with no limit');
+
+  // Reactions. It is Bob's turn now.
+  a.socket.send('null');
+  a.socket.send('7');
+  a.socket.send('"text"');
+  a.socket.send('[]');
+  a.send({ type: 'reaction', id: 'clap' });
+  await a.until((p) => p.reactions.length === 1, 'Ann to see her reaction');
+  await b.until((p) => p.reactions.length === 1, 'Bob to see the reaction');
+  assert.deepEqual(b.reactions[0], { type: 'reaction', from: 0, id: 'clap' });
+  assert.equal(a.closed, null);
+  a.send({ type: 'reaction', id: 'gg' }); // a second from Ann at once
+  b.send({ type: 'reaction', id: 'tick' }); // Bob has his own limit
+  await a.until((p) => p.reactions.length === 2, 'Bob to be able to react straight away');
+  await sleep(300);
+  assert.deepEqual(a.reactions.map((r) => r.id), ['clap', 'tick']);
+  assert.deepEqual(b.reactions.map((r) => r.id), ['clap', 'tick']);
+  step('a reaction reaches both, a second at once does not, and the other player has a limit of their own');
+
+  await sleep(2100);
+  for (const id of ['nope', 'toString', 7, null]) a.send({ type: 'reaction', id });
+  await sleep(300);
+  assert.equal(b.reactions.length, 2);
+  a.send({ type: 'reaction', id: 'gg' }); // the ones that were not in the list used up none of the wait
+  await b.until((p) => p.reactions.length === 3, 'a reaction after a bad id');
+  step('an unknown id is dropped, and does not use up the wait');
+
+  b.socket.close();
+  await a.until((p) => p.state.players[1].connected === false, 'Ann to see Bob away');
+  a.send({ type: 'nudge' });
+  await a.until((p) => p.errors.length === 1, 'a nudge to an absent player');
+  assert.equal(a.errors[0], 'The other player is away.');
+  await sleep(2100);
+  const mine = a.reactions.length;
+  a.send({ type: 'reaction', id: 'wow' });
+  await sleep(300);
+  assert.equal(a.reactions.length, mine); // no copy when it was not delivered
+  const back = player(room, 'Bob', b.secret);
+  await back.until((p) => p.state?.phase === 'playing', 'Bob back');
+  await sleep(500);
+  assert.equal(back.reactions.length, 0);
+  assert.equal(back.nudges.length, 0);
+  step('nobody is nudged who is away, and a player who comes back gets no old reaction or nudge');
+  for (const p of [a, back]) p.socket.close();
+}
+const noLimitDone = noLimit();
 
 // --- placing your own numbers ---
 const manual = await makeRoom({ fill: 'manual' });
@@ -340,7 +487,6 @@ step('with hand-placed boards the game starts once both are in');
 // The local database outlives runs, so every account here is new each run.
 {
   const run = crypto.randomUUID().slice(0, 8);
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const ticketFor = (sub, kind, name, handle, merged_from) => signTestTicket({ sub, kind, name, handle, ...(merged_from ? { merged_from } : {}) });
   const authed = (path, ticket) => fetch(site + path, { headers: { Authorization: 'Bearer ' + ticket } }).then((r) => r.json());
   const games = async (sub, kind, name, handle, merged_from) => (await authed('/api/me/games', await ticketFor(sub, kind, name, handle, merged_from))).games;
@@ -482,5 +628,6 @@ step('with hand-placed boards the game starts once both are in');
   for (const p of [first.a, first.b, before.a, before.b, after.a, after.b]) p.socket.close();
 }
 
+await noLimitDone;
 for (const p of [ann, bob, dee, eve]) p.socket.close();
 console.log('All checks passed.');

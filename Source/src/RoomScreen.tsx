@@ -4,7 +4,7 @@
 // after every change (see shared/messages.ts). This screen only draws that
 // state and sends the player's actions.
 import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
-import { FIRST_MOVE_SECONDS, NAME_MAX_LENGTH, PAUSE_SECONDS, type Seat, TURN_SECONDS } from '../shared/game';
+import { FIRST_MOVE_SECONDS, NAME_MAX_LENGTH, onFirstMoveClock, PAUSE_SECONDS, type Seat, TURN_SECONDS } from '../shared/game';
 import type { ClientMessage, RoomState } from '../shared/messages';
 import { Board, type Call } from './Board';
 import { Calls } from './Calls';
@@ -12,8 +12,11 @@ import { accountsAddress, fullAccount, noticeKind } from './account';
 import { useAttention } from './attention';
 import { clockText, playerLabel } from './labels';
 import { myName, rememberName } from './me';
+import { isMuted, setMuted } from './mute';
 import { PlaceBoard } from './PlaceBoard';
+import { Bubble, MuteButton, Reactions, useBubble } from './Reactions';
 import { type Challenge, Result } from './Result';
+import { canReact, nudgeButton, type NudgeEvent, type ReactionEvent } from './signals';
 import { setSoundOn, soundOn } from './sound';
 import { startRoom } from './startRoom';
 import { Pens, RestingPen, flyInk, movePen, reducedMotion } from './Tool';
@@ -55,7 +58,7 @@ function Solo({ name, onLeave, onOpen }: { name: string; onLeave: () => void; on
     setStarting(true);
     setProblem('');
     try {
-      onOpen(await startRoom({ fill: 'random', starts: 'random' }), name);
+      onOpen(await startRoom({ fill: 'random', starts: 'random', turnSeconds: 30 }), name);
     } catch (error) {
       setProblem((error as Error).message);
       setStarting(false);
@@ -96,9 +99,18 @@ const CONNECTION_PROBLEMS: Partial<Record<Connection, string>> = {
 };
 
 function Room({ room, code, onLeave, challenge }: { room: ReturnType<typeof useRoom>; code: string; onLeave: () => void; challenge?: Challenge }) {
-  const { state, connection, problem, clockAhead, send, banned, recordingExpected } = room;
+  const { state, connection, problem, clockAhead, send, nudge, reactions, banned, recordingExpected } = room;
+  const you: Seat = state?.you ?? 0;
+  const other: Seat = you === 0 ? 1 : 0;
+  // Muting is per game and per browser (mute.ts); there is nobody to mute against the computer.
+  const [muted, setMutedState] = useState(() => isMuted(code));
+  const mute: Mute = { muted, toggle: () => (setMuted(code, !muted), setMutedState(!muted)) };
   // No turn sound against the computer: it answers in a second, so it would chirp all game.
-  const attention = useAttention(state, clockAhead, { turnSound: !challenge, solo: !!challenge, connection });
+  const attention = useAttention(state, clockAhead, { turnSound: !challenge, solo: !!challenge, connection, nudge, reaction: reactions[other], muted });
+  // The reaction by each player's name; kept here, which stays through the game. One from a muted player is not shown.
+  const mine = useBubble(reactions[you]);
+  const theirs = useBubble(reactions[other]);
+  const bubbles: Bubbles = { mine, theirs: muted ? null : theirs };
 
   const stopped = CONNECTION_PROBLEMS[connection];
   if (stopped) {
@@ -115,6 +127,7 @@ function Room({ room, code, onLeave, challenge }: { room: ReturnType<typeof useR
 
   const them = state.players[state.you === 0 ? 1 : 0];
   const theirName = them?.name ?? 'the other player';
+  const latest = newest(bubbles);
   const notice = noticeKind({ expected: recordingExpected, seatAccount: state.players[state.you]!.account, banned }, accountsAddress(location.hostname));
   const calls: Call[] = state.called.map((number, order) => ({ number, mine: state.calledBy[order] === state.you }));
   const inMatch = (state.phase === 'playing' || state.phase === 'finished') && !!state.board;
@@ -138,7 +151,7 @@ function Room({ room, code, onLeave, challenge }: { room: ReturnType<typeof useR
         </p>
       )}
 
-      {!inMatch && <Scores state={state} />}
+      {!inMatch && <Scores state={state} bubbles={bubbles} />}
 
       {state.phase === 'waiting' && <Invite code={code} />}
 
@@ -146,8 +159,14 @@ function Room({ room, code, onLeave, challenge }: { room: ReturnType<typeof useR
         <PlaceBoard n={state.n} onDone={(board) => send({ type: 'place', board })} />
       )}
       {state.phase === 'placing' && state.board && <p className="status">Your board is set. Waiting for {them ? <bdi>{them.name}</bdi> : 'the other player'} to place theirs…</p>}
+      {state.phase === 'placing' && !challenge && (
+        <div className="actions controls">
+          <Reactions enabled={canReact(state)} onSend={(id) => send({ type: 'reaction', id })} />
+          <MuteButton name={theirName} muted={mute.muted} onToggle={mute.toggle} />
+        </div>
+      )}
 
-      {inMatch && <Match state={state} calls={calls} theirName={theirName} clockAhead={clockAhead} attention={attention} challenge={challenge} send={send} />}
+      {inMatch && <Match state={state} calls={calls} theirName={theirName} clockAhead={clockAhead} attention={attention} sent={nudge?.from === state.you ? nudge : null} bubbles={bubbles} mute={mute} challenge={challenge} send={send} />}
 
       {/* A board filled for you is worth seeing while you wait. */}
       {state.phase === 'waiting' && state.board && (
@@ -167,12 +186,25 @@ function Room({ room, code, onLeave, challenge }: { room: ReturnType<typeof useR
           {problem}
         </p>
       )}
+
+      {/* On a phone or in a low window the players are out of sight when the buttons are in view, so there a bubble is shown here instead, at the top of the window. */}
+      {latest && (
+        <div className="afloat">
+          <Bubble key={latest.id} event={latest} name={latest.from === state.you ? 'You' : <bdi>{theirName}</bdi>} />
+        </div>
+      )}
     </div>
   );
 }
 
+/** What each player has just said, if anything. */
+type Bubbles = { mine: ReactionEvent | null; theirs: ReactionEvent | null };
+
+/** The later of the two, for a place with room for one. */
+const newest = ({ mine, theirs }: Bubbles): ReactionEvent | null => (mine && theirs ? (mine.id > theirs.id ? mine : theirs) : (mine ?? theirs));
+
 /** The two players, each with the word and a letter crossed out for each line they have. `before` is what the scores were before the call that was just made. */
-function Scores({ state, before }: { state: RoomState; before?: readonly [number, number] }) {
+function Scores({ state, before, bubbles }: { state: RoomState; before?: readonly [number, number]; bubbles: Bubbles }) {
   const me = state.players[state.you]!;
   const them = state.players[state.you === 0 ? 1 : 0];
   const live = state.phase === 'playing' && !state.pause && state.turn !== null;
@@ -188,6 +220,7 @@ function Scores({ state, before }: { state: RoomState; before?: readonly [number
         score={me.score}
         from={before?.[0]}
         active={live && state.turn === state.you}
+        bubble={bubbles.mine}
       />
       {them ? (
         <Score
@@ -201,6 +234,7 @@ function Scores({ state, before }: { state: RoomState; before?: readonly [number
           score={them.score}
           from={before?.[1]}
           active={live && state.turn !== state.you}
+          bubble={bubbles.theirs}
           theirs
         />
       ) : (
@@ -211,11 +245,12 @@ function Scores({ state, before }: { state: RoomState; before?: readonly [number
 }
 
 /** A player's name and the word, with one letter crossed out for each line they have, and their pen, which lifts when it is their turn. */
-function Score({ word, name, score, from, active, theirs }: { word: string; name: ReactNode; score: number; from?: number; active: boolean; theirs?: boolean }) {
+function Score({ word, name, score, from, active, bubble, theirs }: { word: string; name: ReactNode; score: number; from?: number; active: boolean; bubble: ReactionEvent | null; theirs?: boolean }) {
   return (
     <div className={'score' + (active ? ' active' : '') + (theirs ? ' theirs' : '')} data-who={theirs ? 'them' : 'me'}>
       <RestingPen mine={!theirs} />
       <span className="who">{name}</span>
+      {bubble && <Bubble key={bubble.id} event={bubble} />}
       <Word word={word} crossed={score} theirs={theirs} from={from !== undefined && score > from ? from : undefined} delay={0.95} label={Math.min(score, word.length) + ' of ' + word.length + ' lines'} />
     </div>
   );
@@ -273,10 +308,11 @@ function useNews(state: RoomState): News | null {
 }
 
 /** The game on the table: the players, the turn, the board and its calls, and after the end the result. */
-function Match({ state, calls, theirName, clockAhead, attention, challenge, send }: { state: RoomState; calls: Call[]; theirName: string; clockAhead: number; attention: ReturnType<typeof useAttention>; challenge?: Challenge; send: (message: ClientMessage) => void }) {
+function Match({ state, calls, theirName, clockAhead, attention, sent, bubbles, mute, challenge, send }: { state: RoomState; calls: Call[]; theirName: string; clockAhead: number; attention: ReturnType<typeof useAttention>; sent: NudgeEvent | null; bubbles: Bubbles; mute: Mute; challenge?: Challenge; send: (message: ClientMessage) => void }) {
   const board = state.board!;
   const news = useNews(state);
   const root = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   const playing = state.phase === 'playing';
   const lastCall = calls[calls.length - 1];
 
@@ -299,6 +335,16 @@ function Match({ state, calls, theirName, clockAhead, attention, challenge, send
     return () => running.forEach((animation) => animation.cancel());
   }, [news]);
 
+  // A nudge shakes the board once. Only the board's own position moves (a transform, so nothing around it does), and a press still lands.
+  const shaken = useRef(attention.shake);
+  useEffect(() => {
+    if (attention.shake === shaken.current) return;
+    shaken.current = attention.shake;
+    if (reducedMotion() || !sheet.current) return;
+    const shake = sheet.current.animate([{ translate: '0' }, { translate: '-7px' }, { translate: '6px' }, { translate: '-4px' }, { translate: '2px' }, { translate: '0' }], { duration: 400, easing: 'ease-out' });
+    return () => shake.cancel();
+  }, [attention.shake]);
+
   // The result waits for the last call to be seen; one timer, and none for a game that ended some other way or was already over.
   const [shownRound, setShownRound] = useState(-1);
   const holding = state.phase === 'finished' && !!news?.finishing && shownRound !== state.round;
@@ -312,15 +358,29 @@ function Match({ state, calls, theirName, clockAhead, attention, challenge, send
 
   return (
     <div className="match" ref={root}>
-      {!(ended && onLines) && <Scores state={state} before={news?.before} />}
+      {!(ended && onLines) && <Scores state={state} before={news?.before} bubbles={bubbles} />}
       {ended ? (
-        <Result state={state} calls={calls} onRematch={() => send({ type: 'rematch' })} challenge={challenge} />
+        <Result
+          state={state}
+          calls={calls}
+          onRematch={() => send({ type: 'rematch' })}
+          challenge={challenge}
+          bubble={onLines ? newest(bubbles) : null}
+          extra={
+            !challenge && (
+              <>
+                <Reactions enabled={canReact(state)} onSend={(id) => send({ type: 'reaction', id })} />
+                <MuteButton name={theirName} muted={mute.muted} onToggle={mute.toggle} />
+              </>
+            )
+          }
+        />
       ) : (
         <>
-          {playing && <Turn state={state} clockAhead={clockAhead} theirName={theirName} solo={!!challenge} reminded={attention.reminded} send={send} />}
+          {playing && <Turn state={state} clockAhead={clockAhead} theirName={theirName} solo={!!challenge} reminded={attention.reminded} nudged={attention.nudged} sent={sent} send={send} />}
           {/* The bar's place is kept while the last call is drawn, so the board does not jump under the pen. */}
           {holding && <div className="turn" aria-hidden="true" />}
-          <div className={'sheet' + (state.pause ? ' rest' : '') + (playing && !state.pause ? (state.turn === state.you ? ' yours' : ' lean') : '')}>
+          <div ref={sheet} className={'sheet' + (state.pause ? ' rest' : '') + (playing && !state.pause ? (state.turn === state.you ? ' yours' : ' lean') : '')}>
             {/* One short pulse for each signal; a new key starts it again without touching the board. */}
             {attention.ping > 0 && playing && state.turn === state.you && !state.pause && <span key={attention.ping} className="ping" aria-hidden="true" />}
             <div className="ink-board">
@@ -337,7 +397,7 @@ function Match({ state, calls, theirName, clockAhead, attention, challenge, send
             </div>
             <Calls calls={calls} theirName={theirName} />
           </div>
-          {playing && <Controls key={state.round} state={state} solo={!!challenge} send={send} />}
+          {playing && <Controls key={state.round} state={state} solo={!!challenge} mute={mute} theirName={theirName} send={send} />}
         </>
       )}
     </div>
@@ -350,7 +410,7 @@ function Match({ state, calls, theirName, clockAhead, attention, challenge, send
  * paused, who paused it and what each player can do. It is not a status: the clock ticks every second, and what
  * a screen reader hears is said in the hidden status at the top of the room. After the reminder it says "Still your turn."
  */
-function Turn({ state, clockAhead, theirName, solo, reminded, send }: { state: RoomState; clockAhead: number; theirName: string; solo: boolean; reminded: boolean; send: (message: ClientMessage) => void }) {
+function Turn({ state, clockAhead, theirName, solo, reminded, nudged, sent, send }: { state: RoomState; clockAhead: number; theirName: string; solo: boolean; reminded: boolean; nudged: boolean; sent: NudgeEvent | null; send: (message: ClientMessage) => void }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 250);
@@ -360,9 +420,11 @@ function Turn({ state, clockAhead, theirName, solo, reminded, send }: { state: R
   const mine = state.turn === state.you;
   const seconds = state.deadline === null ? 0 : Math.max(0, Math.ceil((state.deadline - (now + clockAhead)) / 1000));
   const last = state.called[state.called.length - 1];
-  const moved = (seat: Seat) => state.calledBy.includes(seat);
-  const other: Seat = state.you === 0 ? 1 : 0;
+  // A first move on the 15-second clock: if it does not come, the game is called off. With no limit there is none.
+  const firstMove = onFirstMoveClock({ turn: state.turn, calledBy: state.calledBy, turnSeconds: state.turnSeconds, solo });
   const name = <bdi>{theirName}</bdi>;
+  // What the bar offers while they take their time. Its place is kept all game, so neither the bar nor the clock moves when it comes.
+  const nudging = solo ? 'none' : nudgeButton(state, now + clockAhead, sent);
 
   // Focus goes with the buttons: to Resume when the pause starts, and back to the bar when it ends and Resume goes away.
   const bar = useRef<HTMLDivElement>(null);
@@ -393,17 +455,20 @@ function Turn({ state, clockAhead, theirName, solo, reminded, send }: { state: R
       <>
         <strong className="head">{reminded ? 'Still your turn.' : 'Your turn.'}</strong>{' '}
         <span className="said">
-          {!solo && !moved(state.you)
+          {/* What is at stake is never hidden by a nudge. */}
+          {firstMove
             ? 'Make your first move, or the game is called off.'
             : (state.players[state.you]!.missed ?? 0) > 0
-              ? <>{last ? <>{name} called {last}. </> : ''}Miss one more and you lose.</>
-              : last
-                ? <>{name} called {last}.</>
-                : 'Call a number.'}
+              ? <>{nudged ? <>{name} is waiting. </> : last ? <>{name} called {last}. </> : ''}Miss one more and you lose.</>
+              : nudged
+                ? <>{name} is waiting for you.</>
+                : last
+                  ? <>{name} called {last}.</>
+                  : 'Call a number.'}
         </span>
       </>
     );
-  } else if (!solo && !moved(other)) {
+  } else if (firstMove) {
     words = (
       <strong className="head">
         {name}'s first move.{dots}
@@ -421,16 +486,32 @@ function Turn({ state, clockAhead, theirName, solo, reminded, send }: { state: R
   }
 
   // The bar along the bottom edge is the time left of the time given, redrawn with the clock.
-  const given = (state.pause ? PAUSE_SECONDS : !solo && state.turn !== null && !state.calledBy.includes(state.turn) ? FIRST_MOVE_SECONDS : TURN_SECONDS) * 1000;
+  const given = (state.pause ? PAUSE_SECONDS : firstMove ? FIRST_MOVE_SECONDS : state.turnSeconds || TURN_SECONDS) * 1000;
   const left = state.deadline === null ? 0 : Math.min(1, Math.max(0, (state.deadline - (now + clockAhead)) / given));
 
   return (
     <div className={'turn' + (state.pause ? '' : mine ? ' mine' : ' theirs')} ref={bar} tabIndex={-1}>
       <span className="words">{words}</span>
       <span className="side">
-        <span className={'clock' + (!state.pause && seconds <= 5 ? ' low' : '')} aria-label={seconds + ' seconds left'}>
-          {clockText(seconds)}
-        </span>
+        {/* With no limit there is no clock: the words stand where it was, and nothing shrinks or flashes. */}
+        {state.deadline === null ? (
+          <span className="clock none">No limit</span>
+        ) : (
+          <span className={'clock' + (!state.pause && seconds <= 5 ? ' low' : '')} aria-label={seconds + ' seconds left'}>
+            {clockText(seconds)}
+          </span>
+        )}
+        {!state.pause && !solo && (
+          <span className="slot">
+            {/* One button in both states, so it keeps its focus. */}
+            {(nudging === 'ready' || nudging === 'rest') && (
+              <button className="button" aria-disabled={nudging === 'rest'} onClick={() => nudging === 'ready' && send({ type: 'nudge' })}>
+                {nudging === 'ready' ? 'Nudge' : 'Nudged'}
+              </button>
+            )}
+            {nudging === 'away' && <span>{name} is away</span>}
+          </span>
+        )}
         {state.pause && (
           <span className="actions">
             {state.pause.by === state.you ? (
@@ -445,13 +526,16 @@ function Turn({ state, clockAhead, theirName, solo, reminded, send }: { state: R
           </span>
         )}
       </span>
-      <i className="left" style={{ transform: 'scaleX(' + left + ')' }} />
+      {state.deadline !== null && <i className="left" style={{ transform: 'scaleX(' + left + ')' }} />}
     </div>
   );
 }
 
-/** Pause, give up and sound, under the board. Giving up asks first, in place. */
-function Controls({ state, solo, send }: { state: RoomState; solo: boolean; send: (message: ClientMessage) => void }) {
+/** Whether this browser hides the other player's reactions and nudges, and how to change it. */
+type Mute = { muted: boolean; toggle: () => void };
+
+/** Pause, give up, react, sound and mute, under the board: one group, the most used first. Giving up asks first, in place. */
+function Controls({ state, solo, mute, theirName, send }: { state: RoomState; solo: boolean; mute: Mute; theirName: string; send: (message: ClientMessage) => void }) {
   const me = state.players[state.you]!;
   const [asking, setAsking] = useState(false);
   const giveUp = useRef<HTMLButtonElement>(null);
@@ -470,14 +554,19 @@ function Controls({ state, solo, send }: { state: RoomState; solo: boolean; send
 
   return (
     <>
-      <div className="actions">
-        <button className="button" onClick={() => send({ type: 'pause' })} disabled={!state.started || !!state.pause || me.pauseUsed}>
-          {me.pauseUsed ? 'Pause used' : 'Pause'}
-        </button>
+      <div className="actions controls">
+        {/* No limit, no clock to pause. */}
+        {state.turnSeconds !== 0 && (
+          <button className="button" onClick={() => send({ type: 'pause' })} disabled={!state.started || !!state.pause || me.pauseUsed}>
+            {me.pauseUsed ? 'Pause used' : 'Pause'}
+          </button>
+        )}
         <button className="button" ref={giveUp} onClick={() => setAsking(true)}>
           Give up
         </button>
+        {!solo && <Reactions enabled={canReact(state)} onSend={(id) => send({ type: 'reaction', id })} />}
         <SoundButton />
+        {!solo && <MuteButton name={theirName} muted={mute.muted} onToggle={mute.toggle} />}
       </div>
       {asking && (
         <div className="card ask" role="group" aria-labelledby="ask" onKeyDown={(event) => event.key === 'Escape' && close()}>

@@ -5,11 +5,16 @@
 // room recognises the player by their secret and gives them their seat back.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClientMessage, RoomState, ServerMessage } from '../shared/messages';
+import { isReaction } from '../shared/reactions';
 import { getTicket, isBanned, joinMessage } from './account';
 import { mySecret } from './me';
 import { forgetGame, rememberGame } from './rememberedGames';
+import { type LatestReactions, NO_REACTIONS, type NudgeEvent } from './signals';
 
 export type Connection = 'connecting' | 'open' | 'lost' | 'full' | 'replaced' | 'gone';
+
+/** A refusal of a nudge goes from the screen by itself after this long, if no state has cleared it first. */
+const NUDGE_REFUSAL_MS = 4000;
 
 // Close codes the room uses (see worker/room.ts).
 const REPLACED = 4000;
@@ -24,7 +29,14 @@ export function useRoom(code: string, name: string) {
   const [clockAhead, setClockAhead] = useState(0);
   /** The CodeOni Passport said this account may not play. Whether a game is recorded is read from the player's seat. */
   const [banned, setBanned] = useState(false);
+  // The latest nudge, and the latest reaction of each player. Each has a number that counts up, so two equal ones in a row are two, and
+  // a screen that has seen one does not act on it again. They are not kept across a new page: nothing old is replayed.
+  const [nudge, setNudge] = useState<NudgeEvent | null>(null);
+  const [reactions, setReactions] = useState<LatestReactions>(NO_REACTIONS);
   const socketRef = useRef<WebSocket | null>(null);
+  const counted = useRef(0);
+  const aheadRef = useRef(0);
+  const nudgedAt = useRef(0);
 
   useEffect(() => {
     let stopped = false;
@@ -33,6 +45,7 @@ export function useRoom(code: string, name: string) {
     let retry: ReturnType<typeof setTimeout>;
     // The state before the one that just arrived. Forgotten on every new connection.
     let previous: RoomState | null = null;
+    let refusal: ReturnType<typeof setTimeout>;
 
     /** This player has no way back into the game, so the front page stops offering one. */
     function closed(result: 'full' | 'gone') {
@@ -67,11 +80,21 @@ export function useRoom(code: string, name: string) {
           else if (!previous || previous.phase === 'finished') rememberGame(code);
           previous = next;
           setState(next);
-          setClockAhead(message.state.now - Date.now());
+          aheadRef.current = message.state.now - Date.now();
+          setClockAhead(aheadRef.current);
+          clearTimeout(refusal);
           setProblem('');
-        } else {
+        } else if (message.type === 'error') {
           setProblem(message.message);
-        }
+          // A nudge that came a moment early is not worth a message that stays: the next state or a few seconds clear it.
+          clearTimeout(refusal);
+          if (Date.now() - nudgedAt.current < NUDGE_REFUSAL_MS) refusal = setTimeout(() => setProblem(''), NUDGE_REFUSAL_MS);
+        } else if (message.type === 'nudge' && typeof message.nextAt === 'number') {
+          setNudge({ id: ++counted.current, from: message.from, nextAt: message.nextAt, at: Date.now() + aheadRef.current });
+        } else if (message.type === 'reaction' && isReaction(message.id)) {
+          const latest = { id: ++counted.current, from: message.from, reaction: message.id };
+          setReactions(([first, second]) => (latest.from === 0 ? [latest, second] : [first, latest]));
+        } // anything else is from a newer room than this page knows, and is ignored
       };
 
       socket.onclose = (event) => {
@@ -92,14 +115,16 @@ export function useRoom(code: string, name: string) {
     return () => {
       stopped = true;
       clearTimeout(retry);
+      clearTimeout(refusal);
       socketRef.current?.close();
     };
   }, [code, name]);
 
   const send = useCallback((message: ClientMessage) => {
     const socket = socketRef.current;
+    if (message.type === 'nudge') nudgedAt.current = Date.now();
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
   }, []);
 
-  return { state, connection, problem, clockAhead, send, banned, recordingExpected: true };
+  return { state, connection, problem, clockAhead, send, nudge, reactions, banned, recordingExpected: true };
 }

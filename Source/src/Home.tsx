@@ -1,11 +1,12 @@
 // The first screen: start a game, or join one with a code. An example game plays beside the
 // headline, and a returning player sees how their last games went instead of the rules.
 import { type FormEvent, type KeyboardEvent, useState } from 'react';
-import { type Fill, NAME_MAX_LENGTH, type Starts } from '../shared/game';
+import { type Fill, NAME_MAX_LENGTH, type Starts, type TurnSeconds } from '../shared/game';
 import { fullAccount } from './account';
 import { Demo, useExample } from './Demo';
 import { DEMO_WORD } from './demoGame';
 import { GamesInProgress } from './GamesInProgress';
+import { turnLength } from './labels';
 import { myName, rememberName } from './me';
 import { RecentGames, useRecentGames } from './RecentGames';
 import { startRoom } from './startRoom';
@@ -21,6 +22,7 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
   const example = useExample();
   const [fill, setFill] = useState<Fill>('random');
   const [starts, setStarts] = useState<Starts>('random');
+  const [turnSeconds, setTurnSeconds] = useState<TurnSeconds>(30);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -31,7 +33,7 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
     setBusy(true);
     setProblem('');
     try {
-      onOpen(await startRoom({ fill, starts }));
+      onOpen(await startRoom({ fill, starts, turnSeconds }));
     } catch (error) {
       setProblem((error as Error).message);
       setBusy(false);
@@ -57,7 +59,7 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
   }
 
   const codeLooksRight = /^[a-z0-9]{6}$/i.test(code.trim());
-  const chosen = (fill === 'random' ? 'shuffled boards' : 'your own numbers') + ', ' + (starts === 'random' ? 'random start' : starts === 'creator' ? 'you go first' : 'your friend goes first');
+  const chosen = (fill === 'random' ? 'shuffled boards' : 'your own numbers') + ', ' + (starts === 'random' ? 'random start' : starts === 'creator' ? 'you go first' : 'your friend goes first') + ', ' + turnLength(turnSeconds);
 
   return (
     <div className="landing">
@@ -136,6 +138,19 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
                 <label>
                   <input type="radio" name="starts" checked={starts === 'opponent'} onChange={() => setStarts('opponent')} /> My friend
                 </label>
+              </fieldset>
+              <fieldset>
+                <legend>Time for each turn</legend>
+                <label>
+                  <input type="radio" name="turn" checked={turnSeconds === 30} onChange={() => setTurnSeconds(30)} /> 30 seconds
+                </label>
+                <label>
+                  <input type="radio" name="turn" checked={turnSeconds === 60} onChange={() => setTurnSeconds(60)} /> 1 minute
+                </label>
+                <label>
+                  <input type="radio" name="turn" checked={turnSeconds === 0} onChange={() => setTurnSeconds(0)} /> No limit
+                </label>
+                {turnSeconds === 0 && <p className="muted">The game closes after a day without a move.</p>}
               </fieldset>
             </div>
           </details>

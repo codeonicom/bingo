@@ -8,6 +8,7 @@ import { computerPick } from '../shared/computer';
 import { type Game, call, giveUp, join, moreTime, newGame, pause, rematch, resume, stateFor, turnTimedOut } from '../shared/game';
 import type { ClientMessage, RoomState } from '../shared/messages';
 import { computerReportFor, newGameId, reportComputerGame } from './report';
+import { NO_REACTIONS, type NudgeEvent } from './signals';
 import type { Connection } from './useRoom';
 
 const ME = 0;
@@ -16,7 +17,8 @@ const COMPUTER = 1;
 const THINKING = [700, 1300];
 
 function start(name: string): Game {
-  const game = newGame('solo', { word: 'BINGO', fill: 'random', starts: 'random' });
+  // 30 seconds, always: the timer below would fire again and again with no deadline.
+  const game = newGame('solo', { word: 'BINGO', fill: 'random', starts: 'random', turnSeconds: 30 });
   game.solo = true; // before the players join: the first turn has no 15-second limit
   join(game, 'me', name, Date.now());
   join(game, 'computer', 'Computer', Date.now());
@@ -74,5 +76,5 @@ export function useSoloRoom(name: string) {
     [game, view]
   );
 
-  return { state, connection: 'open' as Connection, problem, clockAhead: 0, send, banned: false, recordingExpected: false };
+  return { state, connection: 'open' as Connection, problem, clockAhead: 0, send, nudge: null as NudgeEvent | null, reactions: NO_REACTIONS, banned: false, recordingExpected: false };
 }

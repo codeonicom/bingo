@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clockText, playerLabel } from './labels';
+import { clockText, playerLabel, turnLength } from './labels';
 
 describe('playerLabel', () => {
   it('marks guests and shows usernames', () => {
@@ -20,5 +20,13 @@ describe('clockText', () => {
     expect(clockText(60)).toBe('1:00');
     expect(clockText(92)).toBe('1:32');
     expect(clockText(120)).toBe('2:00');
+  });
+});
+
+describe('turnLength', () => {
+  it('says each length a turn can have', () => {
+    expect(turnLength(30)).toBe('30 seconds a turn');
+    expect(turnLength(60)).toBe('1 minute a turn');
+    expect(turnLength(0)).toBe('no time limit');
   });
 });

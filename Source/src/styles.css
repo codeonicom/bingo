@@ -138,6 +138,12 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 .turn.theirs .left { background: var(--theirs); }
 .clock { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 1.4rem; line-height: 1; }
 .clock.low { animation: pulse 0.5s steps(2) infinite; }
+.clock.none { font-size: 1.05rem; font-weight: 700; }
+/* the place kept for the nudge in the turn bar: the button, "Nudged" resting, or "away", so nothing in the bar moves when it comes */
+.turn .slot { display: flex; align-items: center; justify-content: flex-end; min-height: 36px; max-width: 100%; font-size: 0.86rem; line-height: 1.15; text-align: right; }
+.turn .slot .button { padding: 8px 14px; }
+.turn .slot .button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
+.turn .slot bdi { max-width: 5em; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
 /* text for screen readers only */
@@ -364,9 +370,47 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 .from-left { animation: from-left 0.3s cubic-bezier(0.3, 0, 0.4, 1.2) backwards; } .from-right { animation: from-right 0.3s cubic-bezier(0.3, 0, 0.4, 1.2) backwards; }
 @keyframes from-left { from { transform: translateX(-60px); opacity: 0; } } @keyframes from-right { from { transform: translateX(60px); opacity: 0; } }
 
+/* REACTIONS AND MUTE: the buttons under the board read as one group, the most used first; the tray is a row of its own beneath them,
+   so the board above never moves. A bubble sits above the player's panel and takes no clicks. Every rule here starts with .room, and the
+   class names are new, so no other screen is touched. */
+.room .controls { gap: 8px; }
+.room .controls .button { padding: 11px 14px; font-size: 0.95rem; }
+.room .controls .button bdi { max-width: 5.5em; }
+.room .button[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+.room .button[aria-expanded="true"], .room .button[aria-pressed="true"] { background: var(--well); }
+.room .tray { container-type: inline-size; order: 9; flex: 1 0 100%; max-width: 38rem; display: grid; gap: 8px; padding: 10px; text-align: center; background: var(--card); border: 1.5px solid var(--ink); border-radius: 14px; }
+.room .tray .emoticons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.room .tray .taunts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+@container (min-width: 440px) { .room .tray .emoticons { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+@container (min-width: 560px) { .room .tray .taunts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.room .tray .react { min-height: 44px; padding: 6px 8px; font: inherit; font-size: 0.9rem; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; color: var(--ink); background: var(--paper); border: 1.5px solid var(--edge); border-radius: 10px; cursor: pointer; }
+.room .tray .emoticons .react { font-size: 1.5rem; font-weight: 400; }
+.room .tray .react:not([aria-disabled="true"]):hover { background: var(--well); }
+.room .tray .react[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+
+.room .score .bubble, .room .result .bubble, .afloat .bubble { position: absolute; z-index: 5; width: max-content; max-width: 100%; padding: 5px 10px; background: var(--card); color: var(--ink); border: 2px solid var(--c, var(--ink)); border-radius: 14px 5px 16px 6px / 6px 15px 5px 14px; font: 600 0.9rem/1.2 system-ui, sans-serif; text-align: left; overflow-wrap: anywhere; pointer-events: none; animation: bubble-in 0.16s ease-out; }
+.room .score .bubble { left: 0; bottom: calc(100% + 8px); }
+.room .score.theirs .bubble { left: auto; right: 0; text-align: right; }
+.room .score .bubble::after { content: ""; position: absolute; top: 100%; left: 16px; border: 7px solid transparent; border-top-color: var(--c); }
+.room .score.theirs .bubble::after { left: auto; right: 16px; }
+.room .bubble.emoticon { font-size: 1.5rem; line-height: 1.15; }
+.room .result .headline { position: relative; max-width: 100%; }
+.room .result .bubble { left: 50%; bottom: 100%; translate: -50% 0; max-width: min(90vw, 24rem); text-align: center; --c: var(--ink); }
+.room .bubble b { display: inline-flex; max-width: 9em; white-space: pre; vertical-align: bottom; }
+.room .bubble bdi { overflow: hidden; text-overflow: ellipsis; }
+/* Where the players and the buttons are not in view together (a phone, a tablet, a low window) a bubble is at the top of the
+   window, so it is seen wherever the page is scrolled to. */
+.afloat { display: none; }
+@media (pointer: coarse), (max-width: 899px), (max-height: 860px) {
+  .afloat { display: block; position: fixed; z-index: 20; inset: max(8px, env(safe-area-inset-top)) 8px auto; pointer-events: none; }
+  .afloat .bubble { position: relative; display: block; margin: 0 auto; max-width: min(100%, 24rem); text-align: center; box-shadow: 0 4px 14px #0005; }
+  .room .score .bubble, .room .result .bubble { display: none; }
+}
+@keyframes bubble-in { from { opacity: 0; transform: translateY(4px) scale(0.96); } }
+
 @media (prefers-reduced-motion: reduce) {
   .drawn path, path.drawn, .word.live .cross, .word .fresh .cross, .burst path { animation: none; stroke-dashoffset: 0; }
-  .latest, .calls li:last-child, .clock.low, .score.active .rest svg, .dots i, .turn.mine .head, .rolls div, .from-left, .from-right { animation: none; }
+  .latest, .calls li:last-child, .clock.low, .room .bubble, .score.active .rest svg, .dots i, .turn.mine .head, .rolls div, .from-left, .from-right { animation: none; }
   .room .sheet, .turn .left { transition: none; }
   .room .sheet.lean { transform: none; }
 }
