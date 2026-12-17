@@ -1,7 +1,7 @@
 // The game's sounds, made with Web Audio so there are no files. A browser keeps sound off until the
 // player has pressed something, so the first press anywhere makes (or wakes) the one audio context;
 // a sound asked for before that is skipped. Everything quietly does nothing when Web Audio or storage
-// is missing. To add a sound, add a function like playJoined that calls play with its notes.
+// is missing. To add a sound, add a function like playJoined that calls play with its notes and how loud they are.
 const KEY = 'bingo-sound';
 
 let audio: AudioContext | null = null;
@@ -38,19 +38,18 @@ export function unlockSoundOnPress(): void {
   addEventListener('keydown', unlock);
 }
 
-/** Plays notes one after another: a pitch in hertz and how long it lasts in seconds. Sine tones with short fades, so nothing clicks. */
-function play(notes: readonly [hertz: number, seconds: number][]): void {
+/** Plays notes one after another: a pitch in hertz and how long it lasts in seconds, at a loudness from 0 to 1. Sine tones with short fades, so nothing clicks. */
+function play(notes: readonly [hertz: number, seconds: number][], loudness: number): void {
   if (!audio || audio.state !== 'running' || !soundOn()) return;
   const FADE = 0.02;
-  const LOUDNESS = 0.1;
   let at = audio.currentTime;
   for (const [hertz, seconds] of notes) {
     const tone = audio.createOscillator();
     const volume = audio.createGain();
     tone.frequency.value = hertz;
     volume.gain.setValueAtTime(0, at);
-    volume.gain.linearRampToValueAtTime(LOUDNESS, at + FADE);
-    volume.gain.setValueAtTime(LOUDNESS, at + seconds - FADE);
+    volume.gain.linearRampToValueAtTime(loudness, at + FADE);
+    volume.gain.setValueAtTime(loudness, at + seconds - FADE);
     volume.gain.linearRampToValueAtTime(0, at + seconds);
     tone.connect(volume).connect(audio.destination);
     tone.start(at);
@@ -59,10 +58,29 @@ function play(notes: readonly [hertz: number, seconds: number][]): void {
   }
 }
 
-/** Two soft rising notes: the other player has arrived, or the game has started. */
+/** Three quick rising notes: the other player has arrived, or the game has started. Not like a turn. */
 export function playJoined(): void {
-  play([
-    [660, 0.12],
-    [880, 0.12]
-  ]);
+  play(
+    [
+      [523, 0.09],
+      [659, 0.09],
+      [784, 0.09]
+    ],
+    0.1
+  );
+}
+
+const TURN: [number, number][] = [
+  [660, 0.12],
+  [880, 0.12]
+];
+
+/** Two soft notes: it is your turn. */
+export function playTurn(): void {
+  play(TURN, 0.08);
+}
+
+/** The same two notes twice, a little louder: it is still your turn. */
+export function playReminder(): void {
+  play([...TURN, ...TURN], 0.12);
 }

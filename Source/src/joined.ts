@@ -11,3 +11,8 @@ export function otherJoined(before: RoomState | null, after: RoomState): boolean
   const other = after.you === 0 ? 1 : 0;
   return before.players[other] === null && after.players[other] !== null;
 }
+
+/** True for the player who placed their board first and has been waiting: the last board is placed and the game begins. */
+export function gameStarted(before: RoomState | null, after: RoomState): boolean {
+  return before?.code === after.code && before.phase === 'placing' && after.phase === 'playing';
+}
