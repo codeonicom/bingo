@@ -3,7 +3,7 @@
 const TITLE = "You've been invited to a game of Bingo";
 const TEXT = 'Open the link to take your seat. Free, and no sign-up needed.';
 const PICTURE = 'https://bingo.codeoni.com/invite.png';
-const PICTURE_ALT = "A bingo board with one line crossed out, and the words You're invited to Bingo.";
+const PICTURE_ALT = "Two bingo boards, one line crossed out on each, and the words You're invited to Bingo.";
 
 const set = (content: string) => ({ element: (tag: Element) => void tag.setAttribute('content', content) });
 
