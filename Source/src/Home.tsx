@@ -1,6 +1,6 @@
 // The first screen: start a game, or join one with a code. An example game plays beside the
 // headline, and a returning player sees how their last games went instead of the rules.
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, useState } from 'react';
 import { type Fill, NAME_MAX_LENGTH, type Starts } from '../shared/game';
 import { fullAccount } from './account';
 import { Demo, useExample } from './Demo';
@@ -44,6 +44,13 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
     onOpen(code.trim().toLowerCase());
   }
 
+  /** Enter in the name field must not start a game with a friend: the player may be here to join one, or to play the computer. */
+  function keepEnter(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    event.currentTarget.blur();
+  }
+
   function playTheComputer() {
     if (!signedIn) rememberName(name.trim());
     onOpen('solo');
@@ -53,7 +60,7 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
   const chosen = (fill === 'random' ? 'shuffled boards' : 'your own numbers') + ', ' + (starts === 'random' ? 'random start' : starts === 'creator' ? 'you go first' : 'your friend goes first');
 
   return (
-    <div className="home">
+    <div className="landing">
       <div className="side">
         <GamesInProgress onOpen={onOpen} />
 
@@ -73,7 +80,7 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
             ) : (
               <label className="name">
                 <span>Your name</span>
-                <input value={name} onChange={(event) => setName(event.target.value)} maxLength={NAME_MAX_LENGTH} placeholder="Sign here" autoComplete="nickname" />
+                <input value={name} onChange={(event) => setName(event.target.value)} onKeyDown={keepEnter} maxLength={NAME_MAX_LENGTH} placeholder="Sign here" autoComplete="nickname" />
               </label>
             )}
             <div className="main-row">

@@ -43,7 +43,7 @@ function useTabInFront(): boolean {
 function useOnScreen(ref: RefObject<Element | null>): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => setOn(entry.isIntersecting));
+    const observer = new IntersectionObserver((entries) => setOn(entries[entries.length - 1].isIntersecting));
     observer.observe(ref.current!);
     return () => observer.disconnect();
   }, [ref]);
@@ -84,7 +84,8 @@ export function useExample() {
   const show = useRef<HTMLDivElement>(null);
   const onScreen = useOnScreen(show);
   const inFront = useTabInFront();
-  const running = onScreen && inFront && !paused && !still;
+  // A pause waits for the boards to be back: between two games there is nothing on the table to look at.
+  const running = onScreen && inFront && !still && (!paused || phase !== 'play');
 
   useEffect(() => {
     if (!running) return;
@@ -172,7 +173,7 @@ export function Demo({ example, onPlay }: { example: ReturnType<typeof useExampl
 
   return (
     <div className="stage">
-      <div className={'show' + (phase === 'leave' ? ' turnpage' : phase === 'arrive' ? ' arrive' : '')} ref={show} aria-hidden="true">
+      <div className={'show' + (still ? '' : phase === 'leave' ? ' turnpage' : phase === 'arrive' ? ' arrive' : '')} ref={show} aria-hidden="true">
         {boards}
       </div>
       <div className="caption">
