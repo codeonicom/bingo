@@ -16,7 +16,7 @@ Two players agree on a word; its length sets the size of the board. A five-lette
 
 ## Not in the first version
 
-A lobby and public challenges, friends, ranking, chat, more than two players, and a choice of word or board size in the app. Each can be added without changing the core. Sign-in is optional and comes from the CodeOni Passport. With an account, a player gets their game history and stats (below); friends, the lobby and ranking are not built.
+A lobby and public challenges, friends, ranking, typed chat, more than two players, and a choice of word or board size in the app. Each can be added without changing the core. Sign-in is optional and comes from the CodeOni Passport. With an account, a player gets their game history and stats (below); friends, the lobby and ranking are not built.
 
 ## What would make it a failure
 
@@ -38,7 +38,9 @@ A game with at least one account in it (a guest counts) leaves a record: when it
 - **Score:** the number of complete rows, columns and diagonals on your own board, recounted after every call.
 - **Win:** your score reaches N, one line for every letter of the word.
 - **Draw:** both players reach N on the same call.
-- **Clock:** against a person, 15 seconds for each player's own first move; if it runs out the game is called off (no winner, not counted). After that, 30 seconds a turn. If it runs out, a number is called at random for that player; a second timeout in the same round forfeits the game, and calling a number yourself does not clear the count. Against the computer there is no first-move limit.
+- **Clock:** against a person, 15 seconds for each player's own first move; if it runs out the game is called off (no winner, not counted). After that, the turn lasts what was chosen when the room was made: 30 seconds, 1 minute or no limit (0 in the code). If it runs out, a number is called at random for that player; a second timeout in the same round forfeits the game, and calling a number yourself does not clear the count. Against the computer there is no first-move limit, and the turn is always 30 seconds. With no limit there is no clock, so no first-move limit, no timeouts and no pause; the room closes a day after its last move and is recorded as not finished.
+- **Nudge:** once the other player has used 15 seconds of their turn (7 of a first move), the player waiting can nudge them: 10 seconds apart for the first three in a turn, then once a minute. The room checks it, and refuses it while the other player is away or the game is paused. It changes nothing in the game.
+- **Reactions (chat):** a fixed list of 16 (`shared/reactions.ts`), sent by id only and shown in a bubble by the sender for 4 seconds. One in 2 seconds from each sender, while both players are there, including after the result. Not stored, so not moderated or recorded; no typing. A player can mute the other in their own browser.
 - **Pause:** once both players have moved, each may pause once a round, on either player's turn, for 2 minutes or until the player who paused resumes. The other player can give 2 more minutes, again and again. The turn goes on with the time it had left, at least 5 seconds. Nobody can call while it is paused.
 - **Give up:** the other player wins; before both have moved the game is called off instead. It works during a pause.
 - **Rematch:** when both players ask, a new round starts with the same settings and the other player goes first.
