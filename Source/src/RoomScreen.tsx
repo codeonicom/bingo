@@ -4,14 +4,15 @@
 // after every change (see shared/messages.ts). This screen only draws that
 // state and sends the player's actions.
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
-import { NAME_MAX_LENGTH } from '../shared/game';
-import type { RoomState } from '../shared/messages';
+import { NAME_MAX_LENGTH, type Seat } from '../shared/game';
+import type { ClientMessage, RoomState } from '../shared/messages';
 import { Board, type Call } from './Board';
 import { Fireworks } from './Fireworks';
 import { accountsAddress, fullAccount, noticeKind } from './account';
-import { playerLabel } from './labels';
+import { clockText, playerLabel } from './labels';
 import { myName, rememberName } from './me';
 import { PlaceBoard } from './PlaceBoard';
+import { setSoundOn, soundOn } from './sound';
 import { startRoom } from './startRoom';
 import { type Connection, useRoom } from './useRoom';
 import { useSoloRoom } from './useSoloRoom';
@@ -159,17 +160,18 @@ function Room({ room, code, onLeave, challenge }: { room: ReturnType<typeof useR
 
       {state.phase === 'playing' && state.board && (
         <>
-          <Turn state={state} clockAhead={clockAhead} theirName={theirName} />
-          <div className="sheet">
+          <Turn state={state} clockAhead={clockAhead} theirName={theirName} solo={!!challenge} send={send} />
+          <div className={'sheet' + (state.pause ? ' rest' : '')}>
             <Calls calls={calls} theirName={theirName} />
             <Board
               n={state.n}
               board={state.board}
               calls={calls}
-              onCall={state.turn === state.you ? (number) => send({ type: 'call', number }) : undefined}
+              onCall={state.turn === state.you && !state.pause ? (number) => send({ type: 'call', number }) : undefined}
               latest={lastCall && !lastCall.mine ? lastCall.number : undefined}
             />
           </div>
+          <Controls key={state.round} state={state} solo={!!challenge} send={send} />
         </>
       )}
 
@@ -199,6 +201,12 @@ function Room({ room, code, onLeave, challenge }: { room: ReturnType<typeof useR
       {state.phase === 'waiting' && state.board && (
         <div className="sheet">
           <Board n={state.n} board={state.board} calls={[]} />
+        </div>
+      )}
+
+      {state.phase === 'waiting' && (
+        <div className="actions">
+          <SoundButton />
         </div>
       )}
 
@@ -280,8 +288,12 @@ function Invite({ code }: { code: string }) {
   );
 }
 
-/** Whose turn it is and how long is left, counted down by this device from the room's deadline. */
-function Turn({ state, clockAhead, theirName }: { state: RoomState; clockAhead: number; theirName: string }) {
+/**
+ * Whose turn it is and how long is left, counted down by this device from the room's deadline. It says what is at
+ * stake (a first move that does not come calls the game off; a second missed turn loses) and, while the game is
+ * paused, who paused it and what each player can do. Only the words are a status: the clock ticks every second.
+ */
+function Turn({ state, clockAhead, theirName, solo, send }: { state: RoomState; clockAhead: number; theirName: string; solo: boolean; send: (message: ClientMessage) => void }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 250);
@@ -291,17 +303,121 @@ function Turn({ state, clockAhead, theirName }: { state: RoomState; clockAhead: 
   const mine = state.turn === state.you;
   const seconds = state.deadline === null ? 0 : Math.max(0, Math.ceil((state.deadline - (now + clockAhead)) / 1000));
   const last = state.called[state.called.length - 1];
+  const moved = (seat: Seat) => state.calledBy.includes(seat);
+  const other: Seat = state.you === 0 ? 1 : 0;
+  const name = <bdi>{theirName}</bdi>;
+
+  let words: ReactNode;
+  if (state.pause) {
+    words = <strong>{state.pause.by === state.you ? 'You' : name} paused the game.</strong>;
+  } else if (mine) {
+    words = (
+      <>
+        <strong>Your turn.</strong>{' '}
+        {!solo && !moved(state.you)
+          ? 'Make your first move, or the game is called off.'
+          : (state.players[state.you]!.missed ?? 0) > 0
+            ? 'Miss one more and you lose.'
+            : last
+              ? <>{name} called {last}.</>
+              : 'Call a number.'}
+      </>
+    );
+  } else if (!solo && !moved(other)) {
+    words = <strong>{name}'s first move.</strong>;
+  } else {
+    words = (
+      <>
+        <strong>{name}'s turn.</strong> {last ? 'You called ' + last + '.' : ''}
+      </>
+    );
+  }
 
   return (
-    <div className={'turn' + (mine ? ' mine' : '')} role="status">
-      <span>
-        <strong>{mine ? 'Your turn.' : <><bdi>{theirName}</bdi>'s turn.</>}</strong>{' '}
-        {last ? <>{mine ? <><bdi>{theirName}</bdi> called </> : 'You called '}{last}.</> : mine ? 'Call a number.' : ''}
+    <div className={'turn' + (mine && !state.pause ? ' mine' : '')}>
+      <span role="status">{words}</span>
+      <span className={'clock' + (!state.pause && seconds <= 5 ? ' low' : '')} aria-label={seconds + ' seconds left'}>
+        {clockText(seconds)}
       </span>
-      <span className={'clock' + (seconds <= 5 ? ' low' : '')} aria-label={seconds + ' seconds left'}>
-        {seconds}s
-      </span>
+      {state.pause && (
+        <div className="actions">
+          {state.pause.by === state.you ? (
+            <button className="button primary" onClick={() => send({ type: 'resume' })}>
+              Resume
+            </button>
+          ) : (
+            <button className="button" onClick={() => send({ type: 'more-time' })}>
+              Give more time
+            </button>
+          )}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Pause, give up and sound, under the board. Giving up asks first, in place. */
+function Controls({ state, solo, send }: { state: RoomState; solo: boolean; send: (message: ClientMessage) => void }) {
+  const me = state.players[state.you]!;
+  const [asking, setAsking] = useState(false);
+  const giveUp = useRef<HTMLButtonElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (asking) keep.current?.focus();
+  }, [asking]);
+  // Before both have made a first move, giving up calls the game off instead (shared/game.ts).
+  const callsOff = solo ? !state.calledBy.includes(state.you) : !state.started;
+  function close() {
+    setAsking(false);
+    giveUp.current?.focus();
+  }
+
+  return (
+    <>
+      <div className="actions">
+        <button className="button" onClick={() => send({ type: 'pause' })} disabled={!state.started || !!state.pause || me.pauseUsed}>
+          {me.pauseUsed ? 'Pause used' : 'Pause'}
+        </button>
+        <button className="button" ref={giveUp} onClick={() => setAsking(true)}>
+          Give up
+        </button>
+        {!solo && <SoundButton />}
+      </div>
+      {asking && (
+        <div className="card ask" role="group" aria-labelledby="ask" onKeyDown={(event) => event.key === 'Escape' && close()}>
+          <strong id="ask">{callsOff ? 'Call this game off?' : 'Give up this game?'}</strong>
+          <div className="actions">
+            <button
+              className="button"
+              onClick={() => {
+                send({ type: 'give-up' });
+                close();
+              }}
+            >
+              {callsOff ? 'Yes, call it off' : 'Yes, give up'}
+            </button>
+            <button className="button primary" ref={keep} onClick={close}>
+              Keep playing
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function SoundButton() {
+  const [on, setOn] = useState(soundOn);
+  return (
+    <button
+      className="button"
+      onClick={() => {
+        setSoundOn(!on);
+        setOn(!on);
+      }}
+    >
+      Sound: {on ? 'on' : 'off'}
+    </button>
   );
 }
 
@@ -311,13 +427,18 @@ function Result({ state, onRematch, challenge }: { state: RoomState; onRematch: 
   const them = state.players[state.you === 0 ? 1 : 0];
   const theirName = <bdi>{them?.name ?? 'The other player'}</bdi>;
 
-  const headline = result.winner === null ? 'A draw.' : result.winner === state.you ? 'You won!' : 'You lost.';
+  const headline = result.reason === 'abandoned' ? 'Game called off.' : result.winner === null ? 'A draw.' : result.winner === state.you ? 'You won!' : 'You lost.';
+  const loser = result.winner === state.you ? theirName : 'You';
   const detail =
     result.reason === 'draw'
       ? 'You both crossed out the word on the same number.'
-      : result.reason === 'forfeit'
-        ? <>{result.winner === state.you ? theirName : 'You'} ran out of time three turns in a row.</>
-        : <>{result.winner === state.you ? 'You' : theirName} crossed out {state.word} first.</>;
+      : result.reason === 'abandoned'
+        ? 'It ended before you had both made a first move, so it does not count.'
+        : result.reason === 'resign'
+          ? <>{loser} gave up.</>
+          : result.reason === 'forfeit'
+            ? <>{loser} ran out of time twice.</>
+            : <>{result.winner === state.you ? 'You' : theirName} crossed out {state.word} first.</>;
 
   return (
     <div className="card result">
