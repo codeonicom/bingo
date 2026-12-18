@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { THEMES, THEME_IDS } from '../look';
+import styles from '../styles.css?raw';
 import css from './themes.css?raw';
 
 // The colours are read from themes.css itself, so what is tested is what is shown.
@@ -77,6 +78,73 @@ it.each(MODES)('%s, %s: every text and its background reach AA', (theme, mode) =
   for (const text of ['--ink', '--num-called']) {
     const ratio = contrast(rgb(colors[text]), lit);
     if (ratio < 4.5) fail.push(`${text} on the lit square is ${ratio.toFixed(2)}`);
+  }
+  expect(fail).toEqual([]);
+});
+
+it.each(MODES)('%s, %s: the ring round what the keyboard is on is seen against the page, the sheet and the sunken parts', (theme, mode) => {
+  const colors = palette(theme, mode);
+  for (const background of ['--paper', '--card', '--well']) {
+    expect(contrast(rgb(colors['--focus']), rgb(colors[background])), '--focus on ' + background).toBeGreaterThanOrEqual(3);
+  }
+});
+
+it.each(MODES)('%s, %s: a number called over a stroke is read against the halo round it, which is read against the number', (theme, mode) => {
+  const colors = palette(theme, mode);
+  const halo = (colors['--halo'].match(/--[\w-]+/g) ?? []).map((name) => colors[name]);
+  // A theme with no halo draws its marks as fills instead, which the test below holds to the same contrast.
+  if (colors['--halo'] === 'none') return;
+  expect(halo.length).toBeGreaterThan(0);
+  for (const color of halo) for (const text of ['--ink', '--num-called']) expect(contrast(rgb(colors[text]), rgb(color)), text + ' on the halo').toBeGreaterThanOrEqual(4.5);
+});
+
+// What the page really draws: every rule in styles.css that sets a background from a theme variable, and the text colour that
+// element then gets, either its own or the one it takes from what it sits in (named here, and a new rule must be named).
+const INHERITS: Record<string, string> = {
+  '.card': '--ink',
+  '.banner': '--ink',
+  '.score': '--ink',
+  '.score.active': '--ink',
+  '.turn': '--ink',
+  '.board.open .cell:not(:disabled):hover': '--ink',
+  '.cell.blank': '--ink',
+  '.invite .link': '--ink',
+  '.games li': '--ink',
+  '.landing .button': '--ink',
+  '.room .button[aria-expanded="true"], .room .button[aria-pressed="true"]': '--ink',
+  '.room .tray': '--ink',
+  '.room .tray .react:not([aria-disabled="true"]):hover': '--ink',
+  '.picker-head': '--ink',
+  '.theme-card': '--ink'
+};
+// Backgrounds that hold no text, and ones that are not a plain colour.
+const NO_TEXT = ['.turn.theirs .left', '.drip', '.drip.theirs'];
+
+function backgrounds() {
+  const found: { selector: string; background: string; color: string | null }[] = [];
+  for (const [, selector, body] of styles.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const background = /(?:^|;)\s*background(?:-color)?:\s*var\((--[\w-]+)\)\s*(?:;|$)/.exec(body);
+    if (!background || selector.includes('::')) continue;
+    const color = /(?:^|;)\s*color:\s*var\((--[\w-]+)\)/.exec(body);
+    found.push({ selector: selector.replace(/\s+/g, ' ').trim(), background: background[1], color: color?.[1] ?? null });
+  }
+  return found;
+}
+
+it.each(MODES)('%s, %s: what is drawn on a theme background has text that reaches AA', (theme, mode) => {
+  const colors = palette(theme, mode);
+  const fail: string[] = [];
+  const all = backgrounds();
+  expect(all.length).toBeGreaterThan(15);
+  for (const { selector, background, color } of all) {
+    if (NO_TEXT.includes(selector)) continue;
+    const text = color ?? INHERITS[selector];
+    if (!text) {
+      fail.push(selector + ' sets a background and no text colour, and is not named in INHERITS');
+      continue;
+    }
+    const ratio = contrast(rgb(colors[text]), rgb(colors[background]));
+    if (ratio < 4.5) fail.push(`${selector}: ${text} on ${background} is ${ratio.toFixed(2)}`);
   }
   expect(fail).toEqual([]);
 });
