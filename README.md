@@ -37,7 +37,7 @@ A room is one small server that both players reach by the room's code. It keeps 
 
 ## Run it locally
 
-You need Node.js 22.19 or newer.
+You need Node.js 22.19 or newer. The project is developed and checked on Windows, macOS and Linux, and its checks run on all three for every pull request. The commands below are for a POSIX-style shell (on Windows, Git Bash or PowerShell both work).
 
 ```sh
 cd Source
@@ -93,13 +93,19 @@ The live test records games, so a local copy needs `npm run migrate:local` (from
 npx wrangler deploy
 ```
 
-Run it from the top folder, not `Source/`: the build step it starts reinstalls `Source/`. This builds the app and publishes the Worker. Change the address under `routes` in `wrangler.jsonc` to your own first, and the same address in `Source/shared/site.ts`, which says where the live copy runs and reports its visits and finished games (a copy on any other address reports nothing).
+Run it from the top folder, not `Source/`, on every system: the build step it starts reinstalls `Source/`, and on Windows that reinstall breaks a wrangler installed in `Source/` while it is running. This builds the app and publishes the Worker. Change the address under `routes` in `wrangler.jsonc` to your own first, and the same address in `Source/shared/site.ts`, which says where the live copy runs and reports its visits and finished games (a copy on any other address reports nothing).
 
 The live site at bingo.codeoni.com is deployed by Cloudflare Workers Builds when a change is merged to `main`. Workers Builds does not apply database migrations, so a change that adds one needs `npx wrangler d1 migrations apply bingo --remote` run (from the top folder) before it is merged. For a copy of your own, create the database once with `npx wrangler d1 create bingo` and put the id it prints in `wrangler.jsonc`, set `TICKET_PUBLIC_KEY` there to your CodeOni Passport's public key, and publish with `npx wrangler deploy`. Local database state is kept per database id, so apply the local migrations again if the id changes.
 
 ## Check your changes
 
-From `Source/`, the same checks that run on every pull request:
+From `Source/`, the same checks that run on every pull request, in one command:
+
+```sh
+npm run check
+```
+
+or one at a time:
 
 ```sh
 npm run typecheck
