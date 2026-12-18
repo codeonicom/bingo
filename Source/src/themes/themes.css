@@ -24,7 +24,7 @@
 
 /* Paper, light. Also what the page is before anything has chosen. */
 :root,
-[data-theme="paper"] {
+[data-theme='paper'] {
   --paper: #f4f1ea;
   --card: #ffffff;
   --well: #e9e4d8;
@@ -40,13 +40,14 @@
   --focus: var(--theirs-text);
   --rule: var(--soft);
   --rule-opacity: 0.6;
-  --display: "Patrick Hand", "Comic Sans MS", cursive;
+  --display: 'Patrick Hand', 'Comic Sans MS', cursive;
   --weight: 400;
   --letter: 0.87;
   --round: 14px 5px 16px 6px / 6px 15px 5px 14px;
   --corner: 12px;
   --card-corner: 16px;
-  --sheet-bg: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --sheet-bg: var(--card)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --sheet-border: solid var(--edge);
   --sheet-width: 1.5px;
   --sheet-radius: 16px;
@@ -68,7 +69,7 @@
 }
 
 /* Paper, dark */
-[data-theme="paper"][data-mode="dark"] {
+[data-theme='paper'][data-mode='dark'] {
   --paper: #14141f;
   --card: #1f1f30;
   --ink: #f1eee6;
@@ -83,7 +84,7 @@
 }
 
 /* Chalkboard: slate in a wooden frame. Dark only. */
-[data-theme="chalk"] {
+[data-theme='chalk'] {
   --paper: #18211e;
   --card: #25352f;
   --well: #304239;
@@ -99,13 +100,16 @@
   --focus: var(--theirs-text);
   --rule: #8ea397;
   --rule-opacity: 0.7;
-  --display: "Chalkboard SE", "Segoe Print", "Patrick Hand", cursive;
+  --display: 'Chalkboard SE', 'Segoe Print', 'Patrick Hand', cursive;
   --weight: 400;
   --letter: 0.87;
   --round: 8px;
   --corner: 8px;
   --card-corner: 10px;
-  --sheet-bg: radial-gradient(60% 22% at 30% 24%, #ffffff14, #fff0), radial-gradient(50% 18% at 74% 62%, #ffffff12, #fff0), radial-gradient(38% 14% at 22% 84%, #ffffff10, #fff0), var(--card);
+  --sheet-bg:
+    radial-gradient(60% 22% at 30% 24%, #ffffff14, #fff0),
+    radial-gradient(50% 18% at 74% 62%, #ffffff12, #fff0),
+    radial-gradient(38% 14% at 22% 84%, #ffffff10, #fff0), var(--card);
   --sheet-border: solid #7c5434;
   --sheet-width: 8px 8px 12px;
   --sheet-radius: 4px;
@@ -116,7 +120,8 @@
   --tape: none;
   --holes: none;
   --texture: url(#chalk);
-  --halo: 0 0 0.1em var(--card), 0 0 0.14em var(--card), 0 0 0.14em var(--card), 0 0 0.26em var(--card);
+  --halo:
+    0 0 0.1em var(--card), 0 0 0.14em var(--card), 0 0 0.14em var(--card), 0 0 0.26em var(--card);
   --lit: 0.24;
   --num-scale: 1;
   --shrink: 1;
@@ -127,7 +132,7 @@
 }
 
 /* Bingo hall: a printed ticket on a green hall carpet. Light only. */
-[data-theme="hall"] {
+[data-theme='hall'] {
   --paper: #bfdccb;
   --card: #ffefae;
   --well: #dcebe1;
@@ -143,7 +148,7 @@
   --focus: var(--theirs-text);
   --rule: var(--ink);
   --rule-opacity: 1;
-  --display: Rockwell, "Rockwell Nova", "Roboto Slab", "Noto Serif", Georgia, serif;
+  --display: Rockwell, 'Rockwell Nova', 'Roboto Slab', 'Noto Serif', Georgia, serif;
   --weight: 700;
   --letter: 1;
   --round: 4px;
@@ -173,26 +178,89 @@
 /* What each theme draws on a board has classes of its own, so these rules reach nothing else. */
 
 /* Chalk: dust falls from the stick, and only while a line is being laid down and motion is allowed. */
-.marks .dust { opacity: 0; fill: var(--c); stroke: none; }
-@media (prefers-reduced-motion: no-preference) {
-  .strike.drawn .dust { animation: dust 0.7s ease-in var(--d) backwards; }
+.marks .dust {
+  opacity: 0;
+  fill: var(--c);
+  stroke: none;
 }
-@keyframes dust { 0% { opacity: 0.8; } 100% { opacity: 0; transform: translateY(46px); } }
-.marks .glyph, .word .glyph { stroke: var(--ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .strike.drawn .dust {
+    animation: dust 0.7s ease-in var(--d) backwards;
+  }
+}
+@keyframes dust {
+  0% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(46px);
+  }
+}
+.marks .glyph,
+.word .glyph {
+  stroke: var(--ink);
+}
 
 /* Hall: blots are filled, not drawn, so they pop into place. */
-svg .mine { --c: var(--mine); }
-svg .theirs { --c: var(--theirs); }
-.word { --c: var(--mine); }
-.word.theirs { --c: var(--theirs); }
-.blot, .burst .pop { fill: var(--c); stroke: none; }
-.marks .edge { stroke: var(--ink); }
-.word .cross.blot { fill: var(--c); stroke: none; }
-@media (prefers-reduced-motion: no-preference) {
-  .drawn .pop { transform-box: fill-box; transform-origin: center; animation: pop 0.2s cubic-bezier(0.2, 1.5, 0.5, 1) 0.14s backwards; }
-  .drawn .pop.later { animation-delay: 0.19s; }
-  .burst path.pop { stroke-dasharray: none; stroke-dashoffset: 0; transform-box: fill-box; transform-origin: center; animation: pop 0.2s cubic-bezier(0.2, 1.5, 0.5, 1) calc(var(--b) + var(--d)) backwards; }
-  .word.live .cross.blot { stroke-dasharray: none; stroke-dashoffset: 0; transform-box: fill-box; transform-origin: center; animation: pop 0.2s cubic-bezier(0.2, 1.5, 0.5, 1) 0.7s backwards; }
-  .word .fresh .cross.blot { stroke-dasharray: none; stroke-dashoffset: 0; transform-box: fill-box; transform-origin: center; animation: pop 0.2s cubic-bezier(0.2, 1.5, 0.5, 1) var(--d, 0s) backwards; }
+svg .mine {
+  --c: var(--mine);
 }
-@keyframes pop { from { opacity: 0; transform: scale(0.3); } }
+svg .theirs {
+  --c: var(--theirs);
+}
+.word {
+  --c: var(--mine);
+}
+.word.theirs {
+  --c: var(--theirs);
+}
+.blot,
+.burst .pop {
+  fill: var(--c);
+  stroke: none;
+}
+.marks .edge {
+  stroke: var(--ink);
+}
+.word .cross.blot {
+  fill: var(--c);
+  stroke: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drawn .pop {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pop 0.2s cubic-bezier(0.2, 1.5, 0.5, 1) 0.14s backwards;
+  }
+  .drawn .pop.later {
+    animation-delay: 0.19s;
+  }
+  .burst path.pop {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pop 0.2s cubic-bezier(0.2, 1.5, 0.5, 1) calc(var(--b) + var(--d)) backwards;
+  }
+  .word.live .cross.blot {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pop 0.2s cubic-bezier(0.2, 1.5, 0.5, 1) 0.7s backwards;
+  }
+  .word .fresh .cross.blot {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pop 0.2s cubic-bezier(0.2, 1.5, 0.5, 1) var(--d, 0s) backwards;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
