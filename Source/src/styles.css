@@ -1010,6 +1010,7 @@ path.drawn {
 }
 .history {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 .stats-pair {
@@ -1033,8 +1034,10 @@ path.drawn {
 }
 .filter {
   display: grid;
+  grid-template-columns: minmax(0, auto);
   gap: 4px;
   min-width: 0;
+  max-width: 100%;
 }
 .filter-label {
   font-weight: 600;
@@ -1210,7 +1213,7 @@ path.drawn {
 }
 /* a game opened: both boards, side by side while there is room, in a dialog like the settings */
 .game-dialog {
-  width: min(92vw, 48rem);
+  width: min(94vw, 52rem);
   max-height: 88dvh;
   padding: 0;
   border: 2px solid var(--ink);
@@ -1243,7 +1246,7 @@ path.drawn {
   min-width: 0;
 }
 .game-dialog .boards {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 22rem));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 21rem));
   justify-content: center;
 }
 .profile-link {
