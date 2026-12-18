@@ -42,9 +42,9 @@ You need Node.js 22 or newer.
 cd Source
 npm install
 npm run build
+npm run migrate:local
 cd ..
 cp .dev.vars.example .dev.vars
-npx wrangler d1 migrations apply bingo --local
 npx wrangler dev --port 8788 --local-upstream 127.0.0.1:8788
 ```
 
@@ -52,10 +52,10 @@ npx wrangler dev --port 8788 --local-upstream 127.0.0.1:8788
 
 Then open http://127.0.0.1:8788. To play against yourself, open the game's link in a second browser, or in a private window: two tabs of the same browser count as the same player.
 
-While changing the app, `npm run dev` in `Source/` reloads it as you type, and passes the game's requests on to `wrangler dev` running on port 8787. Start that Worker with the flag, from the repository root:
+While changing the app, `npm run dev` in `Source/` reloads it as you type, and passes the game's requests on to `wrangler dev` running on port 8787. Start that Worker, in a second terminal, also from `Source/`:
 
 ```sh
-npx wrangler dev --port 8787 --local-upstream 127.0.0.1:8787
+npm run dev:worker
 ```
 
 Without `--local-upstream` the Worker believes it is the live site: it refuses the development key and reports finished local games to the live counter.
@@ -82,19 +82,32 @@ npm test                    # two suites: the rules and the game, then the datab
 node tests/room.live.mjs    # two players against a running copy; takes about 90 seconds
 ```
 
-The live test records games, so a local copy needs `npx wrangler d1 migrations apply bingo --local` (from the top folder) once before the first run.
+The live test records games, so a local copy needs `npm run migrate:local` (from `Source/`) once before the first run.
 
 `Source/tests/dev-ticket-key.json` is a development key that is public on purpose; it is only trusted on localhost and never by the live game.
 
 ## Deploy
 
 ```sh
-npx wrangler deploy
+cd Source
+npm run deploy
 ```
 
 This builds the app and publishes the Worker. Change the address under `routes` in `wrangler.jsonc` to your own first.
 
-For a copy of your own, create the database once with `npx wrangler d1 create bingo` and put the id it prints in `wrangler.jsonc`, and set `TICKET_PUBLIC_KEY` there to your CodeOni Passport's public key. Deploying does not apply database migrations: run `npx wrangler d1 migrations apply bingo --remote` before deploying a change that adds one. Local database state is kept per database id, so apply the local migrations again if the id changes.
+For a copy of your own, create the database once with `npx wrangler d1 create bingo` and put the id it prints in `wrangler.jsonc`, and set `TICKET_PUBLIC_KEY` there to your CodeOni Passport's public key. Deploying does not apply database migrations: run `npx wrangler d1 migrations apply bingo --remote` (from the top folder) before deploying a change that adds one. Local database state is kept per database id, so apply the local migrations again if the id changes.
+
+## Check your changes
+
+From `Source/`, the same checks that run on every pull request:
+
+```sh
+npm run typecheck
+npm run lint
+npm run format:check     # npm run format fixes the layout
+npm test
+npm run build
+```
 
 ## What it sends
 
