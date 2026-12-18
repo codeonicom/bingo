@@ -1,0 +1,107 @@
+// What this player plays on: a theme (the look of the board and the pens) and a mode (light or dark).
+// It is kept in this browser's localStorage and nothing is sent to the room, so the other player never sees it.
+// It is put on <html> as data-theme and data-mode, which themes/themes.css reads. The first paint is set by
+// a few lines in index.html, which must say the same as modeFor below (look.test.ts checks them against each other).
+// The stored value is an object so that more can be added to it later.
+import { useSyncExternalStore } from 'react';
+
+export type Theme = 'paper' | 'chalk' | 'hall';
+export type Mode = 'device' | 'light' | 'dark';
+export interface Look {
+  theme: Theme;
+  mode: Mode;
+}
+
+export const KEY = 'bingo-look';
+export const MODES: readonly Mode[] = ['device', 'light', 'dark'];
+
+/** Each theme, in the order the picker shows them, with the modes it can be played in. */
+export const THEMES: Record<Theme, { name: string; say: string; modes: readonly ('light' | 'dark')[] }> = {
+  paper: { name: 'Paper', say: 'Two pens on a sheet. You cross numbers out, they loop them, and a line gets one hard stroke.', modes: ['light', 'dark'] },
+  chalk: { name: 'Chalkboard', say: 'Dusty chalk on slate. Lines are laid down with the side of the stick and shed dust.', modes: ['dark'] },
+  hall: { name: 'Bingo hall', say: 'A printed ticket and two fat daubers, one round and one shaped like a flower. A line is ringed in one go.', modes: ['light'] }
+};
+export const THEME_IDS = Object.keys(THEMES) as Theme[];
+
+const DEFAULT: Look = { theme: 'paper', mode: 'device' };
+
+/** The look kept as text, or Paper and the device's setting where it is missing or broken, one part at a time. */
+export function parseLook(text: string | null): Look {
+  let saved: unknown;
+  try {
+    saved = JSON.parse(text ?? 'null');
+  } catch {
+    saved = null;
+  }
+  const given = (saved && typeof saved === 'object' ? saved : {}) as Record<string, unknown>;
+  return {
+    theme: THEME_IDS.find((id) => id === given.theme) ?? DEFAULT.theme,
+    mode: MODES.find((mode) => mode === given.mode) ?? DEFAULT.mode
+  };
+}
+
+/** Light or dark for a theme. A theme that is only one of them ignores the mode. */
+export function modeFor(theme: Theme, mode: Mode, deviceDark: boolean): 'light' | 'dark' {
+  const allowed = THEMES[theme].modes;
+  if (allowed.length === 1) return allowed[0];
+  return mode === 'device' ? (deviceDark ? 'dark' : 'light') : mode;
+}
+
+export const deviceDark = () => {
+  try {
+    return matchMedia('(prefers-color-scheme: dark)').matches;
+  } catch {
+    return false;
+  }
+};
+
+function read(): Look {
+  try {
+    return parseLook(localStorage.getItem(KEY));
+  } catch {
+    return DEFAULT;
+  }
+}
+
+let current: Look | null = null;
+const listeners = new Set<() => void>();
+
+export function getLook(): Look {
+  return (current ??= read());
+}
+
+/** Sets data-theme and data-mode on <html>. */
+export function applyLook(look: Look = getLook()): void {
+  const root = document.documentElement;
+  root.dataset.theme = look.theme;
+  root.dataset.mode = modeFor(look.theme, look.mode, deviceDark());
+}
+
+/** Changes the look at once, everywhere on this page, and keeps it for next time. */
+export function setLook(change: Partial<Look>): void {
+  current = { ...getLook(), ...change };
+  try {
+    localStorage.setItem(KEY, JSON.stringify(current));
+  } catch {
+    // nowhere to keep it: it lasts until the page is closed
+  }
+  applyLook(current);
+  listeners.forEach((listener) => listener());
+}
+
+/** Applies the look when the page starts, and again when the device changes between light and dark. */
+export function startLook(): void {
+  applyLook();
+  try {
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyLook());
+  } catch {
+    // no media queries: the look stays as it was
+  }
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+export const useLook = () => useSyncExternalStore(subscribe, getLook);
