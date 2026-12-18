@@ -13,10 +13,10 @@ export default tseslint.config(
     plugins: { 'react-hooks': reactHooks },
     rules: {
       ...reactHooks.configs.recommended.rules,
-      // React Compiler checks that the existing hooks break; rewriting them would change behaviour.
-      'react-hooks/refs': 'warn',
-      'react-hooks/purity': 'warn',
-      'react-hooks/set-state-in-effect': 'warn',
+      // React Compiler checks. Existing cases are annotated where the code is deliberate; new ones must be fixed or annotated.
+      'react-hooks/refs': 'error',
+      'react-hooks/purity': 'error',
+      'react-hooks/set-state-in-effect': 'error',
     },
   },
   {
