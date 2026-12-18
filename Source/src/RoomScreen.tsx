@@ -147,7 +147,7 @@ const CONNECTION_PROBLEMS: Partial<Record<Connection, string>> = {
   gone: 'There is no game with this code. It may have ended.',
 };
 
-function Room({
+export function Room({
   room,
   code,
   onLeave,
@@ -315,7 +315,7 @@ const newest = ({ mine, theirs }: Bubbles): ReactionEvent | null =>
   mine && theirs ? (mine.id > theirs.id ? mine : theirs) : (mine ?? theirs);
 
 /** The two players, each with the word and a letter crossed out for each line they have. `before` is what the scores were before the call that was just made. */
-function Scores({
+export function Scores({
   state,
   before,
   bubbles,
@@ -401,7 +401,7 @@ function Score({
   );
 }
 
-function Invite({ code }: { code: string }) {
+export function Invite({ code }: { code: string }) {
   const link = location.origin + '/r/' + code;
   const [copied, setCopied] = useState(false);
   async function copy() {
@@ -484,7 +484,7 @@ function useNews(state: RoomState): News | null {
 }
 
 /** The game on the table: the players, the turn, the board and its calls, and after the end the result. */
-function Match({
+export function Match({
   state,
   calls,
   theirName,
@@ -663,7 +663,7 @@ function Match({
  * paused, who paused it and what each player can do. It is not a status: the clock ticks every second, and what
  * a screen reader hears is said in the hidden status at the top of the room. After the reminder it says "Still your turn."
  */
-function Turn({
+export function Turn({
   state,
   clockAhead,
   theirName,
@@ -858,7 +858,7 @@ function Turn({
 type Mute = { muted: boolean; toggle: () => void };
 
 /** Pause, give up, react, sound and mute, under the board: one group, the most used first. Giving up asks first, in place. */
-function Controls({
+export function Controls({
   state,
   solo,
   mute,
