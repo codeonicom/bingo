@@ -1,5 +1,7 @@
 # CodeOni Passport, and Bingo with a lobby, friends, ranking and stats: design
 
+> Status: built in this repository are the use of CodeOni Passport tickets for seats, the record of each finished game, a player's history and stats, head-to-head records and profile pages (`/u/USERNAME`). Sign-in itself lives in the CodeOni Passport repository. Not built: the lobby, friends, ranking and leaderboard, and the owner's dashboard of game-wide numbers. [design.md](../design.md) says the same for the game as it is today; read what follows as the plan, not the product.
+
 > Note: the service was named "accounts" while it was being built and is now CodeOni Passport (repo and Worker `codeoni-passport`, at `passport.codeoni.com`).
 
 Status: approved on 16 December 2026.
@@ -147,8 +149,6 @@ Not built in this work. An account can be marked banned by hand in the database;
 The first was chosen because secrets stay in one place, the code is public like the games, and it deploys on its own.
 
 ## How it is built
-
-The research behind these choices, with sources, is in `tasks/2026-12-16-accounts-and-social-research.md`.
 
 ### Parts
 

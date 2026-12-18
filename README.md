@@ -84,6 +84,8 @@ node tests/room.live.mjs    # two players against a running copy; takes about 90
 
 The live test records games, so a local copy needs `npx wrangler d1 migrations apply bingo --local` (from the top folder) once before the first run.
 
+`Source/tests/dev-ticket-key.json` is a development key that is public on purpose; it is only trusted on localhost and never by the live game.
+
 ## Deploy
 
 ```sh
@@ -91,6 +93,8 @@ npx wrangler deploy
 ```
 
 This builds the app and publishes the Worker. Change the address under `routes` in `wrangler.jsonc` to your own first.
+
+For a copy of your own, create the database once with `npx wrangler d1 create bingo` and put the id it prints in `wrangler.jsonc`, and set `TICKET_PUBLIC_KEY` there to your CodeOni Passport's public key. Deploying does not apply database migrations: run `npx wrangler d1 migrations apply bingo --remote` before deploying a change that adds one. Local database state is kept per database id, so apply the local migrations again if the id changes.
 
 ## What it sends
 
