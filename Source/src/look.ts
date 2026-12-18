@@ -1,7 +1,9 @@
 // What this player plays on: a theme (the look of the board and the pens) and a mode (light or dark).
 // It is kept in this browser's localStorage and nothing is sent to the room, so the other player never sees it.
-// It is put on <html> as data-theme and data-mode, which themes/themes.css reads. The first paint is set by
-// a few lines in index.html, which must say the same as modeFor below (look.test.ts checks them against each other).
+// The theme changes the game and nothing else: it is put, as data-theme and data-mode, on the part of the page that
+// holds a game (themes/Themed.tsx). The site around it has one look, and takes only light or dark from the mode,
+// as data-mode on <html>. The first paint of that is set by a few lines in index.html, which must say the same as
+// siteMode below (look.test.ts checks them against each other).
 // The stored value is an object so that more can be added to it later.
 import { useSyncExternalStore } from 'react';
 
@@ -55,11 +57,15 @@ export function parseLook(text: string | null): Look {
   };
 }
 
-/** Light or dark for a theme. A theme that is only one of them ignores the mode. */
+/** Light or dark for the site, which has both. */
+export function siteMode(mode: Mode, deviceDark: boolean): 'light' | 'dark' {
+  return mode === 'device' ? (deviceDark ? 'dark' : 'light') : mode;
+}
+
+/** Light or dark for a theme: the site's, unless the theme is only one of them. */
 export function modeFor(theme: Theme, mode: Mode, deviceDark: boolean): 'light' | 'dark' {
   const allowed = THEMES[theme].modes;
-  if (allowed.length === 1) return allowed[0];
-  return mode === 'device' ? (deviceDark ? 'dark' : 'light') : mode;
+  return allowed.length === 1 ? allowed[0] : siteMode(mode, deviceDark);
 }
 
 export const deviceDark = () => {
@@ -93,11 +99,9 @@ function announce(next: Look): void {
   listeners.forEach((listener) => listener());
 }
 
-/** Sets data-theme and data-mode on <html>. */
+/** Sets data-mode on <html>: light or dark for the site. The theme is put on a game only (themes/Themed.tsx). */
 export function applyLook(look: Look = getLook()): void {
-  const root = document.documentElement;
-  root.dataset.theme = look.theme;
-  root.dataset.mode = modeFor(look.theme, look.mode, deviceDark());
+  document.documentElement.dataset.mode = siteMode(look.mode, deviceDark());
 }
 
 /** Changes the look at once, everywhere on this page, and keeps it for next time. */

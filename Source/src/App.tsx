@@ -12,7 +12,7 @@ import { PlayerPage } from './PlayerPage';
 import { RoomScreen, SoloScreen } from './RoomScreen';
 import { type Screen, addressOf, screenFor } from './screens';
 import { ChalkDust } from './themes/chalk';
-import { ThemePicker, ThemeTiles } from './ThemePicker';
+import { ThemePicker } from './ThemePicker';
 import { WhoAmI } from './WhoAmI';
 
 const CODEONI_URL = 'https://codeoni.com/projects/bingo';
@@ -100,10 +100,7 @@ export function App() {
         ) : screen.kind === 'player' ? (
           <PlayerPage key={screen.handle} handle={screen.handle} />
         ) : (
-          <>
-            <Home onOpen={open} />
-            <ThemeTiles />
-          </>
+          <Home onOpen={open} />
         )}
       </main>
       <footer className="bottom">

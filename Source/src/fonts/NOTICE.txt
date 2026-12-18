@@ -1,0 +1,9 @@
+Bricolage Grotesque, Instrument Sans and JetBrains Mono are served from this folder.
+Each is licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
+The fonts are the work of their respective authors and are not covered by this
+repository's own copyright notice.
+
+Sources:
+  Bricolage Grotesque  https://github.com/ateliertriay/bricolage
+  Instrument Sans      https://github.com/Instrument/instrument-sans
+  JetBrains Mono       https://github.com/JetBrains/JetBrainsMono

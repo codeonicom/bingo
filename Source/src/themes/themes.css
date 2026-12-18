@@ -1,12 +1,16 @@
-/* THE THEMES. Each theme sets the same variables; styles.css draws everything from them, so a theme is only these lists
-   and the few rules at the end for what it draws itself. The page takes the player's choice from data-theme and data-mode
-   on <html> (look.ts), and the picker's samples carry the same two attributes on a box of their own. So a theme is only
-   ever written as variables on the element that has its attributes (the nearest one wins), never as a rule for what is
-   inside it, or it would reach into the samples of the other themes.
+/* THE SITE AND THE THEMES. Each of them sets the same variables; styles.css draws everything from them, so a theme is
+   only these lists and the few rules at the end for what it draws itself.
+
+   The site has one look of its own, the CodeOni one, set on <html>. It takes light or dark from data-mode there
+   (look.ts) and nothing from the theme the player has chosen. A theme changes a game only: the part of a page that
+   holds a game, or a picture of one, carries data-theme and data-mode (themes/Themed.tsx, and each sample in the
+   settings), and everything inside it is drawn from that theme's list. So a theme is only ever written as variables
+   on the element that has its attributes (the nearest one wins), never as a rule for what is inside it, or it would
+   reach into the site or into the samples of the other themes.
 
    The colours are at least AA for the text and numbers they hold (themes.test.ts works the pairs out from this file).
 
-     --paper, --card, --well   the page, the sheet and panels, and the sunken parts
+     --paper, --card, --well   the page or the table a game is on, the sheet and panels, and the sunken parts
      --ink, --soft             text, and quieter text
      --edge                    borders
      --mine, --theirs          marks and fills; --mine-text and --theirs-text are the same colours made fit for words,
@@ -20,10 +24,66 @@
      --tape, --holes           trimmings of the sheet: tape on the home page, punched holes at the edge of a ticket
      --texture                 a filter for what is drawn on a board (a dusty edge for chalk)
      --halo, --num-scale       the numbers on a board, and --shrink (0 or 1) whether they get smaller on boards wider than 5; --lit is how strongly the other player's newest call is lit
-     --h1-size, --main-size    the headline, and the main button; --desk-art is the page behind everything */
+     --desk-art                a pattern on the table behind a game */
 
-/* Paper, light. Also what the page is before anything has chosen. */
-:root,
+/* The site, light: CodeOni's paper, ink and orange. Its fonts are loaded in styles.css. */
+:root {
+  --paper: #faf5ef;
+  --card: #ffffff;
+  --well: #f0e8de;
+  --ink: #241e2b;
+  --soft: #51495a;
+  --edge: #d8cdc4;
+  --mine: #ff8b24;
+  --mine-ink: #14121e;
+  --mine-text: #87420d;
+  --theirs: #2a9d8f;
+  --theirs-text: #11665c;
+  --num-called: #51495a;
+  --focus: var(--mine-text);
+  --rule: var(--soft);
+  --rule-opacity: 0.6;
+  --display: 'Bricolage Grotesque', 'Arial Narrow', system-ui, sans-serif;
+  --weight: 800;
+  --letter: 1;
+  --round: 10px;
+  --corner: 10px;
+  --card-corner: 14px;
+  --sheet-bg: var(--card);
+  --sheet-border: solid var(--ink);
+  --sheet-width: 2px;
+  --sheet-radius: 14px;
+  --sheet-shadow: none;
+  --show-width: 2px;
+  --show-radius: 12px;
+  --show-shadow: none;
+  --tape: none;
+  --holes: none;
+  --texture: none;
+  --halo: 0 0 0.14em var(--card), 0 0 0.14em var(--card);
+  --lit: 0.3;
+  --num-scale: 1;
+  --shrink: 0;
+  --desk-art: none;
+  color-scheme: light;
+}
+
+/* The site, dark */
+:root[data-mode='dark'] {
+  --paper: #14121e;
+  --card: #211e2e;
+  --well: #2c2839;
+  --ink: #f8f3ed;
+  --soft: #c7bfcd;
+  --edge: #423b52;
+  --mine-text: #ff8b24;
+  --theirs-text: #5accbd;
+  --num-called: #c7bfcd;
+  --lit: 0.26;
+  color-scheme: dark;
+}
+
+/* Paper, light */
 [data-theme='paper'] {
   --paper: #f4f1ea;
   --card: #ffffff;
@@ -62,8 +122,6 @@
   --lit: 0.3;
   --num-scale: 1;
   --shrink: 0;
-  --h1-size: clamp(2.15rem, 5vw, 5.8rem);
-  --main-size: clamp(1.65rem, 1.7vw, 2.2rem);
   --desk-art: none;
   color-scheme: light;
 }
@@ -125,8 +183,6 @@
   --lit: 0.24;
   --num-scale: 1;
   --shrink: 1;
-  --h1-size: clamp(1.9rem, 4.2vw, 4.9rem);
-  --main-size: clamp(1.45rem, 1.7vw, 2.2rem);
   --desk-art: none;
   color-scheme: dark;
 }
@@ -169,8 +225,6 @@
   --lit: 0.3;
   --num-scale: 0.86;
   --shrink: 0;
-  --h1-size: clamp(1.9rem, 4.2vw, 4.9rem);
-  --main-size: clamp(1.35rem, 1.7vw, 2.2rem);
   --desk-art: radial-gradient(#ffffff3d 1.2px, #fff0 1.6px) 0 0 / 14px 14px;
   color-scheme: light;
 }

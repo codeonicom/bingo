@@ -21,6 +21,7 @@ import { canReact } from './signals';
 import { SoundButton } from './SoundButton';
 import { startRoom } from './startRoom';
 import { closePicker } from './ThemePicker';
+import { Themed } from './themes/Themed';
 import { type Connection, useRoom } from './useRoom';
 import { useSoloRoom } from './useSoloRoom';
 import { useAccount } from './WhoAmI';
@@ -205,7 +206,7 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
   const inMatch = (state.phase === 'playing' || state.phase === 'finished') && !!state.board;
 
   return (
-    <div className="room">
+    <Themed className="room">
       <p className="hidden" role="status">
         {attention.said}
       </p>
@@ -289,6 +290,6 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
           />
         </div>
       )}
-    </div>
+    </Themed>
   );
 }

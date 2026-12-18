@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import page from '../index.html?raw';
-import { THEMES, THEME_IDS, MODES, type Mode, modeFor, parseLook } from './look';
+import { THEMES, THEME_IDS, MODES, type Mode, modeFor, parseLook, siteMode } from './look';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -38,6 +38,13 @@ it('lets a theme that is only dark or only light ignore the mode', () => {
   expect(modeFor('paper', 'dark', false)).toBe('dark');
 });
 
+it('gives the site light or dark from the mode alone, whatever is played on', () => {
+  expect(siteMode('device', true)).toBe('dark');
+  expect(siteMode('device', false)).toBe('light');
+  expect(siteMode('light', true)).toBe('light');
+  expect(siteMode('dark', false)).toBe('dark');
+});
+
 // The lines in index.html run before the first paint, without the app, so they are a copy of the rules above. Run them here and compare.
 function firstPaint(stored: string | null | 'blocked', dark: boolean) {
   const script = /<script>([\s\S]*?)<\/script>/.exec(page)![1];
@@ -67,17 +74,14 @@ it('is set before the first paint to what the app would set', () => {
   for (const stored of kept) {
     for (const dark of [false, true]) {
       const look = parseLook(stored);
-      expect(firstPaint(stored, dark)).toEqual({
-        theme: look.theme,
-        mode: modeFor(look.theme, look.mode, dark),
-      });
+      expect(firstPaint(stored, dark)).toEqual({ mode: siteMode(look.mode, dark) });
     }
   }
 });
 
-it('still sets Paper before the first paint when storage is blocked', () => {
-  expect(firstPaint('blocked', false)).toEqual({ theme: 'paper', mode: 'light' });
-  expect(firstPaint('blocked', true)).toEqual({ theme: 'paper', mode: 'dark' });
+it('still follows the device before the first paint when storage is blocked', () => {
+  expect(firstPaint('blocked', false)).toEqual({ mode: 'light' });
+  expect(firstPaint('blocked', true)).toEqual({ mode: 'dark' });
 });
 
 it('knows every theme the picker offers, and gives each a way to be played', () => {
@@ -118,7 +122,7 @@ it('follows another tab, and tells those who ask', async () => {
   handlers.storage({ key: 'bingo-look' });
   expect(look.getLook()).toEqual({ theme: 'hall', mode: 'light' });
   expect(look.getLook()).not.toBe(before);
-  expect(html.dataset).toEqual({ theme: 'hall', mode: 'light' });
+  expect(html.dataset).toEqual({ mode: 'light' });
   expect(heard).toHaveBeenCalledTimes(1);
   handlers.storage({ key: 'something-else' });
   expect(heard).toHaveBeenCalledTimes(1);
