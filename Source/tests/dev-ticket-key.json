@@ -1,6 +1,8 @@
 {
   "privateKey": {
-    "key_ops": ["sign"],
+    "key_ops": [
+      "sign"
+    ],
     "ext": true,
     "alg": "Ed25519",
     "kty": "OKP",
@@ -9,7 +11,9 @@
     "d": "SQAGt3NYyU9W6CWFf7TRojLf6Z25bV9deegONcOZGOU"
   },
   "publicKey": {
-    "key_ops": ["verify"],
+    "key_ops": [
+      "verify"
+    ],
     "ext": true,
     "alg": "Ed25519",
     "kty": "OKP",

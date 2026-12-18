@@ -1,4 +1,6 @@
 dist
 node_modules
 package-lock.json
-../docs/mockups
+worker/ticket-verify.ts
+worker/ticket-vector.json
+tests/dev-ticket-key.json

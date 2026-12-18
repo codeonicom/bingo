@@ -4,19 +4,17 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.19.0"
   },
   "scripts": {
     "dev": "vite",
-    "dev:worker": "cd .. && wrangler dev --port 8787 --local-upstream 127.0.0.1:8787",
     "build": "tsc -b && vite build",
     "test": "vitest run && vitest run --config vitest.workers.config.ts",
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "migrate:local": "cd .. && wrangler d1 migrations apply bingo --local",
-    "deploy": "cd .. && wrangler deploy"
+    "migrate:local": "cd .. && wrangler d1 migrations apply bingo --local"
   },
   "dependencies": {
     "@fontsource/patrick-hand": "^5.3.1",

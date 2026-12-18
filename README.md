@@ -36,7 +36,7 @@ A room is one small server that both players reach by the room's code. It keeps 
 
 ## Run it locally
 
-You need Node.js 22 or newer.
+You need Node.js 22.19 or newer.
 
 ```sh
 cd Source
@@ -52,10 +52,10 @@ npx wrangler dev --port 8788 --local-upstream 127.0.0.1:8788
 
 Then open http://127.0.0.1:8788. To play against yourself, open the game's link in a second browser, or in a private window: two tabs of the same browser count as the same player.
 
-While changing the app, `npm run dev` in `Source/` reloads it as you type, and passes the game's requests on to `wrangler dev` running on port 8787. Start that Worker, in a second terminal, also from `Source/`:
+While changing the app, `npm run dev` in `Source/` reloads it as you type, and passes the game's requests on to `wrangler dev` running on port 8787. Start that Worker with the flag, from the repository root:
 
 ```sh
-npm run dev:worker
+npx wrangler dev --port 8787 --local-upstream 127.0.0.1:8787
 ```
 
 Without `--local-upstream` the Worker believes it is the live site: it refuses the development key and reports finished local games to the live counter.
@@ -89,13 +89,12 @@ The live test records games, so a local copy needs `npm run migrate:local` (from
 ## Deploy
 
 ```sh
-cd Source
-npm run deploy
+npx wrangler deploy
 ```
 
-This builds the app and publishes the Worker. Change the address under `routes` in `wrangler.jsonc` to your own first.
+Run it from the top folder, not `Source/`: the build step it starts reinstalls `Source/`. This builds the app and publishes the Worker. Change the address under `routes` in `wrangler.jsonc` to your own first.
 
-For a copy of your own, create the database once with `npx wrangler d1 create bingo` and put the id it prints in `wrangler.jsonc`, and set `TICKET_PUBLIC_KEY` there to your CodeOni Passport's public key. Deploying does not apply database migrations: run `npx wrangler d1 migrations apply bingo --remote` (from the top folder) before deploying a change that adds one. Local database state is kept per database id, so apply the local migrations again if the id changes.
+The live site at bingo.codeoni.com is deployed by Cloudflare Workers Builds when a change is merged to `main`. Workers Builds does not apply database migrations, so a change that adds one needs `npx wrangler d1 migrations apply bingo --remote` run (from the top folder) before it is merged. For a copy of your own, create the database once with `npx wrangler d1 create bingo` and put the id it prints in `wrangler.jsonc`, set `TICKET_PUBLIC_KEY` there to your CodeOni Passport's public key, and publish with `npx wrangler deploy`. Local database state is kept per database id, so apply the local migrations again if the id changes.
 
 ## Check your changes
 
