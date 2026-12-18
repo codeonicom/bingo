@@ -11,6 +11,8 @@ import { MyGames } from './MyGames';
 import { PlayerPage } from './PlayerPage';
 import { RoomScreen, SoloScreen } from './RoomScreen';
 import { type Screen, addressOf, screenFor } from './screens';
+import { ChalkDust } from './themes/chalk';
+import { ThemePicker, ThemeTiles } from './ThemePicker';
 import { WhoAmI } from './WhoAmI';
 
 const CODEONI_URL = 'https://codeoni.com/projects/bingo';
@@ -37,6 +39,7 @@ export function App() {
 
   return (
     <div className={'page' + (screen.kind === 'home' ? ' wide' : screen.kind === 'room' || screen.kind === 'solo' ? ' playing' : '')}>
+      <ChalkDust />
       <header className="top">
         <a
           className="logo"
@@ -54,7 +57,10 @@ export function App() {
           </svg>
           Bingo
         </a>
-        <WhoAmI />
+        <div className="tools">
+          <WhoAmI />
+          <ThemePicker />
+        </div>
       </header>
       <main>
         {screen.kind === 'solo' ? (
@@ -66,7 +72,10 @@ export function App() {
         ) : screen.kind === 'player' ? (
           <PlayerPage key={screen.handle} handle={screen.handle} />
         ) : (
-          <Home onOpen={open} />
+          <>
+            <Home onOpen={open} />
+            <ThemeTiles />
+          </>
         )}
       </main>
       <footer className="bottom">
