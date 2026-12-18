@@ -20,13 +20,23 @@ export const REACTIONS = [
   { id: 'luck', kind: 'emoticon', text: '\u{1F91E}', label: 'Crossed fingers' },
   { id: 'party', kind: 'emoticon', text: '\u{1F389}', label: 'Party popper' },
   { id: 'nice', kind: 'taunt', text: 'Nice one!', label: 'Nice one!' },
-  { id: 'thanks', kind: 'taunt', text: 'Thanks, I needed that one!', label: 'Thanks, I needed that one!' },
+  {
+    id: 'thanks',
+    kind: 'taunt',
+    text: 'Thanks, I needed that one!',
+    label: 'Thanks, I needed that one!',
+  },
   { id: 'saw-it', kind: 'taunt', text: 'Saw that coming.', label: 'Saw that coming.' },
-  { id: 'final', kind: 'taunt', text: 'Is that your final answer?', label: 'Is that your final answer?' },
+  {
+    id: 'final',
+    kind: 'taunt',
+    text: 'Is that your final answer?',
+    label: 'Is that your final answer?',
+  },
   { id: 'tick', kind: 'taunt', text: 'Tick tock...', label: 'Tick tock...' },
   { id: 'fire', kind: 'taunt', text: 'My board is on fire.', label: 'My board is on fire.' },
   { id: 'not-yet', kind: 'taunt', text: 'Not so fast!', label: 'Not so fast!' },
-  { id: 'gg', kind: 'taunt', text: 'Good game!', label: 'Good game!' }
+  { id: 'gg', kind: 'taunt', text: 'Good game!', label: 'Good game!' },
 ] as const satisfies readonly Reaction[];
 
 export type ReactionId = (typeof REACTIONS)[number]['id'];

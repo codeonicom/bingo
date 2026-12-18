@@ -3,7 +3,16 @@
 // (look.ts) and never sent to the room. Each choice is drawn as a small board in its own theme and colours.
 import { useEffect, useRef, useState } from 'react';
 import { Board, type Call } from './Board';
-import { THEMES, THEME_IDS, type Mode, type Theme, deviceDark, modeFor, setLook, useLook } from './look';
+import {
+  THEMES,
+  THEME_IDS,
+  type Mode,
+  type Theme,
+  deviceDark,
+  modeFor,
+  setLook,
+  useLook,
+} from './look';
 import { ThemeScope } from './themes';
 
 const SAMPLE = {
@@ -13,15 +22,20 @@ const SAMPLE = {
     { number: 5, mine: true },
     { number: 18, mine: false },
     { number: 9, mine: true },
-    { number: 21, mine: true }
-  ] as Call[]
+    { number: 21, mine: true },
+  ] as Call[],
 };
 
 /** A small board in a theme's own colours and marks, whichever theme the page is in. It is only a picture. */
 function Sample({ theme }: { theme: Theme }) {
   const { mode } = useLook();
   return (
-    <span className="sample" data-theme={theme} data-mode={modeFor(theme, mode, deviceDark())} aria-hidden="true">
+    <span
+      className="sample"
+      data-theme={theme}
+      data-mode={modeFor(theme, mode, deviceDark())}
+      aria-hidden="true"
+    >
       <ThemeScope value={theme}>
         <span className="sheet">
           <Board picture n={3} board={SAMPLE.board} calls={SAMPLE.calls} />
@@ -31,7 +45,11 @@ function Sample({ theme }: { theme: Theme }) {
   );
 }
 
-const MODE_NAMES: Record<Mode, string> = { device: 'Match my device', light: 'Light', dark: 'Dark' };
+const MODE_NAMES: Record<Mode, string> = {
+  device: 'Match my device',
+  light: 'Light',
+  dark: 'Dark',
+};
 
 function Choices() {
   const { theme, mode } = useLook();
@@ -47,7 +65,13 @@ function Choices() {
           <legend className="sr">Light or dark</legend>
           {(Object.keys(MODE_NAMES) as Mode[]).map((id) => (
             <label key={id}>
-              <input type="radio" name="look-mode" checked={mode === id} onChange={() => setLook({ mode: id })} /> {MODE_NAMES[id]}
+              <input
+                type="radio"
+                name="look-mode"
+                checked={mode === id}
+                onChange={() => setLook({ mode: id })}
+              />{' '}
+              {MODE_NAMES[id]}
             </label>
           ))}
         </fieldset>
@@ -56,12 +80,24 @@ function Choices() {
         <legend className="sr">Theme</legend>
         {THEME_IDS.map((id) => (
           <label key={id} className={'theme-card' + (theme === id ? ' chosen' : '')}>
-            <input type="radio" name="look-theme" value={id} checked={theme === id} onChange={() => setLook({ theme: id })} />
+            <input
+              type="radio"
+              name="look-theme"
+              value={id}
+              checked={theme === id}
+              onChange={() => setLook({ theme: id })}
+            />
             <Sample theme={id} />
             <span>
               <b>{THEMES[id].name}</b>
               <span>{THEMES[id].say}</span>
-              <small>{theme === id ? 'Yours now' : THEMES[id].modes.length > 1 ? 'Light and dark' : 'Always ' + THEMES[id].modes[0]}</small>
+              <small>
+                {theme === id
+                  ? 'Yours now'
+                  : THEMES[id].modes.length > 1
+                    ? 'Light and dark'
+                    : 'Always ' + THEMES[id].modes[0]}
+              </small>
             </span>
           </label>
         ))}
@@ -100,14 +136,25 @@ export function ThemePicker() {
   useEffect(() => {
     if (!open) return;
     const { style } = document.documentElement;
-    const before = { value: style.getPropertyValue('overflow'), priority: style.getPropertyPriority('overflow') };
+    const before = {
+      value: style.getPropertyValue('overflow'),
+      priority: style.getPropertyPriority('overflow'),
+    };
     style.setProperty('overflow', 'hidden');
     return () => style.setProperty('overflow', before.value, before.priority);
   }, [open]);
 
   return (
     <>
-      <button ref={button} className="icon" type="button" aria-haspopup="dialog" aria-label="Change the theme" title="Change the theme" onClick={() => setOpen(true)}>
+      <button
+        ref={button}
+        className="icon"
+        type="button"
+        aria-haspopup="dialog"
+        aria-label="Change the theme"
+        title="Change the theme"
+        onClick={() => setOpen(true)}
+      >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 4h7v7H4zM13 13h7v7h-7z" />
           <circle cx="16.5" cy="7.5" r="3.5" />
@@ -121,19 +168,27 @@ export function ThemePicker() {
           aria-labelledby="picker-title"
           onClose={(event) => {
             setOpen(false);
-            if (event.currentTarget.dataset.left) document.querySelector<HTMLElement>('.turn')?.focus({ preventScroll: true });
+            if (event.currentTarget.dataset.left)
+              document.querySelector<HTMLElement>('.turn')?.focus({ preventScroll: true });
             else button.current?.focus();
           }}
-          onPointerDown={(event) => (pressedOnBackdrop.current = event.target === event.currentTarget)}
+          onPointerDown={(event) =>
+            (pressedOnBackdrop.current = event.target === event.currentTarget)
+          }
           onClick={(event) => {
-            if (event.target === event.currentTarget && pressedOnBackdrop.current) event.currentTarget.close();
+            if (event.target === event.currentTarget && pressedOnBackdrop.current)
+              event.currentTarget.close();
             pressedOnBackdrop.current = false;
           }}
         >
           <div className="picker-body">
             <div className="picker-head">
               <h2 id="picker-title">What do you want to play on?</h2>
-              <button className="button primary" type="button" onClick={() => dialog.current?.close()}>
+              <button
+                className="button primary"
+                type="button"
+                onClick={() => dialog.current?.close()}
+              >
                 Done
               </button>
             </div>
@@ -154,7 +209,13 @@ export function ThemeTiles() {
       <h2 id="themes-title">Pick what you play on</h2>
       <div className="tiles">
         {THEME_IDS.map((id) => (
-          <button key={id} type="button" className="theme-tile" aria-pressed={theme === id} onClick={() => setLook({ theme: id })}>
+          <button
+            key={id}
+            type="button"
+            className="theme-tile"
+            aria-pressed={theme === id}
+            onClick={() => setLook({ theme: id })}
+          >
             <Sample theme={id} />
             <span>{THEMES[id].name}</span>
           </button>

@@ -37,15 +37,15 @@ A room is one small server that both players reach by the room's code. It keeps 
 
 ## Run it locally
 
-You need Node.js 22 or newer.
+You need Node.js 22.19 or newer.
 
 ```sh
 cd Source
 npm install
 npm run build
+npm run migrate:local
 cd ..
 cp .dev.vars.example .dev.vars
-npx wrangler d1 migrations apply bingo --local
 npx wrangler dev --port 8788 --local-upstream 127.0.0.1:8788
 ```
 
@@ -83,7 +83,9 @@ npm test                    # two suites: the rules and the game, then the datab
 node tests/room.live.mjs    # two players against a running copy; takes about 90 seconds
 ```
 
-The live test records games, so a local copy needs `npx wrangler d1 migrations apply bingo --local` (from the top folder) once before the first run.
+The live test records games, so a local copy needs `npm run migrate:local` (from `Source/`) once before the first run.
+
+`Source/tests/dev-ticket-key.json` is a development key that is public on purpose; it is only trusted on localhost and never by the live game.
 
 ## Deploy
 
@@ -91,7 +93,21 @@ The live test records games, so a local copy needs `npx wrangler d1 migrations a
 npx wrangler deploy
 ```
 
-This builds the app and publishes the Worker. Change the address under `routes` in `wrangler.jsonc` to your own first.
+Run it from the top folder, not `Source/`: the build step it starts reinstalls `Source/`. This builds the app and publishes the Worker. Change the address under `routes` in `wrangler.jsonc` to your own first.
+
+The live site at bingo.codeoni.com is deployed by Cloudflare Workers Builds when a change is merged to `main`. Workers Builds does not apply database migrations, so a change that adds one needs `npx wrangler d1 migrations apply bingo --remote` run (from the top folder) before it is merged. For a copy of your own, create the database once with `npx wrangler d1 create bingo` and put the id it prints in `wrangler.jsonc`, set `TICKET_PUBLIC_KEY` there to your CodeOni Passport's public key, and publish with `npx wrangler deploy`. Local database state is kept per database id, so apply the local migrations again if the id changes.
+
+## Check your changes
+
+From `Source/`, the same checks that run on every pull request:
+
+```sh
+npm run typecheck
+npm run lint
+npm run format:check     # npm run format fixes the layout
+npm test
+npm run build
+```
 
 ## What it sends
 

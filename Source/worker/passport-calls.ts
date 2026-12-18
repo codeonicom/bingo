@@ -7,7 +7,8 @@ import { exportGames, type ExportedGame, forgetAccount, mergeAccount } from './a
 import type { Env } from './index';
 
 function idOf(value: unknown): string {
-  if (typeof value !== 'string' || value.length < 1 || value.length > 64) throw new TypeError('An account id is a string of 1 to 64 characters.');
+  if (typeof value !== 'string' || value.length < 1 || value.length > 64)
+    throw new TypeError('An account id is a string of 1 to 64 characters.');
   return value;
 }
 

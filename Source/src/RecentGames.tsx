@@ -24,7 +24,13 @@ export function useRecentGames(known: Known): HistoryGame[] | 'loading' | null {
     if (!who || !ticket) return;
     let current = true;
     void fetchGames(ticket, null).then((page) => {
-      if (current) setRecent({ owner: who, games: page ? page.games.filter((game) => game.outcome !== 'abandoned').slice(0, TEN) : [] });
+      if (current)
+        setRecent({
+          owner: who,
+          games: page
+            ? page.games.filter((game) => game.outcome !== 'abandoned').slice(0, TEN)
+            : [],
+        });
     });
     return () => {
       current = false;
@@ -42,28 +48,43 @@ export function RecentGames({ games }: { games: HistoryGame[] }) {
   const won = games.filter((game) => game.outcome === 'win').length;
   const lost = games.filter((game) => game.outcome === 'loss').length;
   const drawn = games.length - won - lost;
-  const counts = [won && `${won} won`, lost && `${lost} lost`, drawn && `${drawn} drawn`].filter(Boolean).join(', ');
+  const counts = [won && `${won} won`, lost && `${lost} lost`, drawn && `${drawn} drawn`]
+    .filter(Boolean)
+    .join(', ');
   return (
     <div className="tally">
       <span>
         Your last {games.length === 1 ? 'game' : `${games.length} games`}: {counts}
       </span>
-      <svg viewBox="0 0 320 30" role="img" aria-label={`Newest first. A ${look.names.mine} is a game you won, a ${look.names.theirs} is a game they won, and both is a draw.`}>
+      <svg
+        viewBox="0 0 320 30"
+        role="img"
+        aria-label={`Newest first. A ${look.names.mine} is a game you won, a ${look.names.theirs} is a game they won, and both is a draw.`}
+      >
         {games.map((game, index) => {
           const left = index * 32;
           // A theme without its own small marks draws its big ones small: one for a win or a loss, and both side by side,
           // each smaller, for a draw, so that a draw is not mistaken for either of the others.
           const draw = game.outcome === 'draw';
           const scale = draw ? 0.19 : 0.3;
-          const place = (at: number) => `translate(${left + at * 32} ${15 - 50 * scale}) scale(${scale}) translate(-50 0)`;
+          const place = (at: number) =>
+            `translate(${left + at * 32} ${15 - 50 * scale}) scale(${scale}) translate(-50 0)`;
           return (
             <g key={index}>
               {look.tally ? (
                 look.tally(game.outcome, index, left)
               ) : (
                 <>
-                  {game.outcome !== 'win' && <g className="theirs" transform={place(draw ? 0.72 : 0.5)}>{look.mark(false, 50, 50, index + 3)}</g>}
-                  {game.outcome !== 'loss' && <g className="mine" transform={place(draw ? 0.28 : 0.5)}>{look.mark(true, 50, 50, index + 1)}</g>}
+                  {game.outcome !== 'win' && (
+                    <g className="theirs" transform={place(draw ? 0.72 : 0.5)}>
+                      {look.mark(false, 50, 50, index + 3)}
+                    </g>
+                  )}
+                  {game.outcome !== 'loss' && (
+                    <g className="mine" transform={place(draw ? 0.28 : 0.5)}>
+                      {look.mark(true, 50, 50, index + 1)}
+                    </g>
+                  )}
                 </>
               )}
             </g>

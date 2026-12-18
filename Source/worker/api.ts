@@ -14,7 +14,8 @@ const MAX_REPORT_BYTES = 4096;
 const HANDLE = /^[a-z0-9_]{3,20}$/i;
 
 // Replies that depend on a ticket must never be kept by a shared cache.
-const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+const reply = (body: unknown, status = 200) =>
+  Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
 async function claimsOf(request: Request, env: Env): Promise<TicketClaims | null> {
   const match = request.headers.get('Authorization')?.match(/^Bearer ([^\s]+)$/i);
@@ -73,7 +74,14 @@ async function computerGame(request: Request, env: Env, db: D1Database): Promise
   if (!claims) return reply({ error: 'Play a game or sign in first.' }, 401);
 
   const now = Date.now();
-  const checked = checkComputerReport(input, { account: { id: claims.sub, kind: claims.kind, handle: claims.handle, iat: claims.iat * 1000 }, name: claims.name }, now);
+  const checked = checkComputerReport(
+    input,
+    {
+      account: { id: claims.sub, kind: claims.kind, handle: claims.handle, iat: claims.iat * 1000 },
+      name: claims.name,
+    },
+    now
+  );
   if (typeof checked === 'string') return reply({ error: checked }, 400);
 
   const recent = await db
@@ -83,22 +91,32 @@ async function computerGame(request: Request, env: Env, db: D1Database): Promise
     )
     .bind(claims.sub, now - 3_600_000)
     .first<{ n: number }>();
-  if ((recent?.n ?? 0) >= COMPUTER_GAMES_PER_HOUR) return reply({ error: 'Too many games reported. Try again later.' }, 429);
+  if ((recent?.n ?? 0) >= COMPUTER_GAMES_PER_HOUR)
+    return reply({ error: 'Too many games reported. Try again later.' }, 429);
 
   await seePlayer(db, claims);
   await writeRecord(db, checked);
   return reply({ recorded: true });
 }
 
-async function handle(request: Request, env: Env, db: D1Database, url: URL): Promise<Response | null> {
+async function handle(
+  request: Request,
+  env: Env,
+  db: D1Database,
+  url: URL
+): Promise<Response | null> {
   const profile = url.pathname.match(/^\/api\/players\/([^/]+)$/);
 
   if (url.pathname === '/api/me' || url.pathname === '/api/me/games') {
     const claims = await claimsOf(request, env);
     if (!claims) return reply({ error: 'Play a game or sign in first.' }, 401);
     await seePlayer(db, claims);
-    if (url.pathname === '/api/me/games') return reply(await gamesPage(db, claims.sub, beforeOf(url)));
-    const body: MeReply = { player: { name: claims.name, kind: claims.kind, handle: claims.handle }, ...(await playerStats(db, claims.sub)) };
+    if (url.pathname === '/api/me/games')
+      return reply(await gamesPage(db, claims.sub, beforeOf(url)));
+    const body: MeReply = {
+      player: { name: claims.name, kind: claims.kind, handle: claims.handle },
+      ...(await playerStats(db, claims.sub)),
+    };
     return reply(body);
   }
 
@@ -109,7 +127,10 @@ async function handle(request: Request, env: Env, db: D1Database, url: URL): Pro
     const body: ProfileReply = {
       player: { name: found.name, handle: found.handle },
       ...(await playerStats(db, found.accountId)),
-      headToHead: viewer && viewer.sub !== found.accountId ? await headToHead(db, viewer.sub, found.accountId) : null
+      headToHead:
+        viewer && viewer.sub !== found.accountId
+          ? await headToHead(db, viewer.sub, found.accountId)
+          : null,
     };
     return reply(body);
   }
@@ -121,7 +142,11 @@ async function handle(request: Request, env: Env, db: D1Database, url: URL): Pro
 export async function apiRoute(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
   const reporting = request.method === 'POST' && url.pathname === '/api/games/computer';
-  if (!reporting && (request.method !== 'GET' || !/^\/api\/(me(\/games)?|players\/[^/]+)$/.test(url.pathname))) return null;
+  if (
+    !reporting &&
+    (request.method !== 'GET' || !/^\/api\/(me(\/games)?|players\/[^/]+)$/.test(url.pathname))
+  )
+    return null;
   if (!env.DB) return reply({ error: 'Game history is not kept on this copy.' }, 503);
   try {
     if (reporting) return await computerGame(request, env, env.DB);

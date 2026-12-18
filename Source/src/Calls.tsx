@@ -18,7 +18,11 @@ export function Calls({ calls, theirName }: { calls: readonly Call[]; theirName:
       ) : (
         <ol>
           {calls.map(({ number, mine }) => (
-            <li key={number} className={mine ? 'mine' : 'theirs'} aria-label={number + ', called by ' + (mine ? 'you' : theirName)}>
+            <li
+              key={number}
+              className={mine ? 'mine' : 'theirs'}
+              aria-label={number + ', called by ' + (mine ? 'you' : theirName)}
+            >
               {number}
             </li>
           ))}

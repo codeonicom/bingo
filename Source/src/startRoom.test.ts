@@ -10,11 +10,16 @@ it('posts the settings and returns the code', async () => {
   const fetcher = vi.fn(async () => Response.json({ code: 'abc234' }));
   vi.stubGlobal('fetch', fetcher);
   await expect(startRoom(settings)).resolves.toBe('abc234');
-  expect(fetcher).toHaveBeenCalledWith('/api/rooms', { method: 'POST', body: JSON.stringify(settings) });
+  expect(fetcher).toHaveBeenCalledWith('/api/rooms', {
+    method: 'POST',
+    body: JSON.stringify(settings),
+  });
 });
 
 it('passes on the message the server sent', async () => {
-  vi.stubGlobal('fetch', async () => Response.json({ error: 'Too many games right now.' }, { status: 429 }));
+  vi.stubGlobal('fetch', async () =>
+    Response.json({ error: 'Too many games right now.' }, { status: 429 })
+  );
   await expect(startRoom(settings)).rejects.toThrow('Too many games right now.');
 });
 

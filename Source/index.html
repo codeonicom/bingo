@@ -3,23 +3,34 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="A two-player bingo you play in real time with a friend: share a link, take turns calling numbers, and cross out the word first." />
+    <meta
+      name="description"
+      content="A two-player bingo you play in real time with a friend: share a link, take turns calling numbers, and cross out the word first."
+    />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Bingo" />
     <meta property="og:title" content="Bingo for two, played live" />
-    <meta property="og:description" content="Share a link, take turns calling numbers, and cross out BINGO first. Free, and no sign-up needed." />
+    <meta
+      property="og:description"
+      content="Share a link, take turns calling numbers, and cross out BINGO first. Free, and no sign-up needed."
+    />
     <meta property="og:url" content="https://bingo.codeoni.com/" />
     <meta property="og:image" content="https://bingo.codeoni.com/preview.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Two bingo boards, one line crossed out on each, and the words First to cross out BINGO wins." />
+    <meta
+      property="og:image:alt"
+      content="Two bingo boards, one line crossed out on each, and the words First to cross out BINGO wins."
+    />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <title>Bingo</title>
     <script>
       // The player's theme and mode (src/look.ts), set before the first paint so the page never flashes the wrong one.
       (function () {
-        var themes = ['paper', 'chalk', 'hall'], theme = 'paper', mode = 'device';
+        var themes = ['paper', 'chalk', 'hall'],
+          theme = 'paper',
+          mode = 'device';
         try {
           var saved = JSON.parse(localStorage.getItem('bingo-look'));
           if (saved && themes.indexOf(saved.theme) >= 0) theme = saved.theme;
@@ -28,7 +39,11 @@
         if (theme === 'chalk') mode = 'dark';
         else if (theme === 'hall') mode = 'light';
         else if (mode === 'device') {
-          try { mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch (e) { mode = 'light'; }
+          try {
+            mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          } catch (e) {
+            mode = 'light';
+          }
         }
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.mode = mode;

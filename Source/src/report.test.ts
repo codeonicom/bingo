@@ -7,12 +7,23 @@ const UUID = '3f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6b';
 
 it('describes a finished game against the computer for the server', () => {
   const game = realGame();
-  expect(computerReportFor(game, UUID, 5)).toEqual({ id: UUID, startedAt: 5, word: 'BINGO', boards: [game.players[0]!.board, game.players[1]!.board], called: game.called, result: game.result });
+  expect(computerReportFor(game, UUID, 5)).toEqual({
+    id: UUID,
+    startedAt: 5,
+    word: 'BINGO',
+    boards: [game.players[0]!.board, game.players[1]!.board],
+    called: game.called,
+    result: game.result,
+  });
 });
 
 describe('reporting a game', () => {
   const report = computerReportFor(realGame(), UUID, 5);
-  const known = (ticket: string | null) => ({ ticket, expires: Date.now() + 600_000, account: ticket ? { id: 'g', kind: 'guest' as const, name: 'Ann', handle: null } : null });
+  const known = (ticket: string | null) => ({
+    ticket,
+    expires: Date.now() + 600_000,
+    account: ticket ? { id: 'g', kind: 'guest' as const, name: 'Ann', handle: null } : null,
+  });
 
   it('asks for a ticket that makes a guest, then sends the report with it', async () => {
     forgetTickets();
@@ -28,7 +39,11 @@ describe('reporting a game', () => {
     expect(JSON.parse(calls[0]![1].body as string)).toMatchObject({ create: true, name: 'Ann' });
     const [url, init] = calls[1]!;
     expect(url).toBe('/api/games/computer');
-    expect(init).toMatchObject({ method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tkt' } });
+    expect(init).toMatchObject({
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tkt' },
+    });
     expect(JSON.parse(init.body as string)).toEqual(JSON.parse(JSON.stringify(report)));
   });
 
@@ -53,7 +68,9 @@ describe('reporting a game', () => {
 describe('a game id', () => {
   const V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   it('uses randomUUID when there is one', () => {
-    expect(newGameId({ randomUUID: () => UUID, getRandomValues: crypto.getRandomValues.bind(crypto) })).toBe(UUID);
+    expect(
+      newGameId({ randomUUID: () => UUID, getRandomValues: crypto.getRandomValues.bind(crypto) })
+    ).toBe(UUID);
   });
   it('builds a v4 id when a plain-http page has no randomUUID', () => {
     const ids = new Set<string>();

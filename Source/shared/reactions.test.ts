@@ -9,7 +9,8 @@ it('has sixteen reactions: eight emoticons and eight taunts', () => {
 
 it('has an id, text and spoken name for each, and the ids are unique', () => {
   expect(new Set(REACTIONS.map((reaction) => reaction.id)).size).toBe(16);
-  for (const reaction of REACTIONS) expect(reaction.id && reaction.text && reaction.label).toBeTruthy();
+  for (const reaction of REACTIONS)
+    expect(reaction.id && reaction.text && reaction.label).toBeTruthy();
 });
 
 it('has the characters of the plan', () => {
@@ -22,5 +23,18 @@ it('has the characters of the plan', () => {
 
 it('knows its own ids and nothing else', () => {
   for (const reaction of REACTIONS) expect(isReaction(reaction.id)).toBe(true);
-  for (const id of ['', 'nope', 'toString', '__proto__', 'constructor', 'hasOwnProperty', 7, null, undefined, {}, ['clap']]) expect(isReaction(id)).toBe(false);
+  for (const id of [
+    '',
+    'nope',
+    'toString',
+    '__proto__',
+    'constructor',
+    'hasOwnProperty',
+    7,
+    null,
+    undefined,
+    {},
+    ['clap'],
+  ])
+    expect(isReaction(id)).toBe(false);
 });

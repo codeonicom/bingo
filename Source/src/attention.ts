@@ -24,13 +24,16 @@ export function turnKey(state: RoomState): string {
 
 /** True when it becomes my turn, or my paused turn goes on. Not for the same turn sent again or for the first state we see. */
 export function turnJustStarted(before: RoomState | null, after: RoomState): boolean {
-  if (!before || before.code !== after.code || before.you !== after.you || !myMove(after)) return false;
+  if (!before || before.code !== after.code || before.you !== after.you || !myMove(after))
+    return false;
   return !myMove(before) || turnKey(before) !== turnKey(after);
 }
 
 /** How many seconds before the deadline the reminder comes. Against the computer a first move has a full turn. */
 function reminderSeconds(state: RoomState, solo: boolean): number {
-  return !solo && !state.calledBy.includes(state.you) ? FIRST_MOVE_REMINDER_SECONDS : REMINDER_SECONDS;
+  return !solo && !state.calledBy.includes(state.you)
+    ? FIRST_MOVE_REMINDER_SECONDS
+    : REMINDER_SECONDS;
 }
 
 /**
@@ -41,7 +44,8 @@ function reminderSeconds(state: RoomState, solo: boolean): number {
 export function reminderAt(state: RoomState, solo = false): number | null {
   if (!myMove(state)) return null;
   let at: number;
-  if (state.turnStartedAt != null) at = nudgeAt(state.turnStartedAt, onFirstMoveClock({ ...state, solo }));
+  if (state.turnStartedAt != null)
+    at = nudgeAt(state.turnStartedAt, onFirstMoveClock({ ...state, solo }));
   else if (state.deadline !== null) at = state.deadline - reminderSeconds(state, solo) * 1000;
   else return null;
   return at < state.now ? null : at;
@@ -58,7 +62,13 @@ export function titleFor(state: RoomState, nudged = false): string {
 }
 
 /** What a screen reader is told when the state changes. `before` is the state seen before, if any; `reminded` is true once the reminder has come, and `leftMs` is the time then left. */
-export function announcement(before: RoomState | null, state: RoomState, reminded = false, solo = false, leftMs?: number): string {
+export function announcement(
+  before: RoomState | null,
+  state: RoomState,
+  reminded = false,
+  solo = false,
+  leftMs?: number
+): string {
   const them = state.players[state.you === 0 ? 1 : 0]?.name ?? 'The other player';
   if (state.phase === 'finished' && state.result) {
     const { winner, reason } = state.result;
@@ -66,16 +76,37 @@ export function announcement(before: RoomState | null, state: RoomState, reminde
     if (reason === 'abandoned') return 'Game called off.';
     if (reason === 'draw') return 'A draw.';
     const headline = winner === state.you ? 'You won.' : 'You lost.';
-    return reason === 'resign' ? headline + ' ' + loser + ' gave up.' : reason === 'forfeit' ? headline + ' ' + loser + ' ran out of time twice.' : headline;
+    return reason === 'resign'
+      ? headline + ' ' + loser + ' gave up.'
+      : reason === 'forfeit'
+        ? headline + ' ' + loser + ' ran out of time twice.'
+        : headline;
   }
   if (state.phase !== 'playing') return '';
   if (state.pause) return (state.pause.by === state.you ? 'You' : them) + ' paused the game.';
   const resumed = before?.pause ? 'Game resumed. ' : '';
   if (state.turn !== state.you) return resumed + them + "'s turn.";
-  if (reminded) return state.deadline === null ? 'Still your turn.' : 'Still your turn. ' + Math.max(1, Math.round((leftMs ?? reminderSeconds(state, solo) * 1000) / 1000)) + ' seconds left.';
+  if (reminded)
+    return state.deadline === null
+      ? 'Still your turn.'
+      : 'Still your turn. ' +
+          Math.max(1, Math.round((leftMs ?? reminderSeconds(state, solo) * 1000) / 1000)) +
+          ' seconds left.';
   const last = state.called.length - 1;
-  const called = last >= 0 && state.calledBy[last] !== state.you ? ' ' + them + ' called ' + state.called[last] + '.' : '';
-  const stake = onFirstMoveClock({ turn: state.turn, calledBy: state.calledBy, turnSeconds: state.turnSeconds, solo }) ? ' Make your first move, or the game is called off.' : (state.players[state.you]!.missed ?? 0) > 0 ? ' Miss one more and you lose.' : '';
+  const called =
+    last >= 0 && state.calledBy[last] !== state.you
+      ? ' ' + them + ' called ' + state.called[last] + '.'
+      : '';
+  const stake = onFirstMoveClock({
+    turn: state.turn,
+    calledBy: state.calledBy,
+    turnSeconds: state.turnSeconds,
+    solo,
+  })
+    ? ' Make your first move, or the game is called off.'
+    : (state.players[state.you]!.missed ?? 0) > 0
+      ? ' Miss one more and you lose.'
+      : '';
   return resumed + 'Your turn.' + called + stake;
 }
 
@@ -88,8 +119,26 @@ export function announcement(before: RoomState | null, state: RoomState, reminde
  * adds one to `shake`, sets `nudged` until the turn ends, and is said. The tab's title says it in the background.
  * `reaction` is the same for the latest reaction: a small pop and the words said.
  */
-export function useAttention(state: RoomState | null, clockAhead: number, options: { turnSound: boolean; solo?: boolean; connection?: Connection; nudge?: NudgeEvent | null; reaction?: ReactionEvent | null; muted?: boolean }) {
-  const { turnSound, solo = false, connection = 'open', nudge = null, reaction = null, muted = false } = options;
+export function useAttention(
+  state: RoomState | null,
+  clockAhead: number,
+  options: {
+    turnSound: boolean;
+    solo?: boolean;
+    connection?: Connection;
+    nudge?: NudgeEvent | null;
+    reaction?: ReactionEvent | null;
+    muted?: boolean;
+  }
+) {
+  const {
+    turnSound,
+    solo = false,
+    connection = 'open',
+    nudge = null,
+    reaction = null,
+    muted = false,
+  } = options;
   const [ping, setPing] = useState(0);
   const [remindedKey, setRemindedKey] = useState('');
   const [said, setSaid] = useState('');
@@ -112,7 +161,10 @@ export function useAttention(state: RoomState | null, clockAhead: number, option
   // The title is only changed while the tab is in the background, and goes back to "Bingo" when it is looked at or left.
   useEffect(() => {
     const changed = () => {
-      document.title = document.hidden && latest.current ? titleFor(latest.current, nudgedRef.current === turnKey(latest.current)) : 'Bingo';
+      document.title =
+        document.hidden && latest.current
+          ? titleFor(latest.current, nudgedRef.current === turnKey(latest.current))
+          : 'Bingo';
     };
     document.addEventListener('visibilitychange', changed);
     return () => {
@@ -138,11 +190,29 @@ export function useAttention(state: RoomState | null, clockAhead: number, option
     else if (turn && turnSound) playTurn();
     if (turn) setPing((count) => count + 1);
     // After the reminder, the same turn sent again (the other player came back, say) is not worth saying again.
-    const repeated = !!previous && !previous.pause && previous.phase === state.phase && turnKey(previous) === turnKey(state) && remindedRef.current === turnKey(state);
-    if (!repeated) setSaid(announcement(previous, state, remindedRef.current === turnKey(state) && !previous?.pause, solo, state.deadline === null ? undefined : state.deadline - (Date.now() + ahead.current)));
+    const repeated =
+      !!previous &&
+      !previous.pause &&
+      previous.phase === state.phase &&
+      turnKey(previous) === turnKey(state) &&
+      remindedRef.current === turnKey(state);
+    if (!repeated)
+      setSaid(
+        announcement(
+          previous,
+          state,
+          remindedRef.current === turnKey(state) && !previous?.pause,
+          solo,
+          state.deadline === null ? undefined : state.deadline - (Date.now() + ahead.current)
+        )
+      );
     // The latest event wins.
     if (document.hidden) {
-      document.title = arrived ? state.players[state.you === 0 ? 1 : 0]!.name + ' joined - Bingo' : started ? 'Your game has started - Bingo' : titleFor(state, nudgedRef.current === turnKey(state));
+      document.title = arrived
+        ? state.players[state.you === 0 ? 1 : 0]!.name + ' joined - Bingo'
+        : started
+          ? 'Your game has started - Bingo'
+          : titleFor(state, nudgedRef.current === turnKey(state));
     }
   }, [state, connection, turnSound, solo]);
 
@@ -168,7 +238,12 @@ export function useAttention(state: RoomState | null, clockAhead: number, option
     const now = latest.current;
     if (!now || !heard(reaction.from, now.you, muted)) return;
     playPop();
-    setSaid((was) => again(was, reactionLine(now.players[reaction.from]?.name ?? 'The other player', reaction.reaction)));
+    setSaid((was) =>
+      again(
+        was,
+        reactionLine(now.players[reaction.from]?.name ?? 'The other player', reaction.reaction)
+      )
+    );
   }, [reaction, muted]);
 
   // One timer for the reminder, not a count on a ticking clock: browsers slow those down in a background tab.
@@ -180,7 +255,10 @@ export function useAttention(state: RoomState | null, clockAhead: number, option
     if (wait <= 0) return;
     const timer = setTimeout(() => {
       // A device that slept can wake after the turn has gone.
-      const left = latest.current?.deadline == null ? Infinity : latest.current.deadline - (Date.now() + ahead.current);
+      const left =
+        latest.current?.deadline == null
+          ? Infinity
+          : latest.current.deadline - (Date.now() + ahead.current);
       if (left <= 0) return;
       playReminder();
       setPing((count) => count + 1);
@@ -191,5 +269,11 @@ export function useAttention(state: RoomState | null, clockAhead: number, option
     return () => clearTimeout(timer);
   }, [key, at, solo]);
 
-  return { ping, reminded: !!state && myMove(state) && remindedKey === key, nudged: !!state && myMove(state) && nudgedKey === key, shake, said };
+  return {
+    ping,
+    reminded: !!state && myMove(state) && remindedKey === key,
+    nudged: !!state && myMove(state) && nudgedKey === key,
+    shake,
+    said,
+  };
 }

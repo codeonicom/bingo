@@ -6,7 +6,12 @@ import { type Board, allLines } from './rules';
 
 type Random = () => number;
 
-export function computerPick(board: Board, called: readonly number[], n: number, random: Random = Math.random): number {
+export function computerPick(
+  board: Board,
+  called: readonly number[],
+  n: number,
+  random: Random = Math.random
+): number {
   const isCalled = new Set(called);
   const lines = allLines(n);
   let best: number[] = [];

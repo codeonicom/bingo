@@ -12,7 +12,7 @@ function Block({ title, line }: { title: string; line: StatsLine }) {
     ['Current streak', line.currentStreak],
     ['Best streak', line.bestStreak],
     ['Calls in a win', line.avgCallsInWin === null ? '–' : Math.round(line.avgCallsInWin)],
-    ['Lost on the clock', line.lostOnClock]
+    ['Lost on the clock', line.lostOnClock],
   ];
   return (
     <section className="card" aria-label={title}>

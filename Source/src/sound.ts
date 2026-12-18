@@ -25,7 +25,10 @@ export function setSoundOn(on: boolean): void {
 
 function unlock(): void {
   try {
-    audio ??= new (window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+    audio ??= new (
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    )();
     if (audio.state !== 'running') void audio.resume();
   } catch {
     // no Web Audio
@@ -39,7 +42,12 @@ export function unlockSoundOnPress(): void {
 }
 
 /** Plays notes one after another: a pitch in hertz and how long it lasts in seconds, at a loudness from 0 to 1, `apart` seconds from each start to the next if that is longer. Sine tones unless told otherwise, with short fades, so nothing clicks. */
-function play(notes: readonly [hertz: number, seconds: number][], loudness: number, wave: OscillatorType = 'sine', apart = 0): void {
+function play(
+  notes: readonly [hertz: number, seconds: number][],
+  loudness: number,
+  wave: OscillatorType = 'sine',
+  apart = 0
+): void {
   if (!audio || audio.state !== 'running' || !soundOn()) return;
   const FADE = 0.02;
   let at = audio.currentTime;
@@ -65,7 +73,7 @@ export function playJoined(): void {
     [
       [523, 0.09],
       [659, 0.09],
-      [784, 0.09]
+      [784, 0.09],
     ],
     0.1
   );
@@ -73,7 +81,7 @@ export function playJoined(): void {
 
 const TURN: [number, number][] = [
   [660, 0.12],
-  [880, 0.12]
+  [880, 0.12],
 ];
 
 /** Two soft notes: it is your turn. */
@@ -88,7 +96,16 @@ export function playReminder(): void {
 
 /** Three sharp pings, 90 milliseconds apart: the other player is waiting. Meant to be noticed, not to hurt. */
 export function playNudge(): void {
-  play([[1200, 0.08], [1200, 0.08], [1200, 0.08]], 0.15, 'square', 0.09);
+  play(
+    [
+      [1200, 0.08],
+      [1200, 0.08],
+      [1200, 0.08],
+    ],
+    0.15,
+    'square',
+    0.09
+  );
 }
 
 /** One small soft pop: a reaction has come. */

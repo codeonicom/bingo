@@ -17,15 +17,23 @@ export function seeded(seed: number): Random {
 /** Plays a whole game: seat 0 (the player) calls at random, seat 1 is the computer. */
 export function realGame(seed = 1): Game {
   const random = seeded(seed);
-  const game = newGame('solo', { word: 'BINGO', fill: 'random', starts: 'random', turnSeconds: 30 });
+  const game = newGame('solo', {
+    word: 'BINGO',
+    fill: 'random',
+    starts: 'random',
+    turnSeconds: 30,
+  });
   join(game, 'me', 'Ann', 1000, random);
   join(game, 'computer', 'Computer', 1000, random);
   let now = 1000;
   while (game.phase === 'playing') {
     now += 1000;
-    if (game.turn === 1) call(game, 1, computerPick(game.players[1]!.board!, game.called, game.n, random), now);
+    if (game.turn === 1)
+      call(game, 1, computerPick(game.players[1]!.board!, game.called, game.n, random), now);
     else {
-      const left = Array.from({ length: 25 }, (_, i) => i + 1).filter((n) => !game.called.includes(n));
+      const left = Array.from({ length: 25 }, (_, i) => i + 1).filter(
+        (n) => !game.called.includes(n)
+      );
       call(game, 0, left[Math.floor(random() * left.length)], now);
     }
   }

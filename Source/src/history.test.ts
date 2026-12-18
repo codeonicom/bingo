@@ -1,6 +1,15 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Reason } from '../shared/history';
-import { fetchGames, fetchMine, fetchProfile, howItEnded, opponentLabel, outcomeWord, percent, whoIsSignedIn } from './history';
+import {
+  fetchGames,
+  fetchMine,
+  fetchProfile,
+  howItEnded,
+  opponentLabel,
+  outcomeWord,
+  percent,
+  whoIsSignedIn,
+} from './history';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -21,13 +30,27 @@ it('writes rates as whole percentages', () => {
 });
 
 it('says how a game ended', () =>
-  expect(['win', 'draw', 'forfeit', 'resign', 'abandoned'].map((r) => howItEnded(r as Reason))).toEqual(['Lines complete', 'Both complete', 'On the clock', 'Resigned', 'Not finished']));
+  expect(
+    ['win', 'draw', 'forfeit', 'resign', 'abandoned'].map((r) => howItEnded(r as Reason))
+  ).toEqual(['Lines complete', 'Both complete', 'On the clock', 'Resigned', 'Not finished']));
 
-it('says what a game came to', () => expect((['win', 'loss', 'draw', 'abandoned'] as const).map(outcomeWord)).toEqual(['Won', 'Lost', 'Draw', 'Abandoned']));
+it('says what a game came to', () =>
+  expect((['win', 'loss', 'draw', 'abandoned'] as const).map(outcomeWord)).toEqual([
+    'Won',
+    'Lost',
+    'Draw',
+    'Abandoned',
+  ]));
 
 it('sends the ticket as a bearer and asks for the page after a cursor', async () => {
   const seen: [string, RequestInit | undefined][] = [];
-  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => (seen.push([url, init]), Response.json({ games: [], next: null })));
+  vi.stubGlobal(
+    'fetch',
+    async (url: string, init?: RequestInit) => (
+      seen.push([url, init]),
+      Response.json({ games: [], next: null })
+    )
+  );
   expect(await fetchGames('tkt', 123)).toEqual({ games: [], next: null });
   await fetchGames('tkt', null);
   expect(seen[0]![0]).toBe('/api/me/games?before=123');
@@ -49,7 +72,13 @@ it('answers null when the request could not be made or did not succeed', async (
 
 it('tells an unknown handle from a failure, and sends the ticket to a profile only when there is one', async () => {
   const seen: [string, RequestInit | undefined][] = [];
-  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => (seen.push([url, init]), Response.json({ error: 'No player by that name.' }, { status: 404 })));
+  vi.stubGlobal(
+    'fetch',
+    async (url: string, init?: RequestInit) => (
+      seen.push([url, init]),
+      Response.json({ error: 'No player by that name.' }, { status: 404 })
+    )
+  );
   expect(await fetchProfile('nobody', null)).toBe('missing');
   await fetchProfile('nobody', 'tkt');
   expect(seen[0]![0]).toBe('/api/players/nobody');
@@ -58,7 +87,11 @@ it('tells an unknown handle from a failure, and sends the ticket to a profile on
 });
 
 it('keeps the loaded games when a ticket renews, and reloads for another account', () => {
-  const known = (id: string, ticket: string) => ({ ticket, expires: 1, account: { id, kind: 'full' as const, name: 'Ann', handle: 'ann' } });
+  const known = (id: string, ticket: string) => ({
+    ticket,
+    expires: 1,
+    account: { id, kind: 'full' as const, name: 'Ann', handle: 'ann' },
+  });
   expect(whoIsSignedIn(known('a', 'one'))).toBe(whoIsSignedIn(known('a', 'two')));
   expect(whoIsSignedIn(known('a', 'one'))).not.toBe(whoIsSignedIn(known('b', 'one')));
   expect(whoIsSignedIn({ ticket: null, expires: null, account: null })).toBeNull();

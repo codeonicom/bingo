@@ -8,7 +8,7 @@ function store() {
   vi.stubGlobal('sessionStorage', {
     getItem: (name: string) => kept[name] ?? null,
     setItem: (name: string, value: string) => void (kept[name] = value),
-    removeItem: (name: string) => void delete kept[name]
+    removeItem: (name: string) => void delete kept[name],
   });
   return kept;
 }

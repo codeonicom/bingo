@@ -2,7 +2,9 @@
 import type { Reason, SeatOutcome, StatsLine } from '../shared/history';
 
 /** `rows` are one player's games, oldest first. A game that was abandoned never counts. */
-export function statsLine(rows: readonly { outcome: SeatOutcome; reason: Reason; calls: number }[]): StatsLine {
+export function statsLine(
+  rows: readonly { outcome: SeatOutcome; reason: Reason; calls: number }[]
+): StatsLine {
   let wins = 0;
   let losses = 0;
   let draws = 0;
@@ -31,11 +33,14 @@ export function statsLine(rows: readonly { outcome: SeatOutcome; reason: Reason;
 
   const played = wins + losses + draws;
   return {
-    played, wins, losses, draws,
+    played,
+    wins,
+    losses,
+    draws,
     winRate: played === 0 ? null : wins / played,
     currentStreak: current,
     bestStreak: best,
     avgCallsInWin: wins === 0 ? null : callsInWins / wins,
-    lostOnClock
+    lostOnClock,
   };
 }

@@ -4,7 +4,10 @@ import { DEMO_N, DEMO_WORD, demoGame, demoStart, linesAfter } from './demoGame';
 
 describe('the example game on the home page', () => {
   const { you, them, calls } = demoGame;
-  const scores = (count: number): [number, number] => [linesAfter(you, count), linesAfter(them, count)];
+  const scores = (count: number): [number, number] => [
+    linesAfter(you, count),
+    linesAfter(them, count),
+  ];
 
   it('is played on two valid boards', () => {
     expect(isValidBoard(you, DEMO_N)).toBe(true);
@@ -17,7 +20,8 @@ describe('the example game on the home page', () => {
   });
 
   it('is not over until the last call, which you win with', () => {
-    for (let count = 0; count < calls.length; count++) expect(outcome(scores(count), DEMO_N)).toBeNull();
+    for (let count = 0; count < calls.length; count++)
+      expect(outcome(scores(count), DEMO_N)).toBeNull();
     expect(outcome(scores(calls.length), DEMO_N)).toEqual({ winner: 0, reason: 'win' });
     expect(DEMO_WORD).toHaveLength(DEMO_N);
   });

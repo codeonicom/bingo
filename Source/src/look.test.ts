@@ -19,7 +19,10 @@ it('is Paper, matching the device, when nothing is kept or what is kept is broke
 it('keeps what is good when only one part is broken', () => {
   expect(parseLook('{"theme":"chalk","mode":"loud"}')).toEqual({ theme: 'chalk', mode: 'device' });
   expect(parseLook('{"theme":"stitch","mode":"dark"}')).toEqual({ theme: 'paper', mode: 'dark' });
-  expect(parseLook('{"theme":"hall","mode":"light","layout":"book"}')).toEqual({ theme: 'hall', mode: 'light' });
+  expect(parseLook('{"theme":"hall","mode":"light","layout":"book"}')).toEqual({
+    theme: 'hall',
+    mode: 'light',
+  });
 });
 
 it('lets a theme that is only dark or only light ignore the mode', () => {
@@ -43,18 +46,31 @@ function firstPaint(stored: string | null | 'blocked', dark: boolean) {
     getItem: () => {
       if (stored === 'blocked') throw new Error('blocked');
       return stored;
-    }
+    },
   };
-  new Function('document', 'localStorage', 'matchMedia', script)({ documentElement: html }, storage, () => ({ matches: dark }));
+  new Function('document', 'localStorage', 'matchMedia', script)(
+    { documentElement: html },
+    storage,
+    () => ({ matches: dark })
+  );
   return html.dataset;
 }
 
 it('is set before the first paint to what the app would set', () => {
-  const kept = [null, '{broken', '{"theme":"constructor"}', ...THEME_IDS.flatMap((theme) => MODES.map((mode) => JSON.stringify({ theme, mode }))), '{"theme":"chalk","mode":"nonsense"}'];
+  const kept = [
+    null,
+    '{broken',
+    '{"theme":"constructor"}',
+    ...THEME_IDS.flatMap((theme) => MODES.map((mode) => JSON.stringify({ theme, mode }))),
+    '{"theme":"chalk","mode":"nonsense"}',
+  ];
   for (const stored of kept) {
     for (const dark of [false, true]) {
       const look = parseLook(stored);
-      expect(firstPaint(stored, dark)).toEqual({ theme: look.theme, mode: modeFor(look.theme, look.mode, dark) });
+      expect(firstPaint(stored, dark)).toEqual({
+        theme: look.theme,
+        mode: modeFor(look.theme, look.mode, dark),
+      });
     }
   }
 });
@@ -75,10 +91,19 @@ async function freshPage(kept: Record<string, string>) {
   vi.resetModules();
   const handlers: Record<string, (event: unknown) => void> = {};
   const html = { dataset: {} as Record<string, string> };
-  vi.stubGlobal('localStorage', { getItem: (name: string) => kept[name] ?? null, setItem: (name: string, value: string) => void (kept[name] = value) });
+  vi.stubGlobal('localStorage', {
+    getItem: (name: string) => kept[name] ?? null,
+    setItem: (name: string, value: string) => void (kept[name] = value),
+  });
   vi.stubGlobal('document', { documentElement: html });
-  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: (type: string, handler: () => void) => (handlers[type] = handler) }));
-  vi.stubGlobal('addEventListener', (type: string, handler: (event: unknown) => void) => (handlers[type] = handler));
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: (type: string, handler: () => void) => (handlers[type] = handler),
+  }));
+  vi.stubGlobal(
+    'addEventListener',
+    (type: string, handler: (event: unknown) => void) => (handlers[type] = handler)
+  );
   const look = await import('./look');
   return { look, kept, handlers, html };
 }

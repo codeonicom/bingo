@@ -21,7 +21,19 @@ export function movePen(board: HTMLElement, n: number, at: number, mine: boolean
   pen.querySelector('svg')!.style.transform = `rotate(${mine ? 32 : -32}deg) scale(${scale})`;
   const to = (dx: number, dy: number) => `translate(${x + dx}%, ${y + dy}%)`;
   const away = mine ? to(-30, 170) : to(30, -170);
-  const path = mine ? [[-27, -27], [27, 27], [27, -27], [-27, 27]] : [[-14, -36], [36, 0], [-10, 36], [-12, -34]];
+  const path = mine
+    ? [
+        [-27, -27],
+        [27, 27],
+        [27, -27],
+        [-27, 27],
+      ]
+    : [
+        [-14, -36],
+        [36, 0],
+        [-10, 36],
+        [-12, -34],
+      ];
   return pen.animate(
     [
       { transform: away, opacity: 0 },
@@ -42,8 +54,16 @@ export function flyInk(from: Element, to: Element, mine: boolean, delay: number)
   const drop = document.createElement('i');
   drop.className = 'drip ' + (mine ? 'mine' : 'theirs');
   document.body.append(drop);
-  const at = (box: DOMRect, scale: number) => `translate(${box.left + box.width / 2}px, ${box.top + box.height / 2}px) scale(${scale})`;
-  const flight = drop.animate([{ transform: at(a, 0.4), opacity: 0 }, { transform: at(a, 1.5), opacity: 1, offset: 0.2 }, { transform: at(b, 0.8), opacity: 1 }], { duration: DROP, delay, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'backwards' });
+  const at = (box: DOMRect, scale: number) =>
+    `translate(${box.left + box.width / 2}px, ${box.top + box.height / 2}px) scale(${scale})`;
+  const flight = drop.animate(
+    [
+      { transform: at(a, 0.4), opacity: 0 },
+      { transform: at(a, 1.5), opacity: 1, offset: 0.2 },
+      { transform: at(b, 0.8), opacity: 1 },
+    ],
+    { duration: DROP, delay, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'backwards' }
+  );
   flight.onfinish = flight.oncancel = () => drop.remove();
   return flight;
 }
@@ -54,7 +74,11 @@ export function Pens({ n }: { n: number }) {
   return (
     <>
       {[true, false].map((mine) => (
-        <div key={String(mine)} className={'tool ' + (mine ? 'mine' : 'theirs')} style={{ '--n': n } as CSSProperties}>
+        <div
+          key={String(mine)}
+          className={'tool ' + (mine ? 'mine' : 'theirs')}
+          style={{ '--n': n } as CSSProperties}
+        >
           <svg viewBox="0 0 1 1">{look.tool(mine)}</svg>
         </div>
       ))}

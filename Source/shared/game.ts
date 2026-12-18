@@ -6,7 +6,16 @@
 // players. Each function changes the game it is given and returns an error
 // message when the action is not allowed.
 import type { RoomState, RoomStatus } from './messages';
-import { type Board, isValidBoard, MAX_SIZE, MIN_SIZE, outcome, type Random, randomBoard, score } from './rules';
+import {
+  type Board,
+  isValidBoard,
+  MAX_SIZE,
+  MIN_SIZE,
+  outcome,
+  type Random,
+  randomBoard,
+  score,
+} from './rules';
 
 export type Seat = 0 | 1;
 export type Fill = 'random' | 'manual';
@@ -131,7 +140,7 @@ export function newGame(code: string, settings: Settings): Game {
     firstTurn: 0,
     deadline: null,
     result: null,
-    round: 1
+    round: 1,
   };
 }
 
@@ -153,8 +162,18 @@ function hasMoved(game: Game, seat: Seat): boolean {
  * Whether the player to move is on the 15-second clock of a first move: against a person, before their first
  * call, and with a clock at all. Takes what a browser is told as well as a Game.
  */
-export function onFirstMoveClock(game: { turn: Seat | null; calledBy?: readonly Seat[]; solo?: boolean; turnSeconds?: TurnSeconds }): boolean {
-  return !game.solo && game.turnSeconds !== 0 && game.turn !== null && !(game.calledBy ?? []).includes(game.turn);
+export function onFirstMoveClock(game: {
+  turn: Seat | null;
+  calledBy?: readonly Seat[];
+  solo?: boolean;
+  turnSeconds?: TurnSeconds;
+}): boolean {
+  return (
+    !game.solo &&
+    game.turnSeconds !== 0 &&
+    game.turn !== null &&
+    !(game.calledBy ?? []).includes(game.turn)
+  );
 }
 
 /** How long the player to move has, or null with no limit. */
@@ -174,12 +193,16 @@ function beginTurn(game: Game, now: number): void {
 export function turnStart(game: Game): number | null {
   if (game.turnStartedAt !== undefined) return game.turnStartedAt;
   const length = turnMs(game);
-  return game.phase === 'playing' && !game.pause && game.deadline !== null && length !== null ? game.deadline - length : null;
+  return game.phase === 'playing' && !game.pause && game.deadline !== null && length !== null
+    ? game.deadline - length
+    : null;
 }
 
 /** When a nudge becomes possible in a turn that began at `turnStartedAt`, by the same clock. */
 export function nudgeAt(turnStartedAt: number, firstMoveClock: boolean): number {
-  return turnStartedAt + (firstMoveClock ? FIRST_MOVE_NUDGE_AFTER_SECONDS : NUDGE_AFTER_SECONDS) * 1000;
+  return (
+    turnStartedAt + (firstMoveClock ? FIRST_MOVE_NUDGE_AFTER_SECONDS : NUDGE_AFTER_SECONDS) * 1000
+  );
 }
 
 /** Starts the round once both players are here and both boards are filled. */
@@ -192,7 +215,8 @@ function startWhenReady(game: Game, now: number, random: Random): void {
     return;
   }
   if (game.round === 1) {
-    game.firstTurn = game.starts === 'creator' ? 0 : game.starts === 'opponent' ? 1 : random() < 0.5 ? 0 : 1;
+    game.firstTurn =
+      game.starts === 'creator' ? 0 : game.starts === 'opponent' ? 1 : random() < 0.5 ? 0 : 1;
   }
   game.turn = game.firstTurn;
   game.phase = 'playing';
@@ -226,7 +250,10 @@ export function join(
   // cleaned as when a seat is made; an account holder's typed name is never used.
   const claim = (seat: number): Seat => {
     const player = game.players[seat]!;
-    if (account && (player.account?.id !== account.id || (account.iat ?? 0) >= (player.account?.iat ?? 0))) {
+    if (
+      account &&
+      (player.account?.id !== account.id || (account.iat ?? 0) >= (player.account?.iat ?? 0))
+    ) {
       player.account = account;
       player.name = cleanName(name, seat as Seat);
     }
@@ -241,7 +268,10 @@ export function join(
   // ticket carries the old id for the whole session, so this only runs while the old id still
   // holds a seat; once moved, rule 1 answers and nothing changes. A seat of another account
   // is never touched, and when the account already has a seat rule 1 has returned above.
-  const merged = account && mergedFrom ? game.players.findIndex((player) => player?.account?.id === mergedFrom) : -1;
+  const merged =
+    account && mergedFrom
+      ? game.players.findIndex((player) => player?.account?.id === mergedFrom)
+      : -1;
   if (account && merged !== -1) return claim(merged);
   // Rule 3, same browser: it gets its seat back. A seat with no account takes the one given
   // (a ticket that arrived late); an account it already has is never replaced.
@@ -262,19 +292,26 @@ export function join(
     board: game.fill === 'random' ? randomBoard(game.n, random) : null,
     timeouts: 0,
     wantsRematch: false,
-    account
+    account,
   };
   startWhenReady(game, now, random);
   return seat;
 }
 
 /** A player hands in the board they arranged themselves. */
-export function place(game: Game, seat: Seat, board: unknown, now: number, random: Random = Math.random): string | null {
+export function place(
+  game: Game,
+  seat: Seat,
+  board: unknown,
+  now: number,
+  random: Random = Math.random
+): string | null {
   const player = game.players[seat];
   if (!player || game.fill !== 'manual') return 'This game fills the boards for you.';
   if (game.phase !== 'waiting' && game.phase !== 'placing') return 'The game has already started.';
   if (player.board) return 'Your board is already set.';
-  if (!isValidBoard(board, game.n)) return 'A board needs every number from 1 to ' + game.n * game.n + ', each once.';
+  if (!isValidBoard(board, game.n))
+    return 'A board needs every number from 1 to ' + game.n * game.n + ', each once.';
   player.board = board;
   startWhenReady(game, now, random);
   return null;
@@ -314,7 +351,8 @@ export function call(game: Game, seat: Seat, number: unknown, now: number): stri
   if (game.phase !== 'playing') return 'The game is not being played right now.';
   if (game.pause) return 'The game is paused.';
   if (game.turn !== seat) return 'It is not your turn.';
-  if (!Number.isInteger(number) || (number as number) < 1 || (number as number) > game.n * game.n) return 'That number is not on the board.';
+  if (!Number.isInteger(number) || (number as number) < 1 || (number as number) > game.n * game.n)
+    return 'That number is not on the board.';
   if (game.called.includes(number as number)) return 'That number has already been called.';
   markAndMoveOn(game, number as number, now);
   return null;
@@ -331,7 +369,8 @@ function endPause(game: Game, now: number): void {
 export function pause(game: Game, seat: Seat, now: number): string | null {
   if (game.phase !== 'playing') return 'The game is not being played right now.';
   if ((game.turnSeconds ?? TURN_SECONDS) === 0) return 'This game has no clock to pause.';
-  if (!hasMoved(game, 0) || !hasMoved(game, 1)) return 'You can pause once you have both made a move.';
+  if (!hasMoved(game, 0) || !hasMoved(game, 1))
+    return 'You can pause once you have both made a move.';
   if (game.pause) return 'The game is already paused.';
   const player = game.players[seat]!;
   if (player.pauseUsed) return 'You have already used your pause.';
@@ -367,7 +406,10 @@ export function giveUp(game: Game, seat: Seat, callOff = false): string | null {
   if (game.phase !== 'playing') return 'The game is not being played right now.';
   const resigns = game.solo ? hasMoved(game, seat) : hasMoved(game, 0) && hasMoved(game, 1);
   if (resigns && callOff) return 'The game has just started, so it was not called off.';
-  finish(game, resigns ? { winner: otherSeat(seat), reason: 'resign' } : { winner: null, reason: 'abandoned' });
+  finish(
+    game,
+    resigns ? { winner: otherSeat(seat), reason: 'resign' } : { winner: null, reason: 'abandoned' }
+  );
   return null;
 }
 
@@ -392,7 +434,9 @@ export function turnTimedOut(game: Game, now: number, random: Random = Math.rand
     finish(game, { winner: otherSeat(game.turn), reason: 'forfeit' });
     return true;
   }
-  const left = Array.from({ length: game.n * game.n }, (_, index) => index + 1).filter((number) => !game.called.includes(number));
+  const left = Array.from({ length: game.n * game.n }, (_, index) => index + 1).filter(
+    (number) => !game.called.includes(number)
+  );
   markAndMoveOn(game, left[Math.floor(random() * left.length)], now);
   return true;
 }
@@ -401,7 +445,12 @@ export function turnTimedOut(game: Game, now: number, random: Random = Math.rand
  * A player asks to play again. When both have asked, a new round starts with
  * the same settings and the first turn goes to the other player.
  */
-export function rematch(game: Game, seat: Seat, now: number, random: Random = Math.random): string | null {
+export function rematch(
+  game: Game,
+  seat: Seat,
+  now: number,
+  random: Random = Math.random
+): string | null {
   if (game.phase !== 'finished') return 'The game is not over yet.';
   game.players[seat]!.wantsRematch = true;
   if (!game.players.every((player) => player?.wantsRematch)) return null;
@@ -427,7 +476,12 @@ export function rematch(game: Game, seat: Seat, now: number, random: Random = Ma
  * What one player is told about the game. They never get the other player's
  * board while the game is on, so looking at the messages gives no advantage.
  */
-export function stateFor(game: Game, seat: Seat, connected: readonly [boolean, boolean], now: number): RoomState {
+export function stateFor(
+  game: Game,
+  seat: Seat,
+  connected: readonly [boolean, boolean],
+  now: number
+): RoomState {
   const points = scores(game);
   const opponent = game.players[otherSeat(seat)];
   return {
@@ -440,7 +494,20 @@ export function stateFor(game: Game, seat: Seat, connected: readonly [boolean, b
     you: seat,
     players: [0, 1].map((index) => {
       const player = game.players[index];
-      return player && { name: player.name, connected: connected[index], score: points[index], placed: player.board !== null, wantsRematch: player.wantsRematch, pauseUsed: player.pauseUsed ?? false, missed: player.timeouts ?? 0, account: player.account ? { kind: player.account.kind, handle: player.account.handle } : null };
+      return (
+        player && {
+          name: player.name,
+          connected: connected[index],
+          score: points[index],
+          placed: player.board !== null,
+          wantsRematch: player.wantsRematch,
+          pauseUsed: player.pauseUsed ?? false,
+          missed: player.timeouts ?? 0,
+          account: player.account
+            ? { kind: player.account.kind, handle: player.account.handle }
+            : null,
+        }
+      );
     }) as RoomState['players'],
     board: game.players[seat]?.board ?? null,
     opponentBoard: game.phase === 'finished' ? (opponent?.board ?? null) : null,
@@ -453,7 +520,7 @@ export function stateFor(game: Game, seat: Seat, connected: readonly [boolean, b
     now,
     result: game.result,
     pause: game.pause ? { by: game.pause.by } : null,
-    started: hasMoved(game, 0) && hasMoved(game, 1)
+    started: hasMoved(game, 0) && hasMoved(game, 1),
   };
 }
 
@@ -468,6 +535,6 @@ export function statusFor(game: Game, key: string): RoomStatus | null {
     phase: game.phase,
     yourTurn: game.phase === 'playing' && game.turn === seat && !game.pause,
     opponent: game.players[otherSeat(seat as Seat)]?.name ?? null,
-    paused: !!game.pause
+    paused: !!game.pause,
   };
 }

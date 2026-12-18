@@ -36,9 +36,21 @@ export const REACT_REST_MS = 2300;
  * ("Nudged", until the room allows the next), or "away" when they are not there. `sent` is my latest nudge.
  * Never in a paused game, and not when the turn's start is not known.
  */
-export function nudgeButton(state: RoomState, now: number, sent: { at: number; nextAt: number } | null): 'none' | 'ready' | 'rest' | 'away' {
+export function nudgeButton(
+  state: RoomState,
+  now: number,
+  sent: { at: number; nextAt: number } | null
+): 'none' | 'ready' | 'rest' | 'away' {
   const start = state.turnStartedAt;
-  if (state.phase !== 'playing' || state.pause || state.turn === null || state.turn === state.you || start === null || start === undefined) return 'none';
+  if (
+    state.phase !== 'playing' ||
+    state.pause ||
+    state.turn === null ||
+    state.turn === state.you ||
+    start === null ||
+    start === undefined
+  )
+    return 'none';
   if (now < nudgeAt(start, onFirstMoveClock(state))) return 'none';
   if (!state.players[state.turn]?.connected) return 'away';
   return sent && sent.at >= start && now < sent.nextAt ? 'rest' : 'ready';

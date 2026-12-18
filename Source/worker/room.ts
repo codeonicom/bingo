@@ -13,12 +13,38 @@
 // is left in memory, so the game is read back from storage and each socket
 // remembers its player's seat in a small note attached to it.
 import { DurableObject } from 'cloudflare:workers';
-import { call, type Game, giveUp, join, moreTime, newGame, pause, place, rematch, resume, type Seat, type Settings, stateFor, statusFor, turnTimedOut } from '../shared/game';
+import {
+  call,
+  type Game,
+  giveUp,
+  join,
+  moreTime,
+  newGame,
+  pause,
+  place,
+  rematch,
+  resume,
+  type Seat,
+  type Settings,
+  stateFor,
+  statusFor,
+  turnTimedOut,
+} from '../shared/game';
 import type { ClientMessage, RoomStatus, ServerMessage } from '../shared/messages';
 import { isReaction } from '../shared/reactions';
 import type { Env } from './index';
 import { writeRecord } from './records-db';
-import { DAY, keepRecord, mayDelete, newSaved, nextAlarmAt, readSaved, recordFailed, recordWritten, type Saved } from './saved';
+import {
+  DAY,
+  keepRecord,
+  mayDelete,
+  newSaved,
+  nextAlarmAt,
+  readSaved,
+  recordFailed,
+  recordWritten,
+  type Saved,
+} from './saved';
 import { nudge, reaction, type SocketNote } from './signals';
 import { ticketKeyFor } from './ticket-key';
 import { verifyTicket } from './ticket-verify';
@@ -91,7 +117,10 @@ export class Room extends DurableObject<Env> {
         if (forced === 'before') throw new Error('forced failure');
         if (!this.env.DB) throw new Error('no database');
         let timer: ReturnType<typeof setTimeout> | undefined;
-        const timeout = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error('database too slow')), WRITE_TIMEOUT_MS)));
+        const timeout = new Promise<never>(
+          (_, reject) =>
+            (timer = setTimeout(() => reject(new Error('database too slow')), WRITE_TIMEOUT_MS))
+        );
         try {
           await Promise.race([writeRecord(this.env.DB, record), timeout]);
         } finally {
@@ -129,8 +158,10 @@ export class Room extends DurableObject<Env> {
 
   /** A browser opening its connection. The player says who they are in their first message. */
   async fetch(request: Request): Promise<Response> {
-    if (!(await this.load())) return Response.json({ error: 'There is no game with that code.' }, { status: 404 });
-    if (request.headers.get('Upgrade') !== 'websocket') return Response.json({ error: 'This address is for the live connection.' }, { status: 426 });
+    if (!(await this.load()))
+      return Response.json({ error: 'There is no game with that code.' }, { status: 404 });
+    if (request.headers.get('Upgrade') !== 'websocket')
+      return Response.json({ error: 'This address is for the live connection.' }, { status: 426 });
 
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
@@ -147,25 +178,43 @@ export class Room extends DurableObject<Env> {
    * It changes and saves nothing about the game and moves no alarm, so it costs no storage write. The limits are
    * kept in the note on the receiving player's socket, which a sender cannot reach.
    */
-  private signal(game: Game, from: Seat, socket: WebSocket, message: Extract<ClientMessage, { type: 'nudge' | 'reaction' }>, now: number): void {
+  private signal(
+    game: Game,
+    from: Seat,
+    socket: WebSocket,
+    message: Extract<ClientMessage, { type: 'nudge' | 'reaction' }>,
+    now: number
+  ): void {
     const to: Seat = from === 0 ? 1 : 0;
     // Only an open socket: one that a newer connection has just replaced stays in the list for a moment while it closes.
-    const target = this.ctx.getWebSockets().find((other) => this.seatOf(other) === to && other.readyState === WebSocket.OPEN);
+    const target = this.ctx
+      .getWebSockets()
+      .find((other) => this.seatOf(other) === to && other.readyState === WebSocket.OPEN);
     if (message.type === 'nudge') {
-      if (!target) return this.send(socket, { type: 'error', message: 'The other player is away.' });
+      if (!target)
+        return this.send(socket, { type: 'error', message: 'The other player is away.' });
       const result = nudge(game, from, target.deserializeAttachment() as SocketNote, now);
       if (typeof result === 'string') return this.send(socket, { type: 'error', message: result });
       if (!result) return;
       target.serializeAttachment(result.note);
-      for (const each of [socket, target]) this.send(each, { type: 'nudge', from, nextAt: result.nextAt });
+      for (const each of [socket, target])
+        this.send(each, { type: 'nudge', from, nextAt: result.nextAt });
       return;
     }
     // Both seats are filled in any phase but waiting, the result included.
-    if (!target || game.phase === 'waiting' || !game.players[0] || !game.players[1] || !isReaction(message.id)) return;
+    if (
+      !target ||
+      game.phase === 'waiting' ||
+      !game.players[0] ||
+      !game.players[1] ||
+      !isReaction(message.id)
+    )
+      return;
     const note = reaction(target.deserializeAttachment() as SocketNote, message.id, now);
     if (!note) return;
     target.serializeAttachment(note);
-    for (const each of [socket, target]) this.send(each, { type: 'reaction', from, id: message.id });
+    for (const each of [socket, target])
+      this.send(each, { type: 'reaction', from, id: message.id });
   }
 
   private send(socket: WebSocket, message: ServerMessage): void {
@@ -184,7 +233,8 @@ export class Room extends DurableObject<Env> {
     const now = Date.now();
     sockets.forEach((socket, index) => {
       const seat = seats[index];
-      if (seat !== null) this.send(socket, { type: 'state', state: stateFor(game, seat, connected, now) });
+      if (seat !== null)
+        this.send(socket, { type: 'state', state: stateFor(game, seat, connected, now) });
     });
   }
 
@@ -209,25 +259,40 @@ export class Room extends DurableObject<Env> {
       // The ticket is checked here with only a public key, so the room never sees the player's sign-in secret.
       // The key is chosen by the address the room was made from; no key (or the development key on a live
       // address) means no check, and the player is seated by browser secret as before. A bad ticket does the same.
-      const ticket = typeof message.ticket === 'string' && message.ticket.length <= MAX_TICKET_LENGTH ? message.ticket : null;
+      const ticket =
+        typeof message.ticket === 'string' && message.ticket.length <= MAX_TICKET_LENGTH
+          ? message.ticket
+          : null;
       const key = ticket === null ? undefined : ticketKeyFor(this.env, saved.origin);
       const claims = ticket === null ? null : await verifyTicket(ticket, key, 'bingo', now);
-      const account = claims ? { id: claims.sub, kind: claims.kind, handle: claims.handle, iat: claims.iat * 1000 } : null;
+      const account = claims
+        ? { id: claims.sub, kind: claims.kind, handle: claims.handle, iat: claims.iat * 1000 }
+        : null;
       // The name comes from another service; join() trims and shortens it like any typed name.
-      const seat = join(game, await fingerprint(message.secret), claims ? claims.name : message.name, now, Math.random, account, claims?.merged_from ?? null);
+      const seat = join(
+        game,
+        await fingerprint(message.secret),
+        claims ? claims.name : message.name,
+        now,
+        Math.random,
+        account,
+        claims?.merged_from ?? null
+      );
       if (typeof seat === 'string') {
         this.send(socket, { type: 'error', message: seat });
         socket.close(4001, 'full');
         return;
       }
       // One connection per seat: a newer tab takes over from an older one.
-      for (const other of this.ctx.getWebSockets()) if (other !== socket && this.seatOf(other) === seat) other.close(4000, 'replaced');
+      for (const other of this.ctx.getWebSockets())
+        if (other !== socket && this.seatOf(other) === seat) other.close(4000, 'replaced');
       socket.serializeAttachment({ seat });
       problem = null;
     } else {
       const seat = this.seatOf(socket);
       if (seat === null) return;
-      if (message.type === 'nudge' || message.type === 'reaction') return this.signal(game, seat, socket, message, now);
+      if (message.type === 'nudge' || message.type === 'reaction')
+        return this.signal(game, seat, socket, message, now);
       if (message.type === 'place') problem = place(game, seat, message.board, now);
       else if (message.type === 'call') problem = call(game, seat, message.number, now);
       else if (message.type === 'rematch') problem = rematch(game, seat, now);
@@ -312,8 +377,12 @@ export class Room extends DurableObject<Env> {
     const sending = fetch(COUNTS_ADDRESS, {
       method: 'POST',
       // codeoni.com only counts requests that say who is asking, as a browser does.
-      headers: { Origin: LIVE_ADDRESS, 'Content-Type': 'text/plain', 'User-Agent': 'Bingo game room' },
-      body: JSON.stringify({ name: 'tool:bingo:games' })
+      headers: {
+        Origin: LIVE_ADDRESS,
+        'Content-Type': 'text/plain',
+        'User-Agent': 'Bingo game room',
+      },
+      body: JSON.stringify({ name: 'tool:bingo:games' }),
     }).catch(() => {});
     this.ctx.waitUntil(sending);
   }

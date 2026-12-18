@@ -6,7 +6,7 @@ beforeEach(() => {
   kept = {};
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => kept[key] ?? null,
-    setItem: (key: string, value: string) => void (kept[key] = value)
+    setItem: (key: string, value: string) => void (kept[key] = value),
   });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -21,7 +21,8 @@ it('remembers the newest first, and a code only once', () => {
 });
 
 it('keeps at most 5, dropping the oldest', () => {
-  for (const code of ['aaaaaa', 'bbbbbb', 'cccccc', 'dddddd', 'eeeeee', 'ffffff']) rememberGame(code);
+  for (const code of ['aaaaaa', 'bbbbbb', 'cccccc', 'dddddd', 'eeeeee', 'ffffff'])
+    rememberGame(code);
   expect(myGames()).toEqual(['ffffff', 'eeeeee', 'dddddd', 'cccccc', 'bbbbbb']);
 });
 
@@ -52,7 +53,7 @@ it('works without any storage', () => {
     },
     setItem: () => {
       throw new Error('blocked');
-    }
+    },
   });
   expect(myGames()).toEqual([]);
   expect(() => rememberGame('aaaaaa')).not.toThrow();

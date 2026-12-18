@@ -22,14 +22,22 @@ interface Props {
 export function Word({ word, crossed, theirs, label, live, from, delay = 0, step = 0.12 }: Props) {
   const look = useDrawing();
   return (
-    <span className={'word' + (theirs ? ' theirs' : '') + (live ? ' live' : '')} role="img" aria-label={label ?? word}>
+    <span
+      className={'word' + (theirs ? ' theirs' : '') + (live ? ' live' : '')}
+      role="img"
+      aria-label={label ?? word}
+    >
       {[...word].map((letter, index) => (
         <svg
           key={index}
           viewBox={look.room ?? '4 0 52 80'}
           aria-hidden="true"
           className={from !== undefined && index >= from && index < crossed ? 'fresh' : undefined}
-          style={from !== undefined ? ({ '--d': delay + Math.max(0, index - from) * step + 's' } as CSSProperties) : undefined}
+          style={
+            from !== undefined
+              ? ({ '--d': delay + Math.max(0, index - from) * step + 's' } as CSSProperties)
+              : undefined
+          }
         >
           {look.under && index < crossed && look.strike(!theirs, index)}
           {look.letter(letter)}

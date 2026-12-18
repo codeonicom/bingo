@@ -7,7 +7,11 @@ const MAX = 5;
 function read(): string[] {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-    return Array.isArray(stored) ? stored.filter((code): code is string => typeof code === 'string' && /^[a-z0-9]{6}$/.test(code)).slice(0, MAX) : [];
+    return Array.isArray(stored)
+      ? stored
+          .filter((code): code is string => typeof code === 'string' && /^[a-z0-9]{6}$/.test(code))
+          .slice(0, MAX)
+      : [];
   } catch {
     return [];
   }

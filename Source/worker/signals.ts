@@ -25,14 +25,24 @@ export const REACTION_GAP_MS = 2000;
  * the next nudge is possible; a message to show the sender when it is refused; or null to drop it without a word, for
  * a game or a turn that has just gone by.
  */
-export function nudge(game: Game, from: Seat, note: SocketNote, now: number): { note: SocketNote; nextAt: number } | string | null {
+export function nudge(
+  game: Game,
+  from: Seat,
+  note: SocketNote,
+  now: number
+): { note: SocketNote; nextAt: number } | string | null {
   if (game.phase !== 'playing' || game.turn === from) return null;
   if (game.pause) return 'The game is paused.';
   const began = turnStart(game);
-  if (began === null || now < nudgeAt(began, onFirstMoveClock(game))) return 'Give them a little longer.';
+  if (began === null || now < nudgeAt(began, onFirstMoveClock(game)))
+    return 'Give them a little longer.';
   const turn = game.round + ':' + game.called.length;
   const before = note.nudges?.turn === turn ? note.nudges : null;
-  if (before && now < before.at + (before.count < NUDGES_AT_THE_FIRST_GAP ? NUDGE_GAP_MS : NUDGE_LATER_GAP_MS)) return 'You can nudge again in a moment.';
+  if (
+    before &&
+    now < before.at + (before.count < NUDGES_AT_THE_FIRST_GAP ? NUDGE_GAP_MS : NUDGE_LATER_GAP_MS)
+  )
+    return 'You can nudge again in a moment.';
   const count = (before?.count ?? 0) + 1;
   const wait = count < NUDGES_AT_THE_FIRST_GAP ? NUDGE_GAP_MS : NUDGE_LATER_GAP_MS;
   return { note: { ...note, nudges: { turn, count, at: now } }, nextAt: now + wait };

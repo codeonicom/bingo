@@ -8,7 +8,11 @@ import { Link } from './Link';
 import { StatsBlocks } from './StatsBlocks';
 import { useAccount } from './WhoAmI';
 
-type Load = { state: 'loading' } | { state: 'failed' } | { state: 'missing' } | { state: 'ready'; profile: ProfileReply };
+type Load =
+  | { state: 'loading' }
+  | { state: 'failed' }
+  | { state: 'missing' }
+  | { state: 'ready'; profile: ProfileReply };
 
 export function PlayerPage({ handle }: { handle: string }) {
   const { known, looked } = useAccount();
@@ -25,7 +29,14 @@ export function PlayerPage({ handle }: { handle: string }) {
     let current = true;
     setLoad({ state: 'loading' });
     void fetchProfile(handle, latest.current).then((found) => {
-      if (current) setLoad(found === null ? { state: 'failed' } : found === 'missing' ? { state: 'missing' } : { state: 'ready', profile: found });
+      if (current)
+        setLoad(
+          found === null
+            ? { state: 'failed' }
+            : found === 'missing'
+              ? { state: 'missing' }
+              : { state: 'ready', profile: found }
+        );
     });
     return () => {
       current = false;
@@ -65,7 +76,8 @@ export function PlayerPage({ handle }: { handle: string }) {
       </div>
       {h && (
         <p className="card">
-          You against <bdi>{profile.player.name}</bdi>: {h.wins} won, {h.losses} lost, {h.draws} drawn
+          You against <bdi>{profile.player.name}</bdi>: {h.wins} won, {h.losses} lost, {h.draws}{' '}
+          drawn
         </p>
       )}
       <StatsBlocks people={profile.people} computer={profile.computer} />

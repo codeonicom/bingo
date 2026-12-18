@@ -8,13 +8,27 @@ export const GONE_PREFIX = 'gone-';
 
 // An id as it is today: where `merged` says it went, otherwise itself. Done in SQL so that a
 // merge or deletion landing between reading the record and writing it cannot slip through.
-const mapped = (n: number) => `CASE WHEN EXISTS (SELECT 1 FROM merged WHERE from_id = ?${n}) THEN (SELECT to_id FROM merged WHERE from_id = ?${n}) ELSE ?${n} END`;
+const mapped = (n: number) =>
+  `CASE WHEN EXISTS (SELECT 1 FROM merged WHERE from_id = ?${n}) THEN (SELECT to_id FROM merged WHERE from_id = ?${n}) ELSE ?${n} END`;
 
 export async function writeRecord(db: D1Database, record: GameRecord): Promise<void> {
   const statements = [
     db
-      .prepare('INSERT OR IGNORE INTO games (id, started_at, finished_at, mode, word, fill, reason, winner_seat, calls, called) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(record.id, record.startedAt, record.finishedAt, record.mode, record.word, record.fill, record.reason, record.winnerSeat, record.called.length, JSON.stringify(record.called))
+      .prepare(
+        'INSERT OR IGNORE INTO games (id, started_at, finished_at, mode, word, fill, reason, winner_seat, calls, called) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      )
+      .bind(
+        record.id,
+        record.startedAt,
+        record.finishedAt,
+        record.mode,
+        record.word,
+        record.fill,
+        record.reason,
+        record.winnerSeat,
+        record.called.length,
+        JSON.stringify(record.called)
+      ),
   ];
 
   record.seats.forEach((seat, index) => {
@@ -25,7 +39,18 @@ export async function writeRecord(db: D1Database, record: GameRecord): Promise<v
           `INSERT OR IGNORE INTO game_players (game_id, seat, finished_at, account_id, account_kind, opponent_id, name, outcome, board)
            VALUES (?1, ?2, ?3, ${mapped(4)}, ?5, ${mapped(6)}, CASE WHEN substr(${mapped(4)}, 1, ${GONE_PREFIX.length}) = ?9 THEN NULL ELSE ?7 END, ?8, ?10)`
         )
-        .bind(record.id, index, record.finishedAt, seat.account?.id ?? null, seat.account?.kind ?? null, opponent, seat.name, seat.outcome, GONE_PREFIX, seat.board ? JSON.stringify(seat.board) : null)
+        .bind(
+          record.id,
+          index,
+          record.finishedAt,
+          seat.account?.id ?? null,
+          seat.account?.kind ?? null,
+          opponent,
+          seat.name,
+          seat.outcome,
+          GONE_PREFIX,
+          seat.board ? JSON.stringify(seat.board) : null
+        )
     );
   });
 
@@ -45,7 +70,14 @@ export async function writeRecord(db: D1Database, record: GameRecord): Promise<v
            ON CONFLICT(account_id) DO UPDATE SET kind = excluded.kind, name = excluded.name, handle = excluded.handle, updated = excluded.updated
            WHERE ?6 AND excluded.updated >= players.updated`
         )
-        .bind(seat.account.id, seat.account.kind, seat.name, seat.account.handle, seat.account.iat ?? 0, seat.account.iat === undefined ? 0 : 1)
+        .bind(
+          seat.account.id,
+          seat.account.kind,
+          seat.name,
+          seat.account.handle,
+          seat.account.iat ?? 0,
+          seat.account.iat === undefined ? 0 : 1
+        )
     );
   }
 

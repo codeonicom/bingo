@@ -20,7 +20,7 @@ const fresh: SocketNote = { seat: 0 };
 const sent = (result: ReturnType<typeof nudge>) => result as { note: SocketNote; nextAt: number };
 
 describe('a nudge', () => {
-  it('waits for 15 seconds of the other player\'s turn', () => {
+  it("waits for 15 seconds of the other player's turn", () => {
     const game = midGame();
     expect(typeof nudge(game, 1, fresh, NOW + 14_900)).toBe('string');
     const result = sent(nudge(game, 1, fresh, NOW + 15_000));
@@ -37,12 +37,22 @@ describe('a nudge', () => {
   });
 
   it('waits 7 seconds for a first move on the 15-second clock, and 15 with no limit', () => {
-    const first = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator', turnSeconds: 30 });
+    const first = newGame('abc234', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'creator',
+      turnSeconds: 30,
+    });
     join(first, 'key-a', 'Ann', NOW);
     join(first, 'key-b', 'Bob', NOW);
     expect(typeof nudge(first, 1, fresh, NOW + 6_900)).toBe('string');
     expect(nudge(first, 1, fresh, NOW + 7_000)).toMatchObject({ nextAt: NOW + 17_000 });
-    const free = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator', turnSeconds: 0 });
+    const free = newGame('abc234', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'creator',
+      turnSeconds: 0,
+    });
     join(free, 'key-a', 'Ann', NOW);
     join(free, 'key-b', 'Bob', NOW);
     expect(typeof nudge(free, 1, fresh, NOW + 14_900)).toBe('string');
@@ -54,7 +64,12 @@ describe('a nudge', () => {
   });
 
   it('is dropped without a word when the game is not being played', () => {
-    const waiting = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator', turnSeconds: 30 });
+    const waiting = newGame('abc234', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'creator',
+      turnSeconds: 30,
+    });
     join(waiting, 'key-a', 'Ann', NOW);
     expect(nudge(waiting, 1, fresh, NOW + 60 * SECOND)).toBeNull();
     const done = midGame();
@@ -92,12 +107,16 @@ describe('a nudge', () => {
     expect(call(game, 0, 3, NOW + 16 * SECOND)).toBeNull(); // seat 0 moves; now seat 1 is on, and seat 0 may nudge
     expect(call(game, 1, 4, NOW + 17 * SECOND)).toBeNull(); // back to seat 0, turn begun at 17 s
     expect(typeof nudge(game, 1, used, NOW + 31 * SECOND)).toBe('string'); // 14 s into the turn
-    expect(nudge(game, 1, used, NOW + 32 * SECOND)).toMatchObject({ note: { nudges: { turn: '1:4', count: 1 } } });
+    expect(nudge(game, 1, used, NOW + 32 * SECOND)).toMatchObject({
+      note: { nudges: { turn: '1:4', count: 1 } },
+    });
   });
 
   it('is limited by a note saved before nudges existed, which has only a seat', () => {
     const old = JSON.parse('{"seat":0}') as SocketNote;
-    expect(nudge(midGame(), 1, old, NOW + 15 * SECOND)).toMatchObject({ note: { seat: 0, nudges: { count: 1 } } });
+    expect(nudge(midGame(), 1, old, NOW + 15 * SECOND)).toMatchObject({
+      note: { seat: 0, nudges: { count: 1 } },
+    });
   });
 
   it('works for a game saved before the turn start was kept, from its deadline', () => {
