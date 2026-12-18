@@ -10,9 +10,12 @@
 // The numbers are ordinary buttons. Everything drawn by hand is an SVG laid
 // under them, 100 units to a square, so a number can be read through any mark.
 // The drawing itself comes from the theme in use (themes/).
-import { type CSSProperties, type KeyboardEvent, useRef, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { type Board as Numbers, completedLines } from '../shared/rules';
 import { useDrawing } from './themes';
+
+/** How long the newest call takes to be drawn, in milliseconds, with a little to spare: after it the call is part of the rest. */
+const SETTLE = 1500;
 
 export interface Call {
   number: number;
@@ -54,7 +57,15 @@ export function Board({ n, board, calls, onCall, fresh, latest, ring, both, thei
   const isCalled = new Set(called);
   const column = (position: number) => (position % n) * 100;
   const row = (position: number) => Math.floor(position / n) * 100;
-  const newest = fresh === undefined ? -1 : board.indexOf(fresh);
+  // The newest call is drawn on a layer of its own until it is finished, and then joins the rest, so what moves
+  // never makes the rest be painted again (a theme may give the rest a texture that is costly to paint).
+  const [settled, setSettled] = useState<number>();
+  useEffect(() => {
+    if (fresh === undefined) return;
+    const wait = setTimeout(() => setSettled(fresh), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : SETTLE);
+    return () => clearTimeout(wait);
+  }, [fresh]);
+  const newest = fresh === undefined || settled === fresh ? -1 : board.indexOf(fresh);
   // The square that holds the tab stop, and so the place in the board.
   const [at, setAt] = useState(0);
   const grid = useRef<HTMLDivElement>(null);
@@ -130,18 +141,24 @@ export function Board({ n, board, calls, onCall, fresh, latest, ring, both, thei
         );
       })}
 
-      <svg className="marks" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-        {latest !== undefined && board.includes(latest) && (
+      {latest !== undefined && board.includes(latest) && (
+        <svg className="marks" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
           <rect className="latest" x={column(board.indexOf(latest)) + 10} y={row(board.indexOf(latest)) + 14} width="80" height="72" rx="14" transform={`rotate(-2 ${column(board.indexOf(latest)) + 50} ${row(board.indexOf(latest)) + 50})`} />
-        )}
+        </svg>
+      )}
 
-        {/* What is already there is drawn once, as one group, so a theme can give it a texture that is not redrawn at every frame of the call being drawn. */}
+      {/* What is already there is one group on a layer that is painted once, so a theme can give it a texture. */}
+      <svg className="marks" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         <g className="tex">
           <rect width={size} height={size} />
           {look.grid(n)}
           {pens(false)}
           {strikes(false)}
         </g>
+      </svg>
+
+      {/* What is being drawn is on a layer above it. */}
+      <svg className="marks" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         {pens(true)}
         {strikes(true)}
 
