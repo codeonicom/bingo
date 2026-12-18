@@ -50,7 +50,20 @@ interface Props {
   picture?: boolean;
 }
 
-export function Board({ n, board, calls, onCall, fresh, latest, ring, both, theirs, live, pointerOnly, picture }: Props) {
+export function Board({
+  n,
+  board,
+  calls,
+  onCall,
+  fresh,
+  latest,
+  ring,
+  both,
+  theirs,
+  live,
+  pointerOnly,
+  picture,
+}: Props) {
   const look = useDrawing();
   const size = n * 100;
   const called = calls.map((call) => call.number);
@@ -62,7 +75,10 @@ export function Board({ n, board, calls, onCall, fresh, latest, ring, both, thei
   const [settled, setSettled] = useState<number>();
   useEffect(() => {
     if (fresh === undefined) return;
-    const wait = setTimeout(() => setSettled(fresh), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : SETTLE);
+    const wait = setTimeout(
+      () => setSettled(fresh),
+      matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : SETTLE
+    );
     return () => clearTimeout(wait);
   }, [fresh]);
   const newest = fresh === undefined || settled === fresh ? -1 : board.indexOf(fresh);
@@ -71,7 +87,9 @@ export function Board({ n, board, calls, onCall, fresh, latest, ring, both, thei
   const grid = useRef<HTMLDivElement>(null);
 
   function arrow(event: KeyboardEvent<HTMLDivElement>) {
-    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[
+      event.key
+    ];
     if (!live || !step || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     const x = Math.min(n - 1, Math.max(0, (at % n) + step[0]));
@@ -88,11 +106,13 @@ export function Board({ n, board, calls, onCall, fresh, latest, ring, both, thei
         const position = board.indexOf(number);
         const x = column(position) + 50;
         const y = row(position) + 50;
-        const apart = number === both ? look.apart ?? 0 : 0;
+        const apart = number === both ? (look.apart ?? 0) : 0;
         return (
           <g key={number} className={'pen ' + (mine ? 'mine' : 'theirs') + (drawn ? ' drawn' : '')}>
             {look.mark(mine, x - apart, y, number)}
-            {number === both && <g className={mine ? 'theirs' : 'mine'}>{look.mark(!mine, x + apart, y, number)}</g>}
+            {number === both && (
+              <g className={mine ? 'theirs' : 'mine'}>{look.mark(!mine, x + apart, y, number)}</g>
+            )}
           </g>
         );
       });
@@ -107,14 +127,28 @@ export function Board({ n, board, calls, onCall, fresh, latest, ring, both, thei
         const overX = Math.sign(column(to) - column(from)) * 34;
         const overY = Math.sign(row(to) - row(from)) * 34;
         return (
-          <g key={line.join()} className={'strike ' + (theirs ? 'theirs' : 'mine') + (drawn ? ' drawn' : '')}>
-            {look.line(column(from) + 50 - overX, row(from) + 50 - overY, column(to) + 50 + overX, row(to) + 50 + overY, from * 7 + to)}
+          <g
+            key={line.join()}
+            className={'strike ' + (theirs ? 'theirs' : 'mine') + (drawn ? ' drawn' : '')}
+          >
+            {look.line(
+              column(from) + 50 - overX,
+              row(from) + 50 - overY,
+              column(to) + 50 + overX,
+              row(to) + 50 + overY,
+              from * 7 + to
+            )}
           </g>
         );
       });
 
   return (
-    <div className={'grid' + (onCall ? ' open' : '')} style={{ '--n': n } as CSSProperties} ref={grid} onKeyDown={arrow}>
+    <div
+      className={'grid' + (onCall ? ' open' : '')}
+      style={{ '--n': n } as CSSProperties}
+      ref={grid}
+      onKeyDown={arrow}
+    >
       {board.map((number, position) => {
         const marked = isCalled.has(number);
         const closed = marked || !onCall;
@@ -143,7 +177,15 @@ export function Board({ n, board, calls, onCall, fresh, latest, ring, both, thei
 
       {latest !== undefined && board.includes(latest) && (
         <svg className="marks" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-          <rect className="latest" x={column(board.indexOf(latest)) + 10} y={row(board.indexOf(latest)) + 14} width="80" height="72" rx="14" transform={`rotate(-2 ${column(board.indexOf(latest)) + 50} ${row(board.indexOf(latest)) + 50})`} />
+          <rect
+            className="latest"
+            x={column(board.indexOf(latest)) + 10}
+            y={row(board.indexOf(latest)) + 14}
+            width="80"
+            height="72"
+            rx="14"
+            transform={`rotate(-2 ${column(board.indexOf(latest)) + 50} ${row(board.indexOf(latest)) + 50})`}
+          />
         </svg>
       )}
 
@@ -163,7 +205,9 @@ export function Board({ n, board, calls, onCall, fresh, latest, ring, both, thei
         {strikes(true)}
 
         {ring !== undefined && board.includes(ring) && (
-          <g className="ring drawn">{look.ring(column(board.indexOf(ring)) + 50, row(board.indexOf(ring)) + 50)}</g>
+          <g className="ring drawn">
+            {look.ring(column(board.indexOf(ring)) + 50, row(board.indexOf(ring)) + 50)}
+          </g>
         )}
       </svg>
     </div>

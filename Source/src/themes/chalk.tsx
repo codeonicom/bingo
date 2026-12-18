@@ -13,7 +13,7 @@ const HAND: Record<string, string> = {
   I: 'M20 2L20 58M9 2L31 2M9 58L31 58',
   N: 'M5 58L5 2L35 58L35 2',
   G: 'M36 12C26 -5 3 0 3 30C3 64 36 62 37 34L22 34',
-  O: 'M20 2C5 2 1 16 1 30C1 45 7 58 20 58C33 58 39 45 39 30C39 15 34 2 20 2'
+  O: 'M20 2C5 2 1 16 1 30C1 45 7 58 20 58C33 58 39 45 39 30C39 15 34 2 20 2',
 };
 
 /** The filter that gives chalk its dusty edge. It draws nothing itself: a board asks for it with --texture. */
@@ -38,7 +38,13 @@ export const chalk: Drawing = {
     const size = n * 100;
     return Array.from({ length: n - 1 }, (_, index) => (
       <g key={index} className="pencil">
-        <path strokeWidth="3" d={stroke((index + 1) * 100, 8, (index + 1) * 100, size - 8, index + 1, 8) + stroke(8, (index + 1) * 100, size - 8, (index + 1) * 100, index + 20, 8)} />
+        <path
+          strokeWidth="3"
+          d={
+            stroke((index + 1) * 100, 8, (index + 1) * 100, size - 8, index + 1, 8) +
+            stroke(8, (index + 1) * 100, size - 8, (index + 1) * 100, index + 20, 8)
+          }
+        />
       </g>
     ));
   },
@@ -48,7 +54,12 @@ export const chalk: Drawing = {
     return (
       <>
         <path pathLength={1} strokeWidth="9" d={stroke(x - 30, y - 28, x + 30, y + 28, seed)} />
-        <path className="second" pathLength={1} strokeWidth="9" d={stroke(x + 30, y - 28, x - 30, y + 28, seed + 50)} />
+        <path
+          className="second"
+          pathLength={1}
+          strokeWidth="9"
+          d={stroke(x + 30, y - 28, x - 30, y + 28, seed + 50)}
+        />
       </>
     );
   },
@@ -60,10 +71,23 @@ export const chalk: Drawing = {
   line(x1: number, y1: number, x2: number, y2: number, seed: number): ReactNode {
     return (
       <>
-        <path pathLength={1} strokeWidth="30" strokeOpacity=".42" strokeLinecap="butt" d={stroke(x1, y1, x2, y2, seed, 10)} />
+        <path
+          pathLength={1}
+          strokeWidth="30"
+          strokeOpacity=".42"
+          strokeLinecap="butt"
+          d={stroke(x1, y1, x2, y2, seed, 10)}
+        />
         <path pathLength={1} strokeWidth="7" d={stroke(x1, y1, x2, y2, seed + 9, 14)} />
         {Array.from({ length: 12 }, (_, index) => (
-          <circle key={index} className="dust" r={2 + (index % 3)} cx={Math.round(x1 + ((x2 - x1) * (index + 0.5)) / 12)} cy={Math.round(y1 + ((y2 - y1) * (index + 0.5)) / 12 + 12)} style={{ '--d': 0.42 + index * 0.02 + 's' } as CSSProperties} />
+          <circle
+            key={index}
+            className="dust"
+            r={2 + (index % 3)}
+            cx={Math.round(x1 + ((x2 - x1) * (index + 0.5)) / 12)}
+            cy={Math.round(y1 + ((y2 - y1) * (index + 0.5)) / 12 + 12)}
+            style={{ '--d': 0.42 + index * 0.02 + 's' } as CSSProperties}
+          />
         ))}
       </>
     );
@@ -93,5 +117,5 @@ export const chalk: Drawing = {
         <path d="M-14 -64H14M-14 -90H14" stroke="var(--ink)" strokeWidth="3" />
       </>
     );
-  }
+  },
 };

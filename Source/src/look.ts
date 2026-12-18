@@ -16,10 +16,25 @@ export const KEY = 'bingo-look';
 export const MODES: readonly Mode[] = ['device', 'light', 'dark'];
 
 /** Each theme, in the order the picker shows them, with the modes it can be played in. */
-export const THEMES: Record<Theme, { name: string; say: string; modes: readonly ('light' | 'dark')[] }> = {
-  paper: { name: 'Paper', say: 'Two pens on a sheet. You cross numbers out, they loop them, and a line gets one hard stroke.', modes: ['light', 'dark'] },
-  chalk: { name: 'Chalkboard', say: 'Dusty chalk on slate. Lines are laid down with the side of the stick and shed dust.', modes: ['dark'] },
-  hall: { name: 'Bingo hall', say: 'A printed ticket and two fat daubers, one round and one shaped like a flower. A line is ringed in one go.', modes: ['light'] }
+export const THEMES: Record<
+  Theme,
+  { name: string; say: string; modes: readonly ('light' | 'dark')[] }
+> = {
+  paper: {
+    name: 'Paper',
+    say: 'Two pens on a sheet. You cross numbers out, they loop them, and a line gets one hard stroke.',
+    modes: ['light', 'dark'],
+  },
+  chalk: {
+    name: 'Chalkboard',
+    say: 'Dusty chalk on slate. Lines are laid down with the side of the stick and shed dust.',
+    modes: ['dark'],
+  },
+  hall: {
+    name: 'Bingo hall',
+    say: 'A printed ticket and two fat daubers, one round and one shaped like a flower. A line is ringed in one go.',
+    modes: ['light'],
+  },
 };
 export const THEME_IDS = Object.keys(THEMES) as Theme[];
 
@@ -36,7 +51,7 @@ export function parseLook(text: string | null): Look {
   const given = (saved && typeof saved === 'object' ? saved : {}) as Record<string, unknown>;
   return {
     theme: THEME_IDS.find((id) => id === given.theme) ?? DEFAULT.theme,
-    mode: MODES.find((mode) => mode === given.mode) ?? DEFAULT.mode
+    mode: MODES.find((mode) => mode === given.mode) ?? DEFAULT.mode,
   };
 }
 
@@ -101,7 +116,9 @@ export function setLook(change: Partial<Look>): void {
 export function startLook(): void {
   applyLook();
   try {
-    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => announce(getLook()));
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () =>
+      announce(getLook())
+    );
   } catch {
     // no media queries: the look stays as it was
   }
