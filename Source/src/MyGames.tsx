@@ -14,6 +14,7 @@ import {
 import { Link } from './Link';
 import { Board } from './Board';
 import { StatsBlocks } from './StatsBlocks';
+import { Themed } from './themes/Themed';
 import { useAccount } from './WhoAmI';
 
 type Load =
@@ -28,7 +29,7 @@ function Boards({ game }: { game: HistoryGame }) {
   if (!game.board) return <p className="muted">The boards were not kept for this game.</p>;
   const n = Math.round(Math.sqrt(game.board.length));
   return (
-    <div className="sheet">
+    <Themed className="sheet">
       <div className="boards">
         <figure>
           <figcaption>Your board</figcaption>
@@ -52,7 +53,7 @@ function Boards({ game }: { game: HistoryGame }) {
           </figure>
         )}
       </div>
-    </div>
+    </Themed>
   );
 }
 

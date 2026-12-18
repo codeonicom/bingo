@@ -7,6 +7,7 @@
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { Board, type Call } from './Board';
 import { DEMO_N, DEMO_OPPONENT, DEMO_WORD, demoGame, demoStart, linesAfter } from './demoGame';
+import { Themed } from './themes/Themed';
 import { Pens, movePen } from './Tool';
 import { Word } from './Word';
 
@@ -200,7 +201,8 @@ export function Demo({
         ref={show}
         aria-hidden="true"
       >
-        {boards}
+        {/* The two sheets are drawn in the player's theme; the box only carries it, and is not a box in the layout. */}
+        <Themed className="in-theme">{boards}</Themed>
       </div>
       <div className="caption">
         <span aria-hidden="true">{caption(example)}</span>

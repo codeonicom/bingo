@@ -11,18 +11,13 @@ function rules(): { selector: string; values: Palette }[] {
   return readRules(css).map(({ selector, body }) => ({ selector, values: readVariables(body) }));
 }
 
-/** Every variable of a theme in a mode, with the ones that refer to another resolved. */
+/** Every variable of a theme in a mode, or of the site's own look, with the ones that refer to another resolved. */
 function palette(theme: string, mode: 'light' | 'dark'): Palette {
   const found = rules();
   const named = (selector: string) =>
     found.find((rule) => rule.selector === selector)?.values ?? {};
-  const own =
-    theme === 'paper'
-      ? {
-          ...named(':root, [data-theme="paper"]'),
-          ...(mode === 'dark' ? named('[data-theme="paper"][data-mode="dark"]') : {}),
-        }
-      : named(`[data-theme="${theme}"]`);
+  const base = theme === 'site' ? ':root' : `[data-theme="${theme}"]`;
+  const own = { ...named(base), ...(mode === 'dark' ? named(base + '[data-mode="dark"]') : {}) };
   const resolve = (name: string): string => {
     const value = own[name];
     const alias = /^var\((--[\w-]+)\)$/.exec(value ?? '');
@@ -50,9 +45,12 @@ const contrast = (a: number[], b: number[]) => {
 const over = (top: number[], below: number[], opacity: number) =>
   top.map((channel, index) => channel * opacity + below[index] * (1 - opacity));
 
-const MODES = THEME_IDS.flatMap((theme) =>
-  THEMES[theme].modes.map((mode) => [theme, mode] as const)
-);
+// The site's own look is held to everything a theme is: it draws the home page and the players' pages from the same variables.
+const MODES: (readonly [string, 'light' | 'dark'])[] = [
+  ['site', 'light'],
+  ['site', 'dark'],
+  ...THEME_IDS.flatMap((theme) => THEMES[theme].modes.map((mode) => [theme, mode] as const)),
+];
 
 // [text, background, where it is read]
 const PAIRS: [string, string, string][] = [
@@ -190,18 +188,21 @@ it('keeps numbers and letters readable over the filled marks of a theme that fil
   }
 });
 
-it('gives every theme the same list of variables', () => {
-  const names = Object.keys(palette('paper', 'light')).sort();
+it('gives the site and every theme the same list of variables', () => {
+  const names = Object.keys(palette('site', 'light')).sort();
   expect(names.length).toBeGreaterThan(25);
+  expect(Object.keys(palette('paper', 'light')).sort(), 'paper').toEqual(names);
   for (const theme of THEME_IDS) {
     expect(Object.keys(palette(theme, THEMES[theme].modes[0])).sort(), theme).toEqual(names);
   }
 });
 
-it('gives Paper in the dark only the colours that change', () => {
-  const dark = rules().find(
-    (rule) => rule.selector === '[data-theme="paper"][data-mode="dark"]'
-  )!.values;
-  const light = palette('paper', 'light');
+it.each([
+  ['Paper', '[data-theme="paper"]', 'paper'],
+  ['the site', ':root', 'site'],
+])('gives %s in the dark only the colours that change', (_, selector, theme) => {
+  const dark = rules().find((rule) => rule.selector === selector + '[data-mode="dark"]')!.values;
+  const light = palette(theme, 'light');
+  expect(Object.keys(dark).length).toBeGreaterThan(5);
   for (const name of Object.keys(dark)) expect(light[name], name).toBeDefined();
 });

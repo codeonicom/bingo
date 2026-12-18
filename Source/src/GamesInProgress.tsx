@@ -22,6 +22,10 @@ function describe(row: Row) {
   );
 }
 
+/** Whether the game is waiting on this player, which the list marks. */
+const yourMove = (row: Row) =>
+  row.phase === 'playing' && row.opponent !== null && !row.paused && row.yourTurn;
+
 export function GamesInProgress({ onOpen }: { onOpen: (code: string) => void }) {
   // Nothing is drawn until the first answers, so the page does not jump about while it loads.
   const [rows, setRows] = useState<Row[]>([]);
@@ -78,8 +82,8 @@ export function GamesInProgress({ onOpen }: { onOpen: (code: string) => void }) 
 
   if (rows.length === 0) return null;
   return (
-    <section className="card resume">
-      <h2>Games in progress</h2>
+    <section className="panel resume" aria-labelledby="resume-title">
+      <h2 id="resume-title">Your games in progress</h2>
       <ul>
         {rows.map((row) => (
           <li key={row.code}>
@@ -89,7 +93,7 @@ export function GamesInProgress({ onOpen }: { onOpen: (code: string) => void }) 
                   Against <bdi>{row.opponent}</bdi>
                 </span>
               )}
-              <span className="muted">{describe(row)}</span>
+              <span className={yourMove(row) ? 'now' : 'muted'}>{describe(row)}</span>
             </span>
             <button className="button" onClick={() => onOpen(row.code)}>
               Continue

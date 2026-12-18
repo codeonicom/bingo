@@ -1,9 +1,10 @@
 // The themes' drawings, and the one place that says which is in use. Board, Word, Tool and the other screens that
-// draw a board, a word or a pen ask useDrawing(); the picker draws a sample of each theme with ThemeScope.
+// draw a board, a word or a pen ask useDrawing(). A game, and each picture of one, is inside a Themed (Themed.tsx),
+// which says which theme it is drawn in; anything drawn outside one is the site's own, which draws as Paper does.
 import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
 import type { SeatOutcome } from '../../shared/history';
-import { type Theme, useLook } from '../look';
+import type { Theme } from '../look';
 import { chalk } from './chalk';
 import { hall } from './hall';
 import { paper } from './paper';
@@ -45,11 +46,10 @@ export const drawings: Record<Theme, Drawing> = { paper, chalk, hall };
 
 const Scope = createContext<Theme | null>(null);
 
-/** Draws everything inside as another theme than the page's, for the picker's samples. */
+/** Says which theme everything inside is drawn in. Themed.tsx is what uses it. */
 export const ThemeScope = Scope.Provider;
 
-/** The drawing of the theme in use. */
+/** The drawing of the theme this is inside, or the site's own outside a game. */
 export function useDrawing(): Drawing {
-  const page = useLook().theme;
-  return drawings[useContext(Scope) ?? page];
+  return drawings[useContext(Scope) ?? 'paper'];
 }

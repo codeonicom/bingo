@@ -1,5 +1,6 @@
-// The first screen: start a game, or join one with a code. An example game plays beside the
-// headline, and a returning player sees how their last games went instead of the rules.
+// The first screen, in the order a player needs it: the two ways to start a game, then joining one with a code, then
+// the player's own games that are still going on. A returning player sees how their last games went instead of the
+// rules, and an example game plays beside it all.
 import { type FormEvent, type KeyboardEvent, useState } from 'react';
 import { type Fill, NAME_MAX_LENGTH, type Starts, type TurnSeconds } from '../shared/game';
 import { fullAccount } from './account';
@@ -73,82 +74,57 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
   return (
     <div className="landing">
       <div className="side">
-        <GamesInProgress onOpen={onOpen} />
-
         <div className="head">
+          <p className="eyebrow">A game for two, played live</p>
           <h1>
             First to cross out <Word word={DEMO_WORD} crossed={example.you} live={!example.still} />{' '}
             wins.
           </h1>
           <p className="lead">
-            A game for two, played live. Take turns calling numbers. Every line you finish crosses
-            out a letter.
+            Take turns calling numbers. Every line you finish crosses out a letter.
           </p>
         </div>
 
-        <div className="go">
-          <form className="start" onSubmit={start}>
-            {signedIn ? (
-              <p className="muted">
-                Playing as{' '}
-                <strong>
-                  <bdi>{signedIn.name}</bdi>
-                </strong>
-              </p>
-            ) : (
-              <label className="name">
-                <span>Your name</span>
-                <input
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  onKeyDown={keepEnter}
-                  maxLength={NAME_MAX_LENGTH}
-                  placeholder="Sign here"
-                  autoComplete="nickname"
-                />
-              </label>
-            )}
-            <div className="main-row">
-              <button className="button main" disabled={busy}>
-                {busy ? 'Starting…' : 'Play a friend'}
-              </button>
-              <span>You get a link to send them.</span>
-            </div>
-            {problem && (
-              <p className="problem" role="alert">
-                {problem}
-              </p>
-            )}
-          </form>
-
-          <div className="near">
-            <button className="button" onClick={playTheComputer}>
-              Play the computer
-            </button>
-            <form className="join" onSubmit={joinWithCode}>
-              <label className="sr" htmlFor="code">
-                Game code
-              </label>
+        <form className="start" onSubmit={start}>
+          {signedIn ? (
+            <p className="muted">
+              Playing as{' '}
+              <strong>
+                <bdi>{signedIn.name}</bdi>
+              </strong>
+            </p>
+          ) : (
+            <label className="name">
+              <span>Your name</span>
               <input
-                id="code"
-                className="code"
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-                maxLength={6}
-                placeholder="Got a code?"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                onKeyDown={keepEnter}
+                maxLength={NAME_MAX_LENGTH}
+                placeholder="Shown to the other player"
+                autoComplete="nickname"
               />
-              <button className="button" disabled={!codeLooksRight}>
-                Join
-              </button>
-            </form>
+            </label>
+          )}
+          <div className="plays">
+            <button className="play main" disabled={busy}>
+              <b>{busy ? 'Starting…' : 'Play a friend'}</b>
+              <span>You get a link to send them.</span>
+            </button>
+            <button className="play" type="button" onClick={playTheComputer}>
+              <b>Play the computer</b>
+              <span>It starts right away.</span>
+            </button>
           </div>
+          {problem && (
+            <p className="problem" role="alert">
+              {problem}
+            </p>
+          )}
 
           <details className="set">
             <summary>
-              Game settings: <b>{chosen}</b>
+              Settings for a game with a friend: <b>{chosen}</b>
             </summary>
             <div className="inner">
               <fieldset>
@@ -237,7 +213,31 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
               </fieldset>
             </div>
           </details>
-        </div>
+        </form>
+
+        <form className="join panel" onSubmit={joinWithCode}>
+          <h2>
+            <label htmlFor="code">Join a game with a code</label>
+          </h2>
+          <div className="row">
+            <input
+              id="code"
+              className="code"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              maxLength={6}
+              placeholder="6 characters"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+            <button className="button" disabled={!codeLooksRight}>
+              Join
+            </button>
+          </div>
+        </form>
+
+        <GamesInProgress onOpen={onOpen} />
 
         {recent === 'loading' ? null : recent ? (
           <RecentGames games={recent} />

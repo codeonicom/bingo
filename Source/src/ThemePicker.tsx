@@ -1,6 +1,7 @@
-// Choosing what to play on: a button in the header of every page that opens a dialog, and a row of tiles under the fold
-// on the home page. Either one changes this player's screen at once and nothing else: the choice is kept in this browser
-// (look.ts) and never sent to the room. Each choice is drawn as a small board in its own theme and colours.
+// The settings: a button in the header of every page that opens a dialog with what to play on (the board style) and
+// light or dark. A choice changes this player's screen at once and nothing else: it is kept in this browser (look.ts)
+// and never sent to the room. The board style changes the game only; light or dark is for the whole site. Each style
+// is drawn as a small board in its own theme and colours.
 import { useEffect, useRef, useState } from 'react';
 import { Board, type Call } from './Board';
 import {
@@ -26,7 +27,7 @@ const SAMPLE = {
   ] as Call[],
 };
 
-/** A small board in a theme's own colours and marks, whichever theme the page is in. It is only a picture. */
+/** A small board in a theme's own colours and marks, whichever theme the player has. It is only a picture. */
 function Sample({ theme }: { theme: Theme }) {
   const { mode } = useLook();
   return (
@@ -56,28 +57,9 @@ function Choices() {
   const only = THEMES[theme].modes.length === 1 ? THEMES[theme].modes[0] : null;
   return (
     <>
-      {only ? (
-        <p className="why">
-          {THEMES[theme].name} is always {only}.
-        </p>
-      ) : (
-        <fieldset className="modes">
-          <legend className="sr">Light or dark</legend>
-          {(Object.keys(MODE_NAMES) as Mode[]).map((id) => (
-            <label key={id}>
-              <input
-                type="radio"
-                name="look-mode"
-                checked={mode === id}
-                onChange={() => setLook({ mode: id })}
-              />{' '}
-              {MODE_NAMES[id]}
-            </label>
-          ))}
-        </fieldset>
-      )}
       <fieldset className="cards">
-        <legend className="sr">Theme</legend>
+        <legend>Board style</legend>
+        <p className="muted">What a game is played on. The rest of the site stays as it is.</p>
         {THEME_IDS.map((id) => (
           <label key={id} className={'theme-card' + (theme === id ? ' chosen' : '')}>
             <input
@@ -101,6 +83,27 @@ function Choices() {
             </span>
           </label>
         ))}
+      </fieldset>
+      <fieldset className="modes">
+        <legend>Light or dark</legend>
+        <div>
+          {(Object.keys(MODE_NAMES) as Mode[]).map((id) => (
+            <label key={id}>
+              <input
+                type="radio"
+                name="look-mode"
+                checked={mode === id}
+                onChange={() => setLook({ mode: id })}
+              />{' '}
+              {MODE_NAMES[id]}
+            </label>
+          ))}
+        </div>
+        {only && (
+          <p className="muted">
+            The {THEMES[theme].name} board is always {only}.
+          </p>
+        )}
       </fieldset>
     </>
   );
@@ -151,14 +154,14 @@ export function ThemePicker() {
         className="icon"
         type="button"
         aria-haspopup="dialog"
-        aria-label="Change the theme"
-        title="Change the theme"
+        aria-label="Settings"
+        title="Settings"
         onClick={() => setOpen(true)}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 4h7v7H4zM13 13h7v7h-7z" />
-          <circle cx="16.5" cy="7.5" r="3.5" />
-          <path d="M4.5 13.5l6 6M10.5 13.5l-6 6" />
+          <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+          <circle cx="15" cy="7" r="2" />
+          <circle cx="9" cy="17" r="2" />
         </svg>
       </button>
       {open && (
@@ -183,7 +186,7 @@ export function ThemePicker() {
         >
           <div className="picker-body">
             <div className="picker-head">
-              <h2 id="picker-title">What do you want to play on?</h2>
+              <h2 id="picker-title">Settings</h2>
               <button
                 className="button primary"
                 type="button"
@@ -192,35 +195,11 @@ export function ThemePicker() {
                 Done
               </button>
             </div>
-            <p className="muted">It changes your screen only.</p>
+            <p className="muted">These change your screen only.</p>
             <Choices />
           </div>
         </dialog>
       )}
     </>
-  );
-}
-
-/** The row on the home page, under the example game. */
-export function ThemeTiles() {
-  const { theme } = useLook();
-  return (
-    <section className="themes" aria-labelledby="themes-title">
-      <h2 id="themes-title">Pick what you play on</h2>
-      <div className="tiles">
-        {THEME_IDS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            className="theme-tile"
-            aria-pressed={theme === id}
-            onClick={() => setLook({ theme: id })}
-          >
-            <Sample theme={id} />
-            <span>{THEMES[id].name}</span>
-          </button>
-        ))}
-      </div>
-    </section>
   );
 }
