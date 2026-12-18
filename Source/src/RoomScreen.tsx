@@ -142,7 +142,7 @@ interface RoomProps {
 
 /** The room screen for a game, played on the server or against the computer. */
 export function Room({ room, code, onLeave, challenge }: RoomProps) {
-  // This function is long (about 160 lines): it holds the room's hooks and draws every phase of the game from them.
+  // This function is long: it holds the room's hooks and draws every phase of the game from them.
   const {
     state,
     connection,

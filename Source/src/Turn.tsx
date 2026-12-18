@@ -133,7 +133,7 @@ export function Turn({
   sent,
   send,
 }: TurnProps) {
-  // This function is long (about 100 lines) because the clock, the focus and the buttons all read the same values.
+  // This function is long because the clock, the focus and the buttons all read the same values.
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 250);

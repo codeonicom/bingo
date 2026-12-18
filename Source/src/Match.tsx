@@ -140,7 +140,7 @@ export function Match({
   challenge,
   send,
 }: MatchProps) {
-  // This function is long (about 120 lines): the board, the bar and the result are one picture drawn from the same few values.
+  // This function is long: the board, the bar and the result are one picture drawn from the same few values.
   const board = state.board!;
   const news = useNews(state);
   const root = useRef<HTMLDivElement>(null);

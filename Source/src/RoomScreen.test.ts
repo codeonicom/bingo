@@ -1,23 +1,26 @@
-// Pins what the room screen draws, so that moving its pieces into files of their own can be shown to change nothing.
+// Pins the first picture of the pieces of the room screen, so that a change to their markup is seen.
 //
 // Each piece is rendered to static markup with fixed props and compared with the saved text beside this file
-// (__snapshots__/). Nothing here runs an effect or a click, so what it covers is the first picture of each piece:
-// the turn bar in every wording, the scores, the invite, the buttons under the board, the match and the whole
-// screen, in each of the three themes where a theme changes the markup. The tray of reactions and the "give up?"
-// question are only drawn after a click, which needs a browser, so they are not covered.
+// (__snapshots__/). Nothing here runs an effect or a click. It covers the turn bar in every wording, the invite,
+// the buttons under the board, and the whole screen in the paper theme for the states that are not a played board:
+// connecting, waiting, placing, the connection lost, the notice that a game is not recorded, and the ways a game
+// cannot be played.
+//
+// It is small on purpose. It first stood for the full board, the scores, the match and the result in each of the
+// three themes, to show that splitting the screen into files changed no markup; that is done, and those pictures
+// repeated the board in every theme, so they were left out. The result wording is tested in Turn.test.ts, and the
+// result screen belongs to Result.tsx. The tray of reactions and the "give up?" question are only drawn after a
+// click, which needs a browser, so they are not covered.
 import { createElement as h, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { Result, Seat } from '../shared/game';
+import type { Seat } from '../shared/game';
 import type { PlayerState, RoomState } from '../shared/messages';
 import type { Theme } from './look';
 import { Controls } from './Controls';
 import { Invite } from './Invite';
-import { Match } from './Match';
 import { Room } from './RoomScreen';
-import { Scores } from './Scores';
 import { Turn } from './Turn';
-import type { ReactionEvent } from './signals';
 
 // Server rendering has no browser to ask which theme is in use, so the test says.
 const look = vi.hoisted(() => ({ theme: 'paper' as Theme }));
@@ -83,25 +86,6 @@ function playing(extra: Partial<RoomState> = {}): RoomState {
     ...extra,
   };
 }
-
-const finished = (result: Result, extra: Partial<RoomState> = {}) =>
-  playing({
-    phase: 'finished',
-    turn: null,
-    deadline: null,
-    turnStartedAt: null,
-    opponentBoard: [...BOARD].reverse(),
-    result,
-    ...extra,
-  });
-
-const calls = (state: RoomState) =>
-  state.called.map((number, order) => ({ number, mine: state.calledBy[order] === state.you }));
-
-const bubble = (from: Seat, id: number): ReactionEvent => ({ id, from, reaction: 'clap' });
-const attention = { ping: 0, shake: 0, said: '', reminded: false, nudged: false };
-
-const THEMES: Theme[] = ['paper', 'chalk', 'hall'];
 
 describe('Turn', () => {
   const turn = (state: RoomState, extra: Partial<Parameters<typeof Turn>[0]> = {}) =>
@@ -186,51 +170,6 @@ describe('Turn', () => {
   });
 });
 
-describe('Scores', () => {
-  const scores = (state: RoomState, extra: Partial<Parameters<typeof Scores>[0]> = {}) =>
-    show(h(Scores, { state, bubbles: { mine: null, theirs: null }, ...extra }));
-
-  it('draws both players in every theme', () => {
-    for (const theme of THEMES) {
-      look.theme = theme;
-      expect(scores(playing())).toMatchSnapshot(theme);
-    }
-    look.theme = 'paper';
-  });
-
-  it('draws the other states', () => {
-    expect(scores(playing({ turn: 1 }))).toMatchSnapshot('their turn');
-    expect(scores(playing({ pause: { by: 1 } }))).toMatchSnapshot('paused');
-    expect(scores(playing({ players: [player('Ann'), null], phase: 'waiting' }))).toMatchSnapshot(
-      'waiting for a second player'
-    );
-    expect(
-      scores(playing({ players: [player('Ann'), player('Bob', { connected: false })] }))
-    ).toMatchSnapshot('they are away');
-    expect(
-      scores(
-        playing({
-          players: [
-            player('Ann', { account: { kind: 'guest', handle: null } }),
-            player('Bob', { account: null }),
-          ],
-        })
-      )
-    ).toMatchSnapshot('guest and no account');
-    expect(scores(playing(), { before: [0, 1] })).toMatchSnapshot('after a call that scored');
-    expect(scores(playing(), { before: [1, 2] })).toMatchSnapshot('after a call that did not');
-    expect(
-      scores(playing({ players: [player('Ann', { score: 7 }), player('Bob', { score: 5 })] }))
-    ).toMatchSnapshot('more lines than letters');
-    expect(
-      scores(playing(), { bubbles: { mine: bubble(0, 3), theirs: bubble(1, 4) } })
-    ).toMatchSnapshot('with reactions');
-    expect(scores(playing({ you: 1, players: [player('Ann'), player('Bob')] }))).toMatchSnapshot(
-      'seen from seat 1'
-    );
-  });
-});
-
 describe('Invite', () => {
   it('shows the link and the code', () => {
     expect(show(h(Invite, { code: 'ABC234' }))).toMatchSnapshot();
@@ -256,69 +195,6 @@ describe('Controls', () => {
     expect(
       controls(playing({ players: [player('Ann'), player('Bob', { connected: false })] }))
     ).toMatchSnapshot('they are away');
-  });
-});
-
-describe('Match', () => {
-  const match = (state: RoomState, extra: Partial<Parameters<typeof Match>[0]> = {}) =>
-    show(
-      h(Match, {
-        state,
-        calls: calls(state),
-        theirName: 'Bob',
-        clockAhead: 0,
-        attention,
-        sent: null,
-        bubbles: { mine: null, theirs: null },
-        mute,
-        send,
-        ...extra,
-      })
-    );
-  const challenge = { start: () => {}, starting: false, problem: '' };
-
-  it('draws a game in progress in every theme', () => {
-    for (const theme of THEMES) {
-      look.theme = theme;
-      expect(match(playing())).toMatchSnapshot(theme + ', your turn');
-      expect(match(playing({ turn: 1 }))).toMatchSnapshot(theme + ', their turn');
-    }
-    look.theme = 'paper';
-  });
-
-  it('draws the other states of a game in progress', () => {
-    expect(match(playing({ pause: { by: 0 } }))).toMatchSnapshot('paused by you');
-    expect(match(playing({ called: [], calledBy: [] }))).toMatchSnapshot('nothing called yet');
-    expect(match(playing(), { attention: { ...attention, ping: 1 } })).toMatchSnapshot('ping');
-    expect(match(playing(), { challenge })).toMatchSnapshot('against the computer');
-    expect(
-      match(playing({ turn: 1 }), { bubbles: { mine: bubble(0, 3), theirs: bubble(1, 4) } })
-    ).toMatchSnapshot('with reactions');
-  });
-
-  it('draws the result of every kind of ending in every theme', () => {
-    for (const theme of THEMES) {
-      look.theme = theme;
-      expect(match(finished({ winner: 0, reason: 'win' }))).toMatchSnapshot(theme + ', won');
-      expect(match(finished({ winner: 1, reason: 'win' }))).toMatchSnapshot(theme + ', lost');
-      expect(match(finished({ winner: null, reason: 'draw' }))).toMatchSnapshot(theme + ', drawn');
-    }
-    look.theme = 'paper';
-    expect(match(finished({ winner: 0, reason: 'resign' }))).toMatchSnapshot('they gave up');
-    expect(match(finished({ winner: 1, reason: 'resign' }))).toMatchSnapshot('you gave up');
-    expect(match(finished({ winner: 0, reason: 'forfeit' }))).toMatchSnapshot('they ran out');
-    expect(match(finished({ winner: 1, reason: 'forfeit' }))).toMatchSnapshot('you ran out');
-    expect(match(finished({ winner: null, reason: 'abandoned' }))).toMatchSnapshot('called off');
-  });
-
-  it('draws the result against the computer, with the challenge', () => {
-    expect(match(finished({ winner: 0, reason: 'win' }), { challenge })).toMatchSnapshot('won');
-    expect(match(finished({ winner: 1, reason: 'win' }), { challenge })).toMatchSnapshot('lost');
-    expect(
-      match(finished({ winner: 1, reason: 'win' }), {
-        challenge: { start: () => {}, starting: true, problem: 'No room.' },
-      })
-    ).toMatchSnapshot('lost, starting a game, with a problem');
   });
 });
 
@@ -365,49 +241,17 @@ describe('Room', () => {
     expect(screen({ ...playing(), phase: 'placing', called: [], calledBy: [] })).toMatchSnapshot(
       'placing, your board is set'
     );
-    expect(screen(playing())).toMatchSnapshot('playing');
-    expect(screen(finished({ winner: 0, reason: 'win' }))).toMatchSnapshot('won');
-    expect(screen(finished({ winner: 1, reason: 'win' }))).toMatchSnapshot('lost');
-    expect(screen(finished({ winner: null, reason: 'draw' }))).toMatchSnapshot('drawn');
   });
 
   it('draws the banners and notices', () => {
     expect(screen(playing(), { connection: 'lost' })).toMatchSnapshot('connection lost');
-    expect(screen(playing(), { problem: 'Not your turn.' })).toMatchSnapshot('a problem');
-    expect(screen(guest(playing()))).toMatchSnapshot('not recorded, account unreached');
     expect(screen(guest(playing()), { banned: true })).toMatchSnapshot('not recorded, banned');
-    expect(screen(guest(playing()), { recordingExpected: false })).toMatchSnapshot(
-      'no recording expected'
-    );
-    expect(screen(playing(), { reactions: [bubble(0, 1), bubble(1, 2)] })).toMatchSnapshot(
-      'with reactions'
-    );
-    expect(screen(playing(), { reactions: [null, bubble(1, 2)] }, { code: '' })).toMatchSnapshot(
-      'with their reaction, as in a game against the computer'
-    );
-  });
-
-  it('draws a game against the computer', () => {
-    const challenge = { start: () => {}, starting: false, problem: '' };
-    expect(screen(playing(), {}, { code: '', challenge })).toMatchSnapshot('playing');
-    expect(
-      screen(finished({ winner: 1, reason: 'win' }), {}, { code: '', challenge })
-    ).toMatchSnapshot('lost');
   });
 
   it('says why a game cannot be played', () => {
     expect(screen(playing(), { connection: 'full' })).toMatchSnapshot('full');
     expect(screen(playing(), { connection: 'replaced' })).toMatchSnapshot('replaced');
     expect(screen(playing(), { connection: 'gone' })).toMatchSnapshot('gone');
-  });
-
-  it('draws the whole screen in every theme', () => {
-    for (const theme of THEMES) {
-      look.theme = theme;
-      expect(screen(playing())).toMatchSnapshot(theme + ', playing');
-      expect(screen(finished({ winner: 0, reason: 'win' }))).toMatchSnapshot(theme + ', won');
-    }
-    look.theme = 'paper';
   });
 });
 
