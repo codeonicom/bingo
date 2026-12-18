@@ -4,3 +4,6 @@ package-lock.json
 worker/ticket-verify.ts
 worker/ticket-vector.json
 tests/dev-ticket-key.json
+# The themes test reads these two files as text, so their layout is left as written.
+src/styles.css
+src/themes/themes.css
