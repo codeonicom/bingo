@@ -31,6 +31,8 @@ export function ChalkDust() {
 }
 
 export const chalk: Drawing = {
+  names: { mine: 'chalk cross', theirs: 'double loop' },
+
   /** Only the rules between the squares: the frame is the board's edge. */
   grid(n: number): ReactNode {
     const size = n * 100;

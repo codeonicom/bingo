@@ -49,6 +49,8 @@ export function loop(x: number, y: number, size: number, seed: number, turns = 1
 export const shape = (d: string, fill: string) => <path d={d} fill={fill} stroke="var(--ink)" strokeWidth="3" />;
 
 export const paper: Drawing = {
+  names: { mine: 'cross', theirs: 'loop' },
+
   /** The pencil rules of a board that is n squares across. */
   grid(n: number): ReactNode {
     const size = n * 100;

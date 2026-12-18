@@ -17,6 +17,7 @@ function blot(x: number, y: number, size: number, seed: number, lobes = 12, dept
 }
 
 export const hall: Drawing = {
+  names: { mine: 'round blot', theirs: 'flower blot' },
   apart: 13,
   room: '0 0 60 80',
   under: true,

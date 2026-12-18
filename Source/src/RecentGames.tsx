@@ -48,19 +48,23 @@ export function RecentGames({ games }: { games: HistoryGame[] }) {
       <span>
         Your last {games.length === 1 ? 'game' : `${games.length} games`}: {counts}
       </span>
-      <svg viewBox="0 0 320 30" role="img" aria-label="Newest first. A cross is a game you won, a loop is a game they won, and both is a draw.">
+      <svg viewBox="0 0 320 30" role="img" aria-label={`Newest first. A ${look.names.mine} is a game you won, a ${look.names.theirs} is a game they won, and both is a draw.`}>
         {games.map((game, index) => {
           const left = index * 32;
-          // A theme without its own small marks draws its big ones at a third of the size.
+          // A theme without its own small marks draws its big ones small: one for a win or a loss, and both side by side,
+          // each smaller, for a draw, so that a draw is not mistaken for either of the others.
+          const draw = game.outcome === 'draw';
+          const scale = draw ? 0.19 : 0.3;
+          const place = (at: number) => `translate(${left + at * 32} ${15 - 50 * scale}) scale(${scale}) translate(-50 0)`;
           return (
             <g key={index}>
               {look.tally ? (
                 look.tally(game.outcome, index, left)
               ) : (
-                <g transform={`translate(${left} 0) scale(.3)`}>
-                  {game.outcome !== 'win' && <g className="theirs">{look.mark(false, 50, 50, index + 3)}</g>}
-                  {game.outcome !== 'loss' && <g className="mine">{look.mark(true, 50, 50, index + 1)}</g>}
-                </g>
+                <>
+                  {game.outcome !== 'win' && <g className="theirs" transform={place(draw ? 0.72 : 0.5)}>{look.mark(false, 50, 50, index + 3)}</g>}
+                  {game.outcome !== 'loss' && <g className="mine" transform={place(draw ? 0.28 : 0.5)}>{look.mark(true, 50, 50, index + 1)}</g>}
+                </>
               )}
             </g>
           );

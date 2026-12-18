@@ -31,6 +31,8 @@ export interface Drawing {
   tool(mine: boolean): ReactNode;
   /** One finished game as a small mark in a box 30 high, `left` from the start of the row; Paper's hand-drawn, any other theme's are its own marks made small. */
   tally?(outcome: SeatOutcome, index: number, left: number): ReactNode;
+  /** What each player's mark is called, for a screen reader. */
+  names: { mine: string; theirs: string };
   /** How far the two marks on a square both players called are moved apart. */
   apart?: number;
   /** A letter of the word: its viewBox, where not Paper's. */
