@@ -6,7 +6,7 @@ import type { HistoryGame } from '../shared/history';
 import { type Known, isBanned } from './account';
 import { fetchGames, whoIsSignedIn } from './history';
 import { Link } from './Link';
-import { loop, stroke } from './themes/paper';
+import { useDrawing } from './themes';
 
 const TEN = 10;
 
@@ -38,6 +38,7 @@ export function useRecentGames(known: Known): HistoryGame[] | 'loading' | null {
 }
 
 export function RecentGames({ games }: { games: HistoryGame[] }) {
+  const look = useDrawing();
   const won = games.filter((game) => game.outcome === 'win').length;
   const lost = games.filter((game) => game.outcome === 'loss').length;
   const drawn = games.length - won - lost;
@@ -50,13 +51,17 @@ export function RecentGames({ games }: { games: HistoryGame[] }) {
       <svg viewBox="0 0 320 30" role="img" aria-label="Newest first. A cross is a game you won, a loop is a game they won, and both is a draw.">
         {games.map((game, index) => {
           const left = index * 32;
-          const cross = (
-            <path className="mine" strokeWidth={game.outcome === 'win' ? 4 : 3} d={game.outcome === 'win' ? stroke(left + 6, 5, left + 25, 25, index + 1) + stroke(left + 25, 5, left + 6, 25, index + 60) : stroke(left + 10, 9, left + 22, 21, index + 1, 3) + stroke(left + 22, 9, left + 10, 21, index + 60, 3)} />
-          );
+          // A theme without its own small marks draws its big ones at a third of the size.
           return (
             <g key={index}>
-              {game.outcome !== 'win' && <path className="theirs" strokeWidth="3.5" d={loop(left + 16, 15, 11, index + 3)} />}
-              {game.outcome !== 'loss' && cross}
+              {look.tally ? (
+                look.tally(game.outcome, index, left)
+              ) : (
+                <g transform={`translate(${left} 0) scale(.3)`}>
+                  {game.outcome !== 'win' && <g className="theirs">{look.mark(false, 50, 50, index + 3)}</g>}
+                  {game.outcome !== 'loss' && <g className="mine">{look.mark(true, 50, 50, index + 1)}</g>}
+                </g>
+              )}
             </g>
           );
         })}

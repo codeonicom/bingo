@@ -12,7 +12,7 @@ import { Board, type Call } from './Board';
 import { Calls } from './Calls';
 import { Bubble } from './Reactions';
 import type { ReactionEvent } from './signals';
-import { paper as look } from './themes/paper';
+import { useDrawing } from './themes';
 import { Word } from './Word';
 
 /** Only a game against the computer can be turned into a game against a friend. */
@@ -30,6 +30,7 @@ const FIREWORKS = [
 
 /** `bubble` is the reaction to show, with its sender's name, near the heading: the players' panels, where it usually goes, are not on screen. `extra` is more buttons for the group of buttons. */
 export function Result({ state, calls, onRematch, challenge, bubble, extra }: { state: RoomState; calls: readonly Call[]; onRematch: () => void; challenge?: Challenge; bubble?: ReactionEvent | null; extra?: ReactNode }) {
+  const look = useDrawing();
   const result = state.result!;
   const me = state.players[state.you]!;
   const them = state.players[state.you === 0 ? 1 : 0];
@@ -71,8 +72,8 @@ export function Result({ state, calls, onRematch, challenge, bubble, extra }: { 
             <div className="sheet same">
               <svg className="marks" viewBox="0 0 100 100">
                 {look.grid(1)}
-                <g className="pen mine drawn">{look.mark(true, 50, 50, last)}</g>
-                <g className="pen theirs drawn">{look.mark(false, 50, 50, last)}</g>
+                <g className="pen mine drawn">{look.mark(true, 50 - (look.apart ?? 0), 50, last)}</g>
+                <g className="pen theirs drawn">{look.mark(false, 50 + (look.apart ?? 0), 50, last)}</g>
                 <text className="deciding" x="50" y="50">{last}</text>
               </svg>
             </div>
