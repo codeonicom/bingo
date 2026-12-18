@@ -42,7 +42,7 @@ export function App() {
     <div
       className={
         'page' +
-        (screen.kind === 'home'
+        (screen.kind === 'home' || screen.kind === 'me'
           ? ' wide'
           : screen.kind === 'room' || screen.kind === 'solo'
             ? ' playing'

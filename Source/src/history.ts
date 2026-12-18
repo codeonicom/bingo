@@ -2,9 +2,11 @@
 import type { Known } from './account';
 import { isBanned } from './account';
 import type {
+  GamesFilter,
   GamesPage,
   MeReply,
   Opponent,
+  OpponentSummary,
   ProfileReply,
   Reason,
   SeatOutcome,
@@ -68,11 +70,34 @@ export async function fetchMine(ticket: string): Promise<MeReply | null> {
   return (await get<MeReply>('/api/me', ticket))?.body ?? null;
 }
 
-export async function fetchGames(ticket: string, before: number | null): Promise<GamesPage | null> {
-  return (
-    (await get<GamesPage>('/api/me/games' + (before === null ? '' : '?before=' + before), ticket))
-      ?.body ?? null
-  );
+/** The address of a page of games: after a cursor, and narrowed by whatever filters are set. */
+export function gamesAddress(before: number | null, filter: GamesFilter = {}): string {
+  const query = new URLSearchParams();
+  if (filter.type) query.set('type', filter.type);
+  if (filter.result) query.set('result', filter.result);
+  if (filter.vs) query.set('vs', filter.vs);
+  if (before !== null) query.set('before', String(before));
+  const text = query.toString();
+  return '/api/me/games' + (text ? '?' + text : '');
+}
+
+export async function fetchGames(
+  ticket: string,
+  before: number | null,
+  filter: GamesFilter = {}
+): Promise<GamesPage | null> {
+  return (await get<GamesPage>(gamesAddress(before, filter), ticket))?.body ?? null;
+}
+
+/** How a person from the opponent list is named: their name, and "(guest)" for a guest. */
+export function opponentTitle(o: OpponentSummary): string {
+  const name = o.name ?? 'Player';
+  return o.kind === 'guest' ? `${name} (guest)` : name;
+}
+
+/** How an opponent is named in the opponent menu: the name, and the record against them. */
+export function opponentOption(o: OpponentSummary): string {
+  return `${opponentTitle(o)} — ${o.wins}W ${o.losses}L`;
 }
 
 export async function fetchProfile(

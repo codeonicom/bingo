@@ -257,6 +257,110 @@ describe('history', () => {
   });
 });
 
+describe('filters and opponents', () => {
+  const me = { id: 'api-fil', kind: 'full', name: 'Fil', handle: 'api_fil' } as const;
+  const pat = { id: 'api-pat', kind: 'guest', name: 'Pat' } as const;
+  const quin = { id: 'api-quin', kind: 'full', name: 'Quin', handle: 'api_quin' } as const;
+  const base = T + 5000;
+  const ticket = () => signTicket({ sub: 'api-fil', kind: 'full', name: 'Fil', handle: 'api_fil' });
+  const pageOf = async (query: string) =>
+    await (await get('/api/me/games' + query, await ticket())).json<GamesPage>();
+
+  it('seeds the games', async () => {
+    await play(me, pat, { at: base + 1, winner: 0 });
+    await play(me, pat, { at: base + 2, winner: 1 });
+    await play(me, quin, { at: base + 3, winner: null });
+    await play(me, quin, { at: base + 4, winner: 0, reason: 'abandoned' });
+    await play(me, null, { at: base + 5, winner: 0, mode: 'computer' });
+    await play(me, null, { at: base + 6, winner: 1, mode: 'computer' });
+    expect((await pageOf('')).games).toHaveLength(6);
+  });
+
+  it('narrows by type and by result', async () => {
+    expect((await pageOf('?type=computer')).games.map((g) => g.mode)).toEqual([
+      'computer',
+      'computer',
+    ]);
+    expect((await pageOf('?type=people')).games).toHaveLength(4);
+    expect((await pageOf('?result=win')).games.map((g) => g.outcome)).toEqual(['win', 'win']);
+    expect((await pageOf('?result=loss')).games).toHaveLength(2);
+    expect((await pageOf('?result=draw')).games).toHaveLength(1);
+    expect((await pageOf('?result=abandoned')).games).toHaveLength(1);
+    expect((await pageOf('?type=people&result=win')).games).toHaveLength(1);
+  });
+
+  it('ignores a type or result that is not a known word', async () => {
+    for (const query of ['?type=chess', '?result=won', '?type=', '?result=WIN', '?vs=']) {
+      expect((await pageOf(query)).games).toHaveLength(6);
+    }
+  });
+
+  it('narrows by opponent with the key from the opponents list, and answers an empty page for any other key', async () => {
+    const reply = await (await get('/api/me', await ticket())).json<MeReply>();
+    const patKey = reply.opponents.find((o) => o.name === 'Pat')!.key;
+    expect((await pageOf('?vs=' + patKey)).games.map((g) => g.opponent.name)).toEqual([
+      'Pat',
+      'Pat',
+    ]);
+    expect((await pageOf('?vs=' + patKey + '&result=win')).games).toHaveLength(1);
+    expect(await pageOf('?vs=nobody')).toEqual({ games: [], next: null });
+    expect(await pageOf('?vs=' + 'x'.repeat(200))).toEqual({ games: [], next: null });
+    // A key made for another viewer means nothing here.
+    const bobsTicket = await signTicket({ sub: 'api-pat', kind: 'guest', name: 'Pat' });
+    const bobs = await (await get('/api/me/games?vs=' + patKey, bobsTicket)).json<GamesPage>();
+    expect(bobs).toEqual({ games: [], next: null });
+  });
+
+  it('pages under a filter', async () => {
+    const pager = { id: 'api-fpager', kind: 'guest', name: 'FPager' } as const;
+    for (let i = 1; i <= 30; i++)
+      await play(pager, bob, { at: T + 9000 + i, winner: i % 6 === 0 ? 1 : 0 });
+    await play(pager, null, { at: T + 9100, mode: 'computer' });
+    const t = await signTicket({ sub: 'api-fpager', kind: 'guest', name: 'FPager' });
+    const first = await (await get('/api/me/games?type=people&result=win', t)).json<GamesPage>();
+    expect(first.games).toHaveLength(20);
+    expect(first.games.every((g) => g.outcome === 'win' && g.mode === 'link')).toBe(true);
+    expect(first.next).toBe(first.games[19]!.finishedAt);
+    const second = await (
+      await get('/api/me/games?type=people&result=win&before=' + first.next, t)
+    ).json<GamesPage>();
+    expect(second.games).toHaveLength(5);
+    expect(second.next).toBeNull();
+    const losses = await (await get('/api/me/games?result=loss', t)).json<GamesPage>();
+    expect(losses.games).toHaveLength(5);
+  });
+
+  it('lists opponents with their record, most played first, and names no account id', async () => {
+    const t = await ticket();
+    const response = await get('/api/me', t);
+    const text = await response.text();
+    const reply = JSON.parse(text) as MeReply;
+    expect(reply.opponents.map((o) => [o.name, o.kind, o.handle])).toEqual([
+      ['Quin', 'full', 'api_quin'],
+      ['Pat', 'guest', null],
+    ]);
+    // Pat and Quin were played twice each; Quin was played last.
+    expect(reply.opponents[0]).toMatchObject({ played: 2, wins: 0, losses: 0, draws: 1 });
+    expect(reply.opponents[1]).toMatchObject({ played: 2, wins: 1, losses: 1, draws: 0 });
+    expect(reply.opponents[0]!.lastPlayed).toBe(base + 4);
+    expect(reply.opponents.every((o) => /^[A-Za-z0-9_-]{16}$/.test(o.key))).toBe(true);
+    for (const id of ['api-pat', 'api-quin', 'api-fil']) expect(text).not.toContain(id);
+    const games = await (await get('/api/me/games?vs=' + reply.opponents[0]!.key, t)).text();
+    for (const id of ['api-pat', 'api-quin']) expect(games).not.toContain(id);
+  });
+
+  it('leaves out the computer and forgotten players, and a game against yourself', async () => {
+    const solo = { id: 'api-opsolo', kind: 'guest', name: 'OpSolo' } as const;
+    const gone = { id: 'api-opgone', kind: 'guest', name: 'Gone' } as const;
+    await play(solo, null, { at: T + 9500, mode: 'computer' });
+    await play(solo, gone, { at: T + 9501 });
+    await forgetAccount(db, 'api-opgone');
+    const t = await signTicket({ sub: 'api-opsolo', kind: 'guest', name: 'OpSolo' });
+    const reply = await (await get('/api/me', t)).json<MeReply>();
+    expect(reply.opponents).toEqual([]);
+  });
+});
+
 describe('the test hook', () => {
   it('is refused on the live address, with the live page as its origin', async () => {
     const ask = (host: string) =>

@@ -4,8 +4,10 @@ import {
   fetchGames,
   fetchMine,
   fetchProfile,
+  gamesAddress,
   howItEnded,
   opponentLabel,
+  opponentOption,
   outcomeWord,
   percent,
   whoIsSignedIn,
@@ -97,4 +99,32 @@ it('keeps the loaded games when a ticket renews, and reloads for another account
   expect(whoIsSignedIn({ ticket: null, expires: null, account: null })).toBeNull();
   expect(whoIsSignedIn({ banned: true })).toBeNull();
   expect(whoIsSignedIn(null)).toBeNull();
+});
+
+it('writes the address of a page of games from its cursor and filters', () => {
+  expect(gamesAddress(null)).toBe('/api/me/games');
+  expect(gamesAddress(5, {})).toBe('/api/me/games?before=5');
+  expect(gamesAddress(null, { type: 'computer', result: 'win' })).toBe(
+    '/api/me/games?type=computer&result=win'
+  );
+  expect(gamesAddress(9, { vs: 'a_b-c', type: 'people' })).toBe(
+    '/api/me/games?type=people&vs=a_b-c&before=9'
+  );
+});
+
+it('sends the filters with a request for games', async () => {
+  const seen: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    async (url: string) => (seen.push(url), Response.json({ games: [], next: null }))
+  );
+  await fetchGames('t', 7, { result: 'draw' });
+  expect(seen).toEqual(['/api/me/games?result=draw&before=7']);
+});
+
+it('words the opponent menu with the record against each', () => {
+  const line = { played: 4, wins: 3, losses: 1, draws: 0, lastPlayed: 1, key: 'k', handle: null };
+  expect(opponentOption({ ...line, name: 'Ann', kind: 'full' })).toBe('Ann — 3W 1L');
+  expect(opponentOption({ ...line, name: 'Bob', kind: 'guest' })).toBe('Bob (guest) — 3W 1L');
+  expect(opponentOption({ ...line, name: null, kind: 'full' })).toBe('Player — 3W 1L');
 });

@@ -1,10 +1,12 @@
 // What the history routes read from D1. Every value is a bound parameter, and nothing here
 // reads more than one player's games (one index) or one page of them.
 import type {
+  GamesFilter,
   GamesPage,
   HistoryGame,
   Mode,
   Opponent,
+  OpponentSummary,
   Reason,
   SeatOutcome,
   StatsLine,
@@ -16,6 +18,7 @@ import { statsLine } from './stats';
 import type { TicketClaims } from './ticket-verify';
 
 export const PAGE_SIZE = 20;
+const MAX_OPPONENTS = 50;
 
 /** Both lines for one player. Reads one small row per game they played, oldest first. */
 export async function playerStats(
@@ -73,11 +76,99 @@ function opponentOf(row: GameRow): Opponent {
 // A game whose two seats ended up with one account (a guest later merged into the full account it played)
 // is not a game against anyone: it is left out of stats, profiles and history.
 
-/** One player's games, newest first. `before` is a finish time in milliseconds (exclusive). */
+/** What stands in for an opponent's account id in replies and addresses: it is the same for a pair every time, and tells nothing of the id. */
+export async function opponentKey(viewerId: string, opponentId: string): Promise<string> {
+  const bytes = new TextEncoder().encode(viewerId + ':' + opponentId);
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return btoa(String.fromCharCode(...hash.slice(0, 12)))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_');
+}
+
+/** The people the viewer has played that have a real account (not the computer, nobody, or someone forgotten). */
+async function opponentIds(db: D1Database, accountId: string): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT DISTINCT opponent_id FROM game_players
+       WHERE account_id = ? AND opponent_id IS NOT NULL AND opponent_id != account_id`
+    )
+    .bind(accountId)
+    .all<{ opponent_id: string }>();
+  return results.map((row) => row.opponent_id).filter((id) => !id.startsWith(GONE_PREFIX));
+}
+
+/** The account id a `vs` key stands for among the viewer's opponents, or null when it is none of them. */
+export async function opponentFor(
+  db: D1Database,
+  accountId: string,
+  key: string
+): Promise<string | null> {
+  for (const id of await opponentIds(db, accountId))
+    if ((await opponentKey(accountId, id)) === key) return id;
+  return null;
+}
+
+/**
+ * The people the viewer has played, most played first, with their record against each. Abandoned games count as played only.
+ * It reads one small row per game the player has played (the same cost as playerStats), and sums them here.
+ */
+export async function opponentsOf(db: D1Database, accountId: string): Promise<OpponentSummary[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT mine.opponent_id, mine.outcome, mine.finished_at, theirs.name, theirs.account_kind, p.handle
+       FROM game_players mine
+       LEFT JOIN game_players theirs ON theirs.game_id = mine.game_id AND theirs.seat = 1 - mine.seat
+       LEFT JOIN players p ON p.account_id = theirs.account_id
+       WHERE mine.account_id = ? AND mine.opponent_id IS NOT NULL AND mine.opponent_id != mine.account_id
+       ORDER BY mine.finished_at DESC, mine.game_id DESC`
+    )
+    .bind(accountId)
+    .all<{
+      opponent_id: string;
+      outcome: SeatOutcome;
+      finished_at: number;
+      name: string | null;
+      account_kind: 'guest' | 'full' | null;
+      handle: string | null;
+    }>();
+  // Newest first, so the first game seen for a person says how they are shown.
+  const found = new Map<string, Omit<OpponentSummary, 'key'>>();
+  for (const row of results) {
+    if (row.opponent_id.startsWith(GONE_PREFIX)) continue;
+    let line = found.get(row.opponent_id);
+    if (!line) {
+      const kind = row.account_kind ?? 'guest';
+      line = {
+        name: row.name,
+        kind,
+        handle: kind === 'full' ? row.handle : null,
+        played: 0,
+        wins: 0,
+        losses: 0,
+        draws: 0,
+        lastPlayed: row.finished_at,
+      };
+      found.set(row.opponent_id, line);
+    }
+    line.played++;
+    if (row.outcome === 'win') line.wins++;
+    else if (row.outcome === 'loss') line.losses++;
+    else if (row.outcome === 'draw') line.draws++;
+  }
+  const top = [...found.entries()]
+    .sort((a, b) => b[1].played - a[1].played || b[1].lastPlayed - a[1].lastPlayed)
+    .slice(0, MAX_OPPONENTS);
+  return Promise.all(
+    top.map(async ([id, line]) => ({ key: await opponentKey(accountId, id), ...line }))
+  );
+}
+
+/** One player's games, newest first. `before` is a finish time in milliseconds (exclusive). `opponentId` is already resolved from a `vs` key. */
 export async function gamesPage(
   db: D1Database,
   accountId: string,
-  before: number | null
+  before: number | null,
+  filter: Omit<GamesFilter, 'vs'> & { opponentId?: string } = {}
 ): Promise<GamesPage> {
   const { results } = await db
     .prepare(
@@ -89,10 +180,20 @@ export async function gamesPage(
        LEFT JOIN game_players theirs ON theirs.game_id = mine.game_id AND theirs.seat = 1 - mine.seat
        LEFT JOIN players p ON p.account_id = theirs.account_id
        WHERE mine.account_id = ?1 AND mine.opponent_id IS NOT mine.account_id AND (?2 IS NULL OR mine.finished_at < ?2)
+         AND (?4 IS NULL OR (?4 = 'computer') = (g.mode = 'computer'))
+         AND (?5 IS NULL OR mine.outcome = ?5)
+         AND (?6 IS NULL OR mine.opponent_id = ?6)
        ORDER BY mine.finished_at DESC, g.id DESC
        LIMIT ?3`
     )
-    .bind(accountId, before, PAGE_SIZE + 1)
+    .bind(
+      accountId,
+      before,
+      PAGE_SIZE + 1,
+      filter.type ?? null,
+      filter.result ?? null,
+      filter.opponentId ?? null
+    )
     .all<GameRow>();
 
   const games: HistoryGame[] = results.slice(0, PAGE_SIZE).map((row) => ({

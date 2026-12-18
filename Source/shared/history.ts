@@ -42,10 +42,33 @@ export interface HistoryGame {
   opponent: Opponent;
 }
 
+// One person the viewer has played. The key stands in for their account id (which is never sent) and is
+// what the games list takes as `vs`. Name, kind and username are as in the latest game between the two.
+export interface OpponentSummary {
+  key: string;
+  name: string | null;
+  kind: 'full' | 'guest';
+  handle: string | null;
+  played: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  lastPlayed: number;
+}
+
 export interface MeReply {
   player: { name: string; kind: 'guest' | 'full'; handle: string | null };
   people: StatsLine;
   computer: StatsLine;
+  opponents: OpponentSummary[];
+}
+
+// What the games list can be narrowed to. Each part is optional, and they combine.
+export type TypeFilter = 'people' | 'computer';
+export interface GamesFilter {
+  type?: TypeFilter;
+  result?: SeatOutcome;
+  vs?: string;
 }
 
 // `next` is the `before` value that asks for the page after this one; null when this is the last.

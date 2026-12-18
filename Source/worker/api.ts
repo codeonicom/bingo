@@ -1,9 +1,17 @@
 // The history routes: a player's own stats and games, and public profiles. The player is whoever
 // the Passport ticket in `Authorization: Bearer` says; an account id is never read from the address
 // or a body. The game's page and these routes are served by the same Worker, so there is no CORS here.
-import type { MeReply, ProfileReply } from '../shared/history';
+import type { MeReply, ProfileReply, SeatOutcome, TypeFilter } from '../shared/history';
 import { checkComputerReport, COMPUTER_GAMES_PER_HOUR } from './computer-report';
-import { findProfile, gamesPage, headToHead, playerStats, seePlayer } from './history-db';
+import {
+  findProfile,
+  gamesPage,
+  headToHead,
+  opponentFor,
+  opponentsOf,
+  playerStats,
+  seePlayer,
+} from './history-db';
 import type { Env } from './index';
 import { ticketKeyFor } from './ticket-key';
 import { writeRecord } from './records-db';
@@ -30,6 +38,16 @@ function beforeOf(url: URL): number | null {
   if (text === null || !/^[0-9]{1,15}$/.test(text)) return null;
   const value = Number(text);
   return value > 0 ? value : null;
+}
+
+const TYPES: readonly string[] = ['people', 'computer'];
+const RESULTS: readonly string[] = ['win', 'loss', 'draw', 'abandoned'];
+const KEY = /^[A-Za-z0-9_-]{1,64}$/;
+
+// A filter that is not one of the known words reads as none.
+function wordOf<T extends string>(url: URL, name: string, words: readonly string[]): T | undefined {
+  const text = url.searchParams.get(name);
+  return text !== null && words.includes(text) ? (text as T) : undefined;
 }
 
 /** The body as text, or null when it is over the cap. Counted in bytes as it arrives, so a huge body is never held. */
@@ -112,11 +130,22 @@ async function handle(
     const claims = await claimsOf(request, env);
     if (!claims) return reply({ error: 'Play a game or sign in first.' }, 401);
     await seePlayer(db, claims);
-    if (url.pathname === '/api/me/games')
-      return reply(await gamesPage(db, claims.sub, beforeOf(url)));
+    if (url.pathname === '/api/me/games') {
+      const filter = {
+        type: wordOf<TypeFilter>(url, 'type', TYPES),
+        result: wordOf<SeatOutcome>(url, 'result', RESULTS),
+      };
+      const vs = url.searchParams.get('vs');
+      if (!vs) return reply(await gamesPage(db, claims.sub, beforeOf(url), filter));
+      // A key that is none of this player's opponents matches nothing.
+      const opponentId = KEY.test(vs) ? await opponentFor(db, claims.sub, vs) : null;
+      if (!opponentId) return reply({ games: [], next: null });
+      return reply(await gamesPage(db, claims.sub, beforeOf(url), { ...filter, opponentId }));
+    }
     const body: MeReply = {
       player: { name: claims.name, kind: claims.kind, handle: claims.handle },
       ...(await playerStats(db, claims.sub)),
+      opponents: await opponentsOf(db, claims.sub),
     };
     return reply(body);
   }

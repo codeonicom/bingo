@@ -37,7 +37,7 @@ A room is one small server that both players reach by the room's code. It keeps 
 
 ## Run it locally
 
-You need Node.js 22.19 or newer. The project is developed and checked on Windows, macOS and Linux, and its checks run on all three for every pull request. The commands below are for a POSIX-style shell (on Windows, Git Bash or PowerShell both work).
+You need Node.js 22.19 or newer. The project is developed on Windows and checked on Windows and Linux; its checks run on both for every pull request. The commands below are for a POSIX-style shell (on Windows, Git Bash or PowerShell both work).
 
 ```sh
 cd Source
