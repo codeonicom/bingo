@@ -108,7 +108,10 @@ export async function opponentFor(
   return null;
 }
 
-/** The people the viewer has played, most played first, with their record against each. Abandoned games count as played only. */
+/**
+ * The people the viewer has played, most played first, with their record against each. Abandoned games count as played only.
+ * It reads one small row per game the player has played (the same cost as playerStats), and sums them here.
+ */
 export async function opponentsOf(db: D1Database, accountId: string): Promise<OpponentSummary[]> {
   const { results } = await db
     .prepare(

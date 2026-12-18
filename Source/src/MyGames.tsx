@@ -1,6 +1,6 @@
 // /me: the player's own stats and games. Only the player sees the list: the server answers it to
 // the ticket's owner alone. Opening this page never makes a guest; with no account there is nothing to show.
-import { useEffect, useRef, useState } from 'react';
+import { type Ref, useEffect, useRef, useState } from 'react';
 import type { GamesFilter, HistoryGame, MeReply, SeatOutcome, TypeFilter } from '../shared/history';
 import { accountLink, accountsAddress, getTicket, isBanned } from './account';
 import {
@@ -9,6 +9,7 @@ import {
   howItEnded,
   opponentLabel,
   opponentOption,
+  opponentTitle,
   outcomeWord,
   whoIsSignedIn,
 } from './history';
@@ -37,8 +38,14 @@ const RESULTS: [SeatOutcome | undefined, string][] = [
   ['abandoned', 'Abandoned'],
 ];
 
-const date = (ms: number) =>
-  new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const when = (ms: number) =>
+  new Date(ms).toLocaleString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 
 function Boards({ game }: { game: HistoryGame }) {
   if (!game.board) return <p className="muted">The boards were not kept for this game.</p>;
@@ -72,42 +79,106 @@ function Boards({ game }: { game: HistoryGame }) {
   );
 }
 
-function Game({ game }: { game: HistoryGame }) {
-  // The boards are drawn only once opened, so a long list stays light. An open card takes the whole row.
-  const [open, setOpen] = useState(false);
-  const { opponent } = game;
+function Details({ game }: { game: HistoryGame }) {
   return (
-    <li className={'game' + (open ? ' open' : '')}>
+    <>
+      {game.mode === 'computer' ? 'Computer' : 'Link game'} · {howItEnded(game.reason)} ·{' '}
+      {game.calls} calls
+    </>
+  );
+}
+
+function Game({ game }: { game: HistoryGame }) {
+  // The boards are drawn only while the dialog is open, so a long list stays light.
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  // Whether the press that ends in a click on the backdrop began there too: a drag that ends there must not close it.
+  const pressedOnBackdrop = useRef(false);
+  const { opponent } = game;
+
+  useEffect(() => {
+    const box = dialog.current;
+    if (open && box && !box.open) box.showModal();
+  }, [open]);
+
+  // The page behind does not scroll while the dialog is open, and gets back exactly what it had.
+  useEffect(() => {
+    if (!open) return;
+    const { style } = document.documentElement;
+    const before = {
+      value: style.getPropertyValue('overflow'),
+      priority: style.getPropertyPriority('overflow'),
+    };
+    style.setProperty('overflow', 'hidden');
+    return () => style.setProperty('overflow', before.value, before.priority);
+  }, [open]);
+
+  return (
+    <li className="game">
       <button
+        ref={button}
         type="button"
         className="game-main"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
       >
-        <span className="game-top">
-          <span className={'outcome ' + game.outcome}>{outcomeWord(game.outcome)}</span>
-          <span className="when">{date(game.finishedAt)}</span>
-        </span>
         <MiniBoard board={game.board} called={game.called} />
-        <span className="game-who">
-          vs <bdi>{opponentLabel(opponent)}</bdi>
-        </span>
-        <span className="game-detail">
-          {game.mode === 'computer' ? 'Computer' : 'Link game'} � {howItEnded(game.reason)} �{' '}
-          {game.calls} calls
+        <span className="game-text">
+          <span className={'outcome ' + game.outcome}>{outcomeWord(game.outcome)}</span>
+          <span className="game-who">
+            vs <bdi>{opponentLabel(opponent)}</bdi>
+          </span>
+          <span className="game-detail">
+            <Details game={game} />
+          </span>
+          <span className="when">{when(game.finishedAt)}</span>
         </span>
       </button>
       {open && (
-        <div className="game-more">
-          <Boards game={game} />
-          {opponent.kind === 'full' && opponent.handle && (
-            <p className="profile-link">
-              <Link href={'/u/' + opponent.handle}>
-                See <bdi>@{opponent.handle}</bdi>
-              </Link>
+        <dialog
+          ref={dialog}
+          className="game-dialog"
+          aria-labelledby={'game-title-' + game.id}
+          onClose={() => {
+            setOpen(false);
+            button.current?.focus();
+          }}
+          onPointerDown={(event) =>
+            (pressedOnBackdrop.current = event.target === event.currentTarget)
+          }
+          onClick={(event) => {
+            if (event.target === event.currentTarget && pressedOnBackdrop.current)
+              event.currentTarget.close();
+            pressedOnBackdrop.current = false;
+          }}
+        >
+          <div className="game-dialog-body">
+            <div className="game-dialog-head">
+              <h2 id={'game-title-' + game.id}>
+                {outcomeWord(game.outcome)} vs <bdi>{opponentLabel(opponent)}</bdi>
+              </h2>
+              <button
+                className="button primary"
+                type="button"
+                onClick={() => dialog.current?.close()}
+              >
+                Close
+              </button>
+            </div>
+            <p className="muted">
+              {when(game.finishedAt)} · <Details game={game} />
             </p>
-          )}
-        </div>
+            <Boards game={game} />
+            {opponent.kind === 'full' && opponent.handle && (
+              <p className="profile-link">
+                <Link href={'/u/' + opponent.handle}>
+                  See <bdi>@{opponent.handle}</bdi>
+                </Link>
+              </p>
+            )}
+          </div>
+        </dialog>
       )}
     </li>
   );
@@ -118,11 +189,13 @@ function Segmented<T extends string>({
   options,
   value,
   onPick,
+  firstRef,
 }: {
   label: string;
   options: [T | undefined, string][];
   value: T | undefined;
   onPick: (value: T | undefined) => void;
+  firstRef?: Ref<HTMLButtonElement>;
 }) {
   return (
     <div className="filter" role="group" aria-label={label}>
@@ -130,9 +203,10 @@ function Segmented<T extends string>({
         {label}
       </span>
       <div className="segmented">
-        {options.map(([option, text]) => (
+        {options.map(([option, text], i) => (
           <button
             key={text}
+            ref={i === 0 ? firstRef : undefined}
             type="button"
             aria-pressed={option === value}
             onClick={() => onPick(option)}
@@ -149,7 +223,11 @@ export function MyGames() {
   const { known, looked } = useAccount();
   const [loaded, setLoad] = useState<Load>({ state: 'loading' });
   const [more, setMore] = useState<'idle' | 'busy' | 'failed'>('idle');
+  // What is chosen in the controls, and what the games on the page were asked with (they differ while a reload is out or after it failed).
   const [filter, setFilter] = useState<GamesFilter>({});
+  const [applied, setApplied] = useState<GamesFilter>({});
+  const [note, setNote] = useState('');
+  const firstType = useRef<HTMLButtonElement>(null);
   const [refresh, setRefresh] = useState<'idle' | 'busy' | 'failed'>('idle');
   // Counts the requests for page one, so that an answer to an older filter is dropped when a newer one was asked.
   const request = useRef(0);
@@ -171,6 +249,8 @@ export function MyGames() {
     setMore('idle');
     setRefresh('idle');
     setFilter({});
+    setApplied({});
+    setNote('');
     if (!who || !ticket) return;
     let current = true;
     void Promise.all([fetchMine(ticket), fetchGames(ticket, null)]).then(([me, page]) => {
@@ -200,20 +280,36 @@ export function MyGames() {
     const ticket = await freshTicket();
     const page = ticket ? await fetchGames(ticket, null, next) : null;
     if (stamp !== request.current) return;
-    if (!page) return setRefresh('failed');
+    if (!page) {
+      // The games on the page are still those of the applied filters, so the controls say so again.
+      setFilter(applied);
+      return setRefresh('failed');
+    }
     setLoad((was) =>
       was.state === 'ready' && was.owner === who
         ? { ...was, games: page.games, next: page.next }
         : was
     );
+    setApplied(next);
+    setNote(
+      page.games.length === 0
+        ? 'No games match these filters'
+        : `${page.games.length} ${page.games.length === 1 ? 'game' : 'games'} shown${page.next === null ? '' : ', more available'}`
+    );
     setRefresh('idle');
+  }
+
+  function clear() {
+    // The button goes away once the filters are clear, so focus moves to the first control.
+    firstType.current?.focus();
+    void refilter({});
   }
 
   async function showMore(before: number) {
     setMore('busy');
     const stamp = request.current;
     const ticket = await freshTicket();
-    const page = ticket ? await fetchGames(ticket, before, filter) : null;
+    const page = ticket ? await fetchGames(ticket, before, applied) : null;
     // The filters changed while this was loading: these games belong to the old ones.
     if (stamp !== request.current) return;
     if (!page) return setMore('failed');
@@ -255,8 +351,9 @@ export function MyGames() {
       </p>
     );
   } else {
-    const filtered = Boolean(filter.type || filter.result || filter.vs);
-    const rival = filter.vs ? load.me.opponents.find((o) => o.key === filter.vs) : undefined;
+    const anySelected = Boolean(filter.type || filter.result || filter.vs);
+    const filtered = Boolean(applied.type || applied.result || applied.vs);
+    const rival = applied.vs ? load.me.opponents.find((o) => o.key === applied.vs) : undefined;
     body = (
       <>
         {known.account.kind === 'guest' && (
@@ -284,6 +381,7 @@ export function MyGames() {
             <Segmented
               label="Game"
               options={TYPES}
+              firstRef={firstType}
               value={filter.type}
               onPick={(type) => void refilter({ ...filter, type })}
             />
@@ -311,19 +409,22 @@ export function MyGames() {
                 </select>
               </label>
             )}
-            {filtered && (
-              <button type="button" className="link-button" onClick={() => void refilter({})}>
+            {(anySelected || filtered) && (
+              <button type="button" className="link-button" onClick={clear}>
                 Clear filters
               </button>
             )}
           </form>
+          <p className="sr" role="status">
+            {note}
+          </p>
           {rival && (
             <p className="versus">
-              You and <bdi>{rival.name ?? 'Player'}</bdi>: {rival.wins} won, {rival.losses} lost,{' '}
+              You and <bdi>{opponentTitle(rival)}</bdi>: {rival.wins} won, {rival.losses} lost,{' '}
               {rival.draws} drawn
               {rival.handle && (
                 <>
-                  {' � '}
+                  {' · '}
                   <Link href={'/u/' + rival.handle}>
                     See <bdi>@{rival.handle}</bdi>
                   </Link>
@@ -339,12 +440,12 @@ export function MyGames() {
           {load.games.length === 0 ? (
             refresh === 'busy' ? (
               <p className="muted" role="status">
-                Loading�
+                Loading…
               </p>
             ) : filtered ? (
               <p className="muted">
                 No games match these filters.{' '}
-                <button type="button" className="link-button" onClick={() => void refilter({})}>
+                <button type="button" className="link-button" onClick={clear}>
                   Clear filters
                 </button>
               </p>
@@ -365,7 +466,7 @@ export function MyGames() {
                 disabled={more === 'busy' || refresh === 'busy'}
                 onClick={() => void showMore(load.next!)}
               >
-                {more === 'busy' ? 'Loading�' : 'Show more'}
+                {more === 'busy' ? 'Loading…' : 'Show more'}
               </button>
               {more === 'failed' && (
                 <span className="problem" role="alert">

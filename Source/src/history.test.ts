@@ -124,7 +124,7 @@ it('sends the filters with a request for games', async () => {
 
 it('words the opponent menu with the record against each', () => {
   const line = { played: 4, wins: 3, losses: 1, draws: 0, lastPlayed: 1, key: 'k', handle: null };
-  expect(opponentOption({ ...line, name: 'Ann', kind: 'full' })).toBe('Ann — 3W 1L');
-  expect(opponentOption({ ...line, name: 'Bob', kind: 'guest' })).toBe('Bob (guest) — 3W 1L');
-  expect(opponentOption({ ...line, name: null, kind: 'full' })).toBe('Player — 3W 1L');
+  expect(opponentOption({ ...line, name: 'Ann', kind: 'full' })).toBe('Ann â€” 3W 1L');
+  expect(opponentOption({ ...line, name: 'Bob', kind: 'guest' })).toBe('Bob (guest) â€” 3W 1L');
+  expect(opponentOption({ ...line, name: null, kind: 'full' })).toBe('Player â€” 3W 1L');
 });

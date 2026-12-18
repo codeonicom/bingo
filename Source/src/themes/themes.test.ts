@@ -129,12 +129,12 @@ const INHERITS: Record<string, string> = {
   '.board.open .cell:not(:disabled):hover': '--ink',
   '.cell.blank': '--ink',
   '.invite .link': '--ink',
-  '.games li': '--ink',
   '.landing .button': '--ink',
   '.room .button[aria-expanded="true"], .room .button[aria-pressed="true"]': '--ink',
   '.room .tray': '--ink',
   '.room .tray .react:not([aria-disabled="true"]):hover': '--ink',
   '.picker-head': '--ink',
+  '.game-dialog-head': '--ink',
   '.theme-card': '--ink',
 };
 // Backgrounds that hold no text, and ones that are not a plain colour.

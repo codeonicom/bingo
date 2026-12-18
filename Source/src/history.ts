@@ -89,10 +89,15 @@ export async function fetchGames(
   return (await get<GamesPage>(gamesAddress(before, filter), ticket))?.body ?? null;
 }
 
+/** How a person from the opponent list is named: their name, and "(guest)" for a guest. */
+export function opponentTitle(o: OpponentSummary): string {
+  const name = o.name ?? 'Player';
+  return o.kind === 'guest' ? `${name} (guest)` : name;
+}
+
 /** How an opponent is named in the opponent menu: the name, and the record against them. */
 export function opponentOption(o: OpponentSummary): string {
-  const name = o.kind === 'guest' ? `${o.name ?? 'Player'} (guest)` : (o.name ?? 'Player');
-  return `${name} — ${o.wins}W ${o.losses}L`;
+  return `${opponentTitle(o)} â€” ${o.wins}W ${o.losses}L`;
 }
 
 export async function fetchProfile(

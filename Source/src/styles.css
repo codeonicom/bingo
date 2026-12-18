@@ -992,8 +992,8 @@ path.drawn {
 .stats {
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-  gap: 12px 14px;
+  grid-template-columns: repeat(auto-fill, minmax(6.8rem, 1fr));
+  gap: 10px 12px;
 }
 .stats div {
   min-width: 0;
@@ -1005,7 +1005,7 @@ path.drawn {
 .stats dd {
   margin: 0;
   font-weight: 800;
-  font-size: 1.3rem;
+  font-size: 1.15rem;
   font-variant-numeric: tabular-nums;
 }
 .history {
@@ -1043,14 +1043,13 @@ path.drawn {
 }
 .segmented {
   display: flex;
-  flex-wrap: wrap;
   border: 1.5px solid var(--edge);
   border-radius: var(--corner);
   background: var(--card);
   color: var(--ink);
-  overflow: hidden;
 }
 .segmented button {
+  flex: none;
   font: inherit;
   font-size: 0.92rem;
   font-weight: 600;
@@ -1061,12 +1060,25 @@ path.drawn {
   color: var(--ink);
   cursor: pointer;
 }
+.segmented button:first-child {
+  border-radius: calc(var(--corner) - 2px) 0 0 calc(var(--corner) - 2px);
+}
 .segmented button:last-child {
   border-right: 0;
+  border-radius: 0 calc(var(--corner) - 2px) calc(var(--corner) - 2px) 0;
 }
 .segmented button[aria-pressed='true'] {
   background: var(--mine);
   color: var(--mine-ink);
+}
+/* on a narrow screen a long control scrolls sideways inside its own box instead of wrapping or widening the page */
+@media (max-width: 400px) {
+  .filter {
+    flex: 1 1 100%;
+  }
+  .segmented {
+    overflow-x: auto;
+  }
 }
 .filters select {
   font: inherit;
@@ -1102,7 +1114,7 @@ path.drawn {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
   gap: 14px;
   transition: opacity 0.15s;
 }
@@ -1124,15 +1136,14 @@ path.drawn {
   transform: translateY(-2px);
   border-color: var(--ink);
 }
-.game.open {
-  grid-column: 1 / -1;
-  transform: none;
-}
 .game-main {
   display: grid;
-  gap: 10px;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
   width: 100%;
-  padding: 14px;
+  height: 100%;
+  padding: 12px;
   border: 0;
   border-radius: inherit;
   background: none;
@@ -1141,27 +1152,24 @@ path.drawn {
   text-align: left;
   cursor: pointer;
 }
-.game.open .game-main {
-  grid-template-columns: minmax(0, 15rem);
-}
-.game-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
+.game-text {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  min-width: 0;
 }
 .when,
 .game-detail {
   color: var(--soft);
-  font-size: 0.88rem;
+  font-size: 0.86rem;
 }
 .game-who {
   font-weight: 800;
 }
 .outcome {
   font-weight: 800;
-  font-size: 0.86rem;
-  padding: 3px 10px;
+  font-size: 0.82rem;
+  padding: 2px 10px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--soft) 14%, transparent);
   color: var(--ink);
@@ -1176,8 +1184,10 @@ path.drawn {
 }
 .mini {
   display: grid;
-  gap: 2px;
-  width: min(100%, 11rem);
+  gap: 1px;
+  width: 7.5rem;
+  height: 7.5rem;
+  align-content: stretch;
 }
 .mini span {
   display: grid;
@@ -1185,11 +1195,11 @@ path.drawn {
   aspect-ratio: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 0.62rem;
+  font-size: 0.5rem;
   line-height: 1;
   color: var(--soft);
   background: var(--well);
-  border-radius: 3px;
+  border-radius: 2px;
 }
 .mini span.on {
   color: var(--ink);
@@ -1198,10 +1208,43 @@ path.drawn {
 .mini.none span {
   opacity: 0.5;
 }
-.game-more {
+/* a game opened: both boards, side by side while there is room, in a dialog like the settings */
+.game-dialog {
+  width: min(92vw, 48rem);
+  max-height: 88dvh;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: var(--card-corner);
+  background: var(--paper);
+  color: var(--ink);
+}
+.game-dialog::backdrop {
+  background: #000a;
+}
+.game-dialog-body {
   display: grid;
-  gap: 8px;
-  padding: 0 14px 14px;
+  gap: 12px;
+  padding: 0 18px 18px;
+}
+.game-dialog-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0 8px;
+  background: var(--paper);
+}
+.game-dialog h2 {
+  font: var(--weight) 1.4rem/1.15 var(--display);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.game-dialog .boards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 22rem));
+  justify-content: center;
 }
 .profile-link {
   margin: 0;
@@ -1216,7 +1259,7 @@ path.drawn {
     transform: none;
   }
 }
-.game-more a,
+.game-dialog a,
 .status a,
 .notice a {
   color: var(--ink);
