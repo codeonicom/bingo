@@ -2,15 +2,16 @@
 //
 // Each piece is rendered to static markup with fixed props and compared with the saved text beside this file
 // (__snapshots__/). Nothing here runs an effect or a click. It covers the turn bar in every wording, the invite,
-// the buttons under the board, and the whole screen in the paper theme for the states that are not a played board:
-// connecting, waiting, placing, the connection lost, the notice that a game is not recorded, and the ways a game
-// cannot be played.
+// the buttons under the board, and the whole screen in the paper theme for the states that draw no board:
+// connecting, waiting to place your own board, and the ways a game cannot be played.
 //
 // It is small on purpose. It first stood for the full board, the scores, the match and the result in each of the
 // three themes, to show that splitting the screen into files changed no markup; that is done, and those pictures
 // repeated the board in every theme, so they were left out. The result wording is tested in Turn.test.ts, and the
-// result screen belongs to Result.tsx. The tray of reactions and the "give up?" question are only drawn after a
-// click, which needs a browser, so they are not covered.
+// result screen belongs to Result.tsx. Markup that contains generated drawing paths (a filled board, the banners
+// drawn over one) is deliberately not pinned: its coordinates are unrounded numbers that differ in the last digits
+// from one machine and Node version to the next. The tray of reactions and the "give up?" question are only drawn
+// after a click, which needs a browser, so they are not covered.
 import { createElement as h, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -229,23 +230,12 @@ describe('Room', () => {
     turnStartedAt: null,
     started: false,
   });
-  const guest = (state: RoomState) =>
-    ({ ...state, players: [player('Ann', { account: null }), state.players[1]] }) as RoomState;
 
   it('draws each phase', () => {
     expect(screen(null, { connection: 'connecting' })).toMatchSnapshot('connecting');
-    expect(screen(waiting)).toMatchSnapshot('waiting, board filled for you');
     expect(screen({ ...waiting, board: null, fill: 'manual' })).toMatchSnapshot(
       'waiting, placing your own'
     );
-    expect(screen({ ...playing(), phase: 'placing', called: [], calledBy: [] })).toMatchSnapshot(
-      'placing, your board is set'
-    );
-  });
-
-  it('draws the banners and notices', () => {
-    expect(screen(playing(), { connection: 'lost' })).toMatchSnapshot('connection lost');
-    expect(screen(guest(playing()), { banned: true })).toMatchSnapshot('not recorded, banned');
   });
 
   it('says why a game cannot be played', () => {
