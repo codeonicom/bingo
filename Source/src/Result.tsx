@@ -12,7 +12,7 @@ import { Board, type Call } from './Board';
 import { Calls } from './Calls';
 import { Bubble } from './Reactions';
 import type { ReactionEvent } from './signals';
-import { paper as look } from './themes/paper';
+import { useDrawing } from './themes';
 import { Word } from './Word';
 
 /** Only a game against the computer can be turned into a game against a friend. */
@@ -29,21 +29,8 @@ const FIREWORKS = [
 ] as const;
 
 /** `bubble` is the reaction to show, with its sender's name, near the heading: the players' panels, where it usually goes, are not on screen. `extra` is more buttons for the group of buttons. */
-export function Result({
-  state,
-  calls,
-  onRematch,
-  challenge,
-  bubble,
-  extra,
-}: {
-  state: RoomState;
-  calls: readonly Call[];
-  onRematch: () => void;
-  challenge?: Challenge;
-  bubble?: ReactionEvent | null;
-  extra?: ReactNode;
-}) {
+export function Result({ state, calls, onRematch, challenge, bubble, extra }: { state: RoomState; calls: readonly Call[]; onRematch: () => void; challenge?: Challenge; bubble?: ReactionEvent | null; extra?: ReactNode }) {
+  const look = useDrawing();
   const result = state.result!;
   const me = state.players[state.you]!;
   const them = state.players[state.you === 0 ? 1 : 0];
@@ -53,106 +40,55 @@ export function Result({
   // The word was really crossed out only when the game ended on lines.
   const onLines = result.reason === 'win' || draw;
   const last = state.called[state.called.length - 1];
-  const needed =
-    result.reason === 'win' && !won ? oneAway(state.board!, state.called, state.n)[0] : undefined;
+  const needed = result.reason === 'win' && !won ? oneAway(state.board!, state.called, state.n)[0] : undefined;
 
-  const headline =
-    result.reason === 'abandoned'
-      ? 'Game called off.'
-      : result.winner === null
-        ? 'A draw.'
-        : won
-          ? 'You won!'
-          : 'You lost.';
+  const headline = result.reason === 'abandoned' ? 'Game called off.' : result.winner === null ? 'A draw.' : won ? 'You won!' : 'You lost.';
   const loser = won ? theirName : 'You';
-  const detail = draw ? (
-    'You both crossed out the word on the same number.'
-  ) : result.reason === 'abandoned' ? (
-    'It ended before you had both made a first move, so it does not count.'
-  ) : result.reason === 'resign' ? (
-    <>{loser} gave up.</>
-  ) : result.reason === 'forfeit' ? (
-    <>{loser} ran out of time twice.</>
-  ) : (
-    <>
-      {won ? 'You' : theirName} crossed out {state.word} first.
-    </>
-  );
+  const detail =
+    draw
+      ? 'You both crossed out the word on the same number.'
+      : result.reason === 'abandoned'
+        ? 'It ended before you had both made a first move, so it does not count.'
+        : result.reason === 'resign'
+          ? <>{loser} gave up.</>
+          : result.reason === 'forfeit'
+            ? <>{loser} ran out of time twice.</>
+            : <>{won ? 'You' : theirName} crossed out {state.word} first.</>;
 
-  const word = (theirs: boolean) => (
-    <Word
-      word={state.word}
-      crossed={state.word.length}
-      theirs={theirs}
-      from={0}
-      delay={0.1}
-      step={0.11}
-    />
-  );
+  const word = (theirs: boolean) => <Word word={state.word} crossed={state.word.length} theirs={theirs} from={0} delay={0.1} step={0.11} />;
   const size = { '--len': state.word.length } as CSSProperties;
 
   return (
     <>
       <div className={'result' + (won ? ' won' : '')} style={size}>
-        {won &&
-          FIREWORKS.map(([left, top, burst, delay], index) => (
-            <svg
-              key={index}
-              className="burst"
-              viewBox="-100 -100 200 200"
-              style={
-                {
-                  left: left + '%',
-                  top: top + '%',
-                  '--size': burst + 'px',
-                  '--b': delay + 's',
-                } as CSSProperties
-              }
-              aria-hidden="true"
-            >
-              {look.burst(index % 2 === 0, index)}
-            </svg>
-          ))}
+        {won && FIREWORKS.map(([left, top, burst, delay], index) => (
+          <svg key={index} className="burst" viewBox="-100 -100 200 200" style={{ left: left + '%', top: top + '%', '--size': burst + 'px', '--b': delay + 's' } as CSSProperties} aria-hidden="true">
+            {look.burst(index % 2 === 0, index)}
+          </svg>
+        ))}
         {draw ? (
           <div className="same-row" aria-hidden="true">
             <span className="from-left">{word(false)}</span>
             <div className="sheet same">
               <svg className="marks" viewBox="0 0 100 100">
                 {look.grid(1)}
-                <g className="pen mine drawn">{look.mark(true, 50, 50, last)}</g>
-                <g className="pen theirs drawn">{look.mark(false, 50, 50, last)}</g>
-                <text className="deciding" x="50" y="50">
-                  {last}
-                </text>
+                <g className="pen mine drawn">{look.mark(true, 50 - (look.apart ?? 0), 50, last)}</g>
+                <g className="pen theirs drawn">{look.mark(false, 50 + (look.apart ?? 0), 50, last)}</g>
+                <text className="deciding" x="50" y="50">{last}</text>
               </svg>
             </div>
             <span className="from-right">{word(true)}</span>
           </div>
         ) : (
-          onLines && (
-            <div className="big" aria-hidden="true">
-              {word(!won)}
-            </div>
-          )
+          onLines && <div className="big" aria-hidden="true">{word(!won)}</div>
         )}
         <div className="headline">
           <h2>{headline}</h2>
-          {bubble && (
-            <Bubble
-              key={bubble.id}
-              event={bubble}
-              name={bubble.from === state.you ? 'You' : theirName}
-            />
-          )}
+          {bubble && <Bubble key={bubble.id} event={bubble} name={bubble.from === state.you ? 'You' : theirName} />}
         </div>
         <p>
           {detail}
-          {needed !== undefined && (
-            <>
-              {' '}
-              <b>{needed}</b> was all you needed.
-            </>
-          )}
+          {needed !== undefined && <> <b>{needed}</b> was all you needed.</>}
         </p>
         {onLines && !won && !draw && (
           <div className="rolls" aria-hidden="true">
@@ -162,11 +98,7 @@ export function Result({
           </div>
         )}
         <div className="actions">
-          <button
-            className="button primary"
-            onClick={onRematch}
-            disabled={me.wantsRematch || challenge?.starting}
-          >
+          <button className="button primary" onClick={onRematch} disabled={me.wantsRematch || challenge?.starting}>
             {me.wantsRematch ? <>Waiting for {theirName}…</> : 'Play again'}
           </button>
           {challenge && (
@@ -175,9 +107,7 @@ export function Result({
             </button>
           )}
           {extra}
-          {them?.wantsRematch && !me.wantsRematch && (
-            <span className="muted">{theirName} wants to play again.</span>
-          )}
+          {them?.wantsRematch && !me.wantsRematch && <span className="muted">{theirName} wants to play again.</span>}
         </div>
         {challenge?.problem && (
           <p className="problem" role="alert">
@@ -191,24 +121,12 @@ export function Result({
         <div className="boards fit" style={{ '--n': state.n } as CSSProperties}>
           <figure>
             <figcaption>Your board</figcaption>
-            <Board
-              n={state.n}
-              board={state.board!}
-              calls={calls}
-              ring={needed}
-              both={draw ? last : undefined}
-            />
+            <Board n={state.n} board={state.board!} calls={calls} ring={needed} both={draw ? last : undefined} />
           </figure>
           {state.opponentBoard && (
             <figure>
               <figcaption>{them ? <bdi>{them.name}</bdi> : 'Their'}'s board</figcaption>
-              <Board
-                n={state.n}
-                board={state.opponentBoard}
-                calls={calls}
-                both={draw ? last : undefined}
-                theirs
-              />
+              <Board n={state.n} board={state.opponentBoard} calls={calls} both={draw ? last : undefined} theirs />
             </figure>
           )}
         </div>

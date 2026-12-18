@@ -11,6 +11,8 @@ import { MyGames } from './MyGames';
 import { PlayerPage } from './PlayerPage';
 import { RoomScreen, SoloScreen } from './RoomScreen';
 import { type Screen, addressOf, screenFor } from './screens';
+import { ChalkDust } from './themes/chalk';
+import { ThemePicker, ThemeTiles } from './ThemePicker';
 import { WhoAmI } from './WhoAmI';
 
 const CODEONI_URL = 'https://codeoni.com/projects/bingo';
@@ -29,24 +31,15 @@ export function App() {
 
   /** A room code, 'solo', or null for the first screen. */
   function open(next: string | null, name?: string) {
-    const target: Screen =
-      next === 'solo' ? { kind: 'solo' } : next ? { kind: 'room', code: next } : { kind: 'home' };
+    const target: Screen = next === 'solo' ? { kind: 'solo' } : next ? { kind: 'room', code: next } : { kind: 'home' };
     history.pushState(null, '', addressOf(target));
     setStartedAs(next && name ? { code: next, name } : null);
     setScreen(target);
   }
 
   return (
-    <div
-      className={
-        'page' +
-        (screen.kind === 'home'
-          ? ' wide'
-          : screen.kind === 'room' || screen.kind === 'solo'
-            ? ' playing'
-            : '')
-      }
-    >
+    <div className={'page' + (screen.kind === 'home' ? ' wide' : screen.kind === 'room' || screen.kind === 'solo' ? ' playing' : '')}>
+      <ChalkDust />
       <header className="top">
         <a
           className="logo"
@@ -57,44 +50,32 @@ export function App() {
           }}
         >
           <svg viewBox="0 0 32 32" aria-hidden="true">
-            <rect
-              x="1.5"
-              y="1.5"
-              width="29"
-              height="29"
-              rx="6"
-              fill="var(--card)"
-              stroke="var(--ink)"
-              strokeWidth="2"
-            />
-            <path
-              d="M8 8l6 6M14 8l-6 6M18 18l6 6M24 18l-6 6"
-              stroke="var(--mine)"
-              strokeWidth="3"
-            />
+            <rect x="1.5" y="1.5" width="29" height="29" rx="6" fill="var(--card)" stroke="var(--ink)" strokeWidth="2" />
+            <path d="M8 8l6 6M14 8l-6 6M18 18l6 6M24 18l-6 6" stroke="var(--mine)" strokeWidth="3" />
             <circle cx="21" cy="11" r="3.6" stroke="var(--theirs)" strokeWidth="3" />
             <circle cx="11" cy="21" r="3.6" stroke="var(--theirs)" strokeWidth="3" />
           </svg>
           Bingo
         </a>
-        <WhoAmI />
+        <div className="tools">
+          <WhoAmI />
+          <ThemePicker />
+        </div>
       </header>
       <main>
         {screen.kind === 'solo' ? (
           <SoloScreen onLeave={() => open(null)} onOpen={open} />
         ) : screen.kind === 'room' ? (
-          <RoomScreen
-            key={screen.code}
-            code={screen.code}
-            startedAs={startedAs?.code === screen.code ? startedAs.name : undefined}
-            onLeave={() => open(null)}
-          />
+          <RoomScreen key={screen.code} code={screen.code} startedAs={startedAs?.code === screen.code ? startedAs.name : undefined} onLeave={() => open(null)} />
         ) : screen.kind === 'me' ? (
           <MyGames />
         ) : screen.kind === 'player' ? (
           <PlayerPage key={screen.handle} handle={screen.handle} />
         ) : (
-          <Home onOpen={open} />
+          <>
+            <Home onOpen={open} />
+            <ThemeTiles />
+          </>
         )}
       </main>
       <footer className="bottom">

@@ -1,6 +1,6 @@
 // The word, with a letter crossed out for each line a player has.
 import type { CSSProperties } from 'react';
-import { paper as look } from './themes/paper';
+import { useDrawing } from './themes';
 
 interface Props {
   word: string;
@@ -20,26 +20,20 @@ interface Props {
 }
 
 export function Word({ word, crossed, theirs, label, live, from, delay = 0, step = 0.12 }: Props) {
+  const look = useDrawing();
   return (
-    <span
-      className={'word' + (theirs ? ' theirs' : '') + (live ? ' live' : '')}
-      role="img"
-      aria-label={label ?? word}
-    >
+    <span className={'word' + (theirs ? ' theirs' : '') + (live ? ' live' : '')} role="img" aria-label={label ?? word}>
       {[...word].map((letter, index) => (
         <svg
           key={index}
-          viewBox="4 0 52 80"
+          viewBox={look.room ?? '4 0 52 80'}
           aria-hidden="true"
           className={from !== undefined && index >= from && index < crossed ? 'fresh' : undefined}
-          style={
-            from !== undefined
-              ? ({ '--d': delay + Math.max(0, index - from) * step + 's' } as CSSProperties)
-              : undefined
-          }
+          style={from !== undefined ? ({ '--d': delay + Math.max(0, index - from) * step + 's' } as CSSProperties) : undefined}
         >
+          {look.under && index < crossed && look.strike(!theirs, index)}
           {look.letter(letter)}
-          {index < crossed && look.strike(!theirs, index)}
+          {!look.under && index < crossed && look.strike(!theirs, index)}
         </svg>
       ))}
     </span>

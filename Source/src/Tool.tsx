@@ -4,7 +4,7 @@
 //
 // Only transform and opacity move, and nothing here takes a click.
 import { type CSSProperties } from 'react';
-import { paper as look } from './themes/paper';
+import { useDrawing } from './themes';
 
 const PEN = 680;
 const DROP = 330;
@@ -70,6 +70,7 @@ export function flyInk(from: Element, to: Element, mine: boolean, delay: number)
 
 /** One pen for each player, waiting out of sight beside a board of n squares across. */
 export function Pens({ n }: { n: number }) {
+  const look = useDrawing();
   return (
     <>
       {[true, false].map((mine) => (
@@ -87,6 +88,7 @@ export function Pens({ n }: { n: number }) {
 
 /** A pen standing on its point, small, for a player's panel. */
 export function RestingPen({ mine }: { mine: boolean }) {
+  const look = useDrawing();
   return (
     <span className="rest" aria-hidden="true">
       <svg viewBox="0 0 1 1">{look.tool(mine)}</svg>
