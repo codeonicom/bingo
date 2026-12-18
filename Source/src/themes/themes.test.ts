@@ -2,22 +2,13 @@ import { expect, it } from 'vitest';
 import { THEMES, THEME_IDS } from '../look';
 import styles from '../styles.css?raw';
 import css from './themes.css?raw';
+import { readRules, readVariables } from './readCss';
 
 // The colours are read from themes.css itself, so what is tested is what is shown.
 type Palette = Record<string, string>;
 
 function rules(): { selector: string; values: Palette }[] {
-  return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
-    ([, selector, body]) => ({
-      selector: selector.replace(/\s+/g, ' ').trim(),
-      values: Object.fromEntries(
-        [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(([, name, value]) => [
-          name,
-          value.trim(),
-        ])
-      ),
-    })
-  );
+  return readRules(css).map(({ selector, body }) => ({ selector, values: readVariables(body) }));
 }
 
 /** Every variable of a theme in a mode, with the ones that refer to another resolved. */
@@ -153,14 +144,13 @@ const NO_TEXT = ['.turn.theirs .left', '.drip', '.drip.theirs'];
 
 function backgrounds() {
   const found: { selector: string; background: string; color: string | null }[] = [];
-  for (const [, selector, body] of styles
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const background = /(?:^|;)\s*background(?:-color)?:\s*var\((--[\w-]+)\)\s*(?:;|$)/.exec(body);
+  for (const { selector, body } of readRules(styles)) {
+    const background =
+      /(?:^|;)\s*background(?:-color)?\s*:\s*var\(\s*(--[\w-]+)\s*\)\s*(?:;|$)/.exec(body);
     if (!background || selector.includes('::')) continue;
-    const color = /(?:^|;)\s*color:\s*var\((--[\w-]+)\)/.exec(body);
+    const color = /(?:^|;)\s*color\s*:\s*var\(\s*(--[\w-]+)\s*\)/.exec(body);
     found.push({
-      selector: selector.replace(/\s+/g, ' ').trim(),
+      selector,
       background: background[1],
       color: color?.[1] ?? null,
     });
