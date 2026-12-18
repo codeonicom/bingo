@@ -1012,58 +1012,211 @@ path.drawn {
   display: grid;
   gap: 14px;
 }
-.games {
+.stats-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+@media (min-width: 900px) {
+  .stats-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+/* the filters above the games: choices that sit side by side and wrap when the screen is narrow */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 22px;
+}
+.filter {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.filter-label {
+  font-weight: 600;
+  font-size: 0.86rem;
+  color: var(--soft);
+}
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--corner);
+  background: var(--card);
+  color: var(--ink);
+  overflow: hidden;
+}
+.segmented button {
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  padding: 9px 14px;
+  border: 0;
+  border-right: 1.5px solid var(--edge);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.segmented button:last-child {
+  border-right: 0;
+}
+.segmented button[aria-pressed='true'] {
+  background: var(--mine);
+  color: var(--mine-ink);
+}
+.filters select {
+  font: inherit;
+  font-size: 0.92rem;
+  padding: 9px 12px;
+  max-width: 100%;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--corner);
+  background: var(--card);
+  color: var(--ink);
+}
+.link-button {
+  font: inherit;
+  font-size: 0.92rem;
+  padding: 9px 4px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.versus {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.versus a {
+  color: var(--ink);
+}
+
+/* the games as a grid of cards; one that is opened takes the whole row to show both boards */
+.game-grid {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 14px;
+  transition: opacity 0.15s;
 }
-.games li {
+.game-grid[aria-busy='true'] {
+  opacity: 0.5;
+}
+.game {
   background: var(--card);
+  color: var(--ink);
   border: 1.5px solid var(--edge);
   border-radius: 14px;
-  padding: 12px 14px;
   min-width: 0;
-}
-.games summary {
-  cursor: pointer;
-  display: grid;
-  gap: 2px;
   overflow-wrap: anywhere;
-  position: relative;
-  padding-right: 22px;
+  transition:
+    transform 0.15s,
+    border-color 0.15s;
 }
-.games summary::after {
-  content: '';
-  position: absolute;
-  right: 4px;
-  top: 0.55em;
-  width: 0.5em;
-  height: 0.5em;
-  border: solid var(--soft);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
+.game:hover {
+  transform: translateY(-2px);
+  border-color: var(--ink);
 }
-.games details[open] > summary::after {
-  transform: rotate(-135deg);
-  top: 0.8em;
+.game.open {
+  grid-column: 1 / -1;
+  transform: none;
 }
-.games .outcome {
+.game-main {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  padding: 14px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.game.open .game-main {
+  grid-template-columns: minmax(0, 15rem);
+}
+.game-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.when,
+.game-detail {
+  color: var(--soft);
+  font-size: 0.88rem;
+}
+.game-who {
   font-weight: 800;
 }
-.games .detail {
+.outcome {
+  font-weight: 800;
+  font-size: 0.86rem;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--soft) 14%, transparent);
+  color: var(--ink);
+}
+.outcome.win {
+  background: color-mix(in srgb, var(--mine) 16%, transparent);
+  color: var(--mine-text);
+}
+.outcome.loss {
+  background: color-mix(in srgb, var(--theirs) 16%, transparent);
+  color: var(--theirs-text);
+}
+.mini {
+  display: grid;
+  gap: 2px;
+  width: min(100%, 11rem);
+}
+.mini span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.62rem;
+  line-height: 1;
   color: var(--soft);
-  font-size: 0.9rem;
+  background: var(--well);
+  border-radius: 3px;
 }
-.games details[open] > summary {
-  margin-bottom: 12px;
+.mini span.on {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--mine) 35%, var(--card));
 }
-.games .profile-link {
-  margin-top: 8px;
+.mini.none span {
+  opacity: 0.5;
+}
+.game-more {
+  display: grid;
+  gap: 8px;
+  padding: 0 14px 14px;
+}
+.profile-link {
+  margin: 0;
   font-size: 0.92rem;
 }
-.games a,
+@media (prefers-reduced-motion: reduce) {
+  .game,
+  .game-grid {
+    transition: none;
+  }
+  .game:hover {
+    transform: none;
+  }
+}
+.game-more a,
 .status a,
 .notice a {
   color: var(--ink);

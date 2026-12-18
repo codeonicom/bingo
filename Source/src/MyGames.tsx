@@ -1,18 +1,20 @@
 // /me: the player's own stats and games. Only the player sees the list: the server answers it to
 // the ticket's owner alone. Opening this page never makes a guest; with no account there is nothing to show.
 import { useEffect, useRef, useState } from 'react';
-import type { GamesPage, HistoryGame, MeReply } from '../shared/history';
+import type { GamesFilter, HistoryGame, MeReply, SeatOutcome, TypeFilter } from '../shared/history';
 import { accountLink, accountsAddress, getTicket, isBanned } from './account';
 import {
   fetchGames,
   fetchMine,
   howItEnded,
   opponentLabel,
+  opponentOption,
   outcomeWord,
   whoIsSignedIn,
 } from './history';
 import { Link } from './Link';
 import { Board } from './Board';
+import { MiniBoard } from './MiniBoard';
 import { StatsBlocks } from './StatsBlocks';
 import { Themed } from './themes/Themed';
 import { useAccount } from './WhoAmI';
@@ -21,6 +23,19 @@ type Load =
   | { state: 'loading' }
   | { state: 'failed' }
   | { state: 'ready'; owner: string; me: MeReply; games: HistoryGame[]; next: number | null };
+
+const TYPES: [TypeFilter | undefined, string][] = [
+  [undefined, 'All'],
+  ['people', 'People'],
+  ['computer', 'Computer'],
+];
+const RESULTS: [SeatOutcome | undefined, string][] = [
+  [undefined, 'All'],
+  ['win', 'Won'],
+  ['loss', 'Lost'],
+  ['draw', 'Drawn'],
+  ['abandoned', 'Abandoned'],
+];
 
 const date = (ms: number) =>
   new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -58,31 +73,75 @@ function Boards({ game }: { game: HistoryGame }) {
 }
 
 function Game({ game }: { game: HistoryGame }) {
-  // The boards are drawn only once opened, so a long list stays light.
+  // The boards are drawn only once opened, so a long list stays light. An open card takes the whole row.
   const [open, setOpen] = useState(false);
   const { opponent } = game;
-  const label = <bdi>{opponentLabel(opponent)}</bdi>;
   return (
-    <li>
-      <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-        <summary>
-          <span className={'outcome ' + game.outcome}>{outcomeWord(game.outcome)}</span>{' '}
-          <span className="against">against {label}</span>
-          <span className="detail">
-            {date(game.finishedAt)} · {game.mode === 'computer' ? 'Computer' : 'Link game'} ·{' '}
-            {howItEnded(game.reason)} · {game.calls} calls
-          </span>
-        </summary>
-        {open && <Boards game={game} />}
-      </details>
-      {opponent.kind === 'full' && opponent.handle && (
-        <p className="profile-link">
-          <Link href={'/u/' + opponent.handle}>
-            See <bdi>@{opponent.handle}</bdi>
-          </Link>
-        </p>
+    <li className={'game' + (open ? ' open' : '')}>
+      <button
+        type="button"
+        className="game-main"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="game-top">
+          <span className={'outcome ' + game.outcome}>{outcomeWord(game.outcome)}</span>
+          <span className="when">{date(game.finishedAt)}</span>
+        </span>
+        <MiniBoard board={game.board} called={game.called} />
+        <span className="game-who">
+          vs <bdi>{opponentLabel(opponent)}</bdi>
+        </span>
+        <span className="game-detail">
+          {game.mode === 'computer' ? 'Computer' : 'Link game'} � {howItEnded(game.reason)} �{' '}
+          {game.calls} calls
+        </span>
+      </button>
+      {open && (
+        <div className="game-more">
+          <Boards game={game} />
+          {opponent.kind === 'full' && opponent.handle && (
+            <p className="profile-link">
+              <Link href={'/u/' + opponent.handle}>
+                See <bdi>@{opponent.handle}</bdi>
+              </Link>
+            </p>
+          )}
+        </div>
       )}
     </li>
+  );
+}
+
+function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onPick,
+}: {
+  label: string;
+  options: [T | undefined, string][];
+  value: T | undefined;
+  onPick: (value: T | undefined) => void;
+}) {
+  return (
+    <div className="filter" role="group" aria-label={label}>
+      <span className="filter-label" aria-hidden="true">
+        {label}
+      </span>
+      <div className="segmented">
+        {options.map(([option, text]) => (
+          <button
+            key={text}
+            type="button"
+            aria-pressed={option === value}
+            onClick={() => onPick(option)}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -90,6 +149,10 @@ export function MyGames() {
   const { known, looked } = useAccount();
   const [loaded, setLoad] = useState<Load>({ state: 'loading' });
   const [more, setMore] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const [filter, setFilter] = useState<GamesFilter>({});
+  const [refresh, setRefresh] = useState<'idle' | 'busy' | 'failed'>('idle');
+  // Counts the requests for page one, so that an answer to an older filter is dropped when a newer one was asked.
+  const request = useRef(0);
   const ticket = known && !isBanned(known) ? known.ticket : null;
   // A renewed ticket for the same player must not reload the list, so the load reads the latest ticket from here.
   const latest = useRef(ticket);
@@ -102,9 +165,12 @@ export function MyGames() {
 
   useEffect(() => {
     const ticket = latest.current;
+    request.current++;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the list must show loading at once when the player changes, and the effect runs only then
     setLoad({ state: 'loading' });
     setMore('idle');
+    setRefresh('idle');
+    setFilter({});
     if (!who || !ticket) return;
     let current = true;
     void Promise.all([fetchMine(ticket), fetchGames(ticket, null)]).then(([me, page]) => {
@@ -120,12 +186,36 @@ export function MyGames() {
     };
   }, [who]);
 
+  // A ticket lasts minutes; a long read may need a fresh one.
+  async function freshTicket(): Promise<string | null> {
+    const fresh = await getTicket(false);
+    return fresh && !isBanned(fresh) && fresh.ticket ? fresh.ticket : null;
+  }
+
+  async function refilter(next: GamesFilter) {
+    setFilter(next);
+    setMore('idle');
+    setRefresh('busy');
+    const stamp = ++request.current;
+    const ticket = await freshTicket();
+    const page = ticket ? await fetchGames(ticket, null, next) : null;
+    if (stamp !== request.current) return;
+    if (!page) return setRefresh('failed');
+    setLoad((was) =>
+      was.state === 'ready' && was.owner === who
+        ? { ...was, games: page.games, next: page.next }
+        : was
+    );
+    setRefresh('idle');
+  }
+
   async function showMore(before: number) {
     setMore('busy');
-    // A ticket lasts minutes; a long read may need a fresh one.
-    const fresh = await getTicket(false);
-    const page: GamesPage | null =
-      fresh && !isBanned(fresh) && fresh.ticket ? await fetchGames(fresh.ticket, before) : null;
+    const stamp = request.current;
+    const ticket = await freshTicket();
+    const page = ticket ? await fetchGames(ticket, before, filter) : null;
+    // The filters changed while this was loading: these games belong to the old ones.
+    if (stamp !== request.current) return;
     if (!page) return setMore('failed');
     setLoad((was) =>
       was.state === 'ready' && was.owner === who
@@ -165,6 +255,8 @@ export function MyGames() {
       </p>
     );
   } else {
+    const filtered = Boolean(filter.type || filter.result || filter.vs);
+    const rival = filter.vs ? load.me.opponents.find((o) => o.key === filter.vs) : undefined;
     body = (
       <>
         {known.account.kind === 'guest' && (
@@ -178,13 +270,89 @@ export function MyGames() {
             )}
           </p>
         )}
-        <StatsBlocks people={load.me.people} computer={load.me.computer} />
+        <div className="stats-pair">
+          <StatsBlocks people={load.me.people} computer={load.me.computer} />
+        </div>
         <section aria-labelledby="history-title" className="history">
           <h2 id="history-title">Your games</h2>
+          <form
+            className="filters"
+            role="search"
+            aria-label="Filter your games"
+            onSubmit={(event) => event.preventDefault()}
+          >
+            <Segmented
+              label="Game"
+              options={TYPES}
+              value={filter.type}
+              onPick={(type) => void refilter({ ...filter, type })}
+            />
+            <Segmented
+              label="Result"
+              options={RESULTS}
+              value={filter.result}
+              onPick={(result) => void refilter({ ...filter, result })}
+            />
+            {load.me.opponents.length > 0 && (
+              <label className="filter">
+                <span className="filter-label">Opponent</span>
+                <select
+                  value={filter.vs ?? ''}
+                  onChange={(event) =>
+                    void refilter({ ...filter, vs: event.target.value || undefined })
+                  }
+                >
+                  <option value="">Anyone</option>
+                  {load.me.opponents.map((o) => (
+                    <option key={o.key} value={o.key}>
+                      {opponentOption(o)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {filtered && (
+              <button type="button" className="link-button" onClick={() => void refilter({})}>
+                Clear filters
+              </button>
+            )}
+          </form>
+          {rival && (
+            <p className="versus">
+              You and <bdi>{rival.name ?? 'Player'}</bdi>: {rival.wins} won, {rival.losses} lost,{' '}
+              {rival.draws} drawn
+              {rival.handle && (
+                <>
+                  {' � '}
+                  <Link href={'/u/' + rival.handle}>
+                    See <bdi>@{rival.handle}</bdi>
+                  </Link>
+                </>
+              )}
+            </p>
+          )}
+          {refresh === 'failed' && (
+            <p className="problem" role="alert">
+              Could not apply the filters. Try again.
+            </p>
+          )}
           {load.games.length === 0 ? (
-            <p className="muted">Your games show up here once you have played one.</p>
+            refresh === 'busy' ? (
+              <p className="muted" role="status">
+                Loading�
+              </p>
+            ) : filtered ? (
+              <p className="muted">
+                No games match these filters.{' '}
+                <button type="button" className="link-button" onClick={() => void refilter({})}>
+                  Clear filters
+                </button>
+              </p>
+            ) : (
+              <p className="muted">Your games show up here once you have played one.</p>
+            )
           ) : (
-            <ol className="games">
+            <ol className="game-grid" aria-busy={refresh === 'busy'}>
               {load.games.map((game) => (
                 <Game key={game.id} game={game} />
               ))}
@@ -194,10 +362,10 @@ export function MyGames() {
             <div className="actions">
               <button
                 className="button"
-                disabled={more === 'busy'}
+                disabled={more === 'busy' || refresh === 'busy'}
                 onClick={() => void showMore(load.next!)}
               >
-                {more === 'busy' ? 'Loading…' : 'Show more'}
+                {more === 'busy' ? 'Loading�' : 'Show more'}
               </button>
               {more === 'failed' && (
                 <span className="problem" role="alert">
@@ -213,7 +381,14 @@ export function MyGames() {
 
   return (
     <div className="home">
-      <h1>My games</h1>
+      <header className="profile-head">
+        <h1>My games</h1>
+        {load.state === 'ready' && (
+          <p className="muted">
+            <bdi>{load.me.player.name}</bdi>
+          </p>
+        )}
+      </header>
       {body}
     </div>
   );
