@@ -4,6 +4,11 @@ import type { AccountKind, Fill, Result, Seat, TurnSeconds } from './game';
 import type { ReactionId } from './reactions';
 import type { Board } from './rules';
 
+/** The codes with which the room closes a socket, so the app can tell why it ended. */
+export const CLOSE_REPLACED = 4000; // the same player opened the game somewhere else
+export const CLOSE_FULL = 4001; // both seats are taken by other players
+export const CLOSE_EXPIRED = 4002; // the game was cleared away a day after its last move
+
 /** From the browser to the room. */
 export type ClientMessage =
   // ticket: a signed pass from passport.codeoni.com; the room checks it with a public key and, if it is good, seats the player by account.

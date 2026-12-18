@@ -20,6 +20,7 @@ import {
   join,
   moreTime,
   newGame,
+  otherSeat,
   pause,
   place,
   rematch,
@@ -30,8 +31,16 @@ import {
   statusFor,
   turnTimedOut,
 } from '../shared/game';
-import type { ClientMessage, RoomStatus, ServerMessage } from '../shared/messages';
+import {
+  CLOSE_EXPIRED,
+  CLOSE_FULL,
+  CLOSE_REPLACED,
+  type ClientMessage,
+  type RoomStatus,
+  type ServerMessage,
+} from '../shared/messages';
 import { isReaction } from '../shared/reactions';
+import { COUNTS_ADDRESS, LIVE_ADDRESS } from '../shared/site';
 import type { Env } from './index';
 import { writeRecord } from './records-db';
 import {
@@ -54,10 +63,6 @@ const WRITE_TIMEOUT_MS = 15_000;
 
 /** A ticket is about 300 characters; anything far longer is not one, and is not worth checking. */
 const MAX_TICKET_LENGTH = 2000;
-
-/** Where the live copy runs, and where it reports a finished game. A copy running anywhere else reports nothing. */
-const LIVE_ADDRESS = 'https://bingo.codeoni.com';
-const COUNTS_ADDRESS = 'https://codeoni.com/api/counts';
 
 /** The secret itself is never kept, only this fingerprint of it. */
 async function fingerprint(secret: string): Promise<string> {
@@ -185,7 +190,7 @@ export class Room extends DurableObject<Env> {
     message: Extract<ClientMessage, { type: 'nudge' | 'reaction' }>,
     now: number
   ): void {
-    const to: Seat = from === 0 ? 1 : 0;
+    const to = otherSeat(from);
     // Only an open socket: one that a newer connection has just replaced stays in the list for a moment while it closes.
     const target = this.ctx
       .getWebSockets()
@@ -280,12 +285,13 @@ export class Room extends DurableObject<Env> {
       );
       if (typeof seat === 'string') {
         this.send(socket, { type: 'error', message: seat });
-        socket.close(4001, 'full');
+        socket.close(CLOSE_FULL, 'full');
         return;
       }
       // One connection per seat: a newer tab takes over from an older one.
       for (const other of this.ctx.getWebSockets())
-        if (other !== socket && this.seatOf(other) === seat) other.close(4000, 'replaced');
+        if (other !== socket && this.seatOf(other) === seat)
+          other.close(CLOSE_REPLACED, 'replaced');
       socket.serializeAttachment({ seat });
       problem = null;
     } else {
@@ -357,7 +363,7 @@ export class Room extends DurableObject<Env> {
         await this.flushIfDue(saved);
       }
       if (mayDelete(saved, Date.now())) {
-        for (const socket of this.ctx.getWebSockets()) socket.close(4002, 'expired');
+        for (const socket of this.ctx.getWebSockets()) socket.close(CLOSE_EXPIRED, 'expired');
         await this.ctx.storage.deleteAll();
         this.saved = null;
         return;

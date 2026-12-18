@@ -1,8 +1,10 @@
 // What a chat app shows for an invite link. It opens the link to build a preview, so the
 // page it gets must say what an invite is and nothing about the game or its players.
+import { LIVE_ADDRESS } from '../shared/site';
+
 const TITLE = "You've been invited to a game of Bingo";
 const TEXT = 'Open the link to take your seat. Free, and no sign-up needed.';
-const PICTURE = 'https://bingo.codeoni.com/invite.png';
+const PICTURE = LIVE_ADDRESS + '/invite.png';
 const PICTURE_ALT =
   "Two bingo boards, one line crossed out on each, and the words You're invited to Bingo.";
 

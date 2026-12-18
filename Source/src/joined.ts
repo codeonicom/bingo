@@ -1,4 +1,5 @@
 // When to tell a player that the other one has arrived.
+import { otherSeat } from '../shared/game';
 import type { RoomState } from '../shared/messages';
 
 /**
@@ -8,7 +9,7 @@ import type { RoomState } from '../shared/messages';
  */
 export function otherJoined(before: RoomState | null, after: RoomState): boolean {
   if (!before || before.code !== after.code || before.you !== after.you) return false;
-  const other = after.you === 0 ? 1 : 0;
+  const other = otherSeat(after.you);
   return before.players[other] === null && after.players[other] !== null;
 }
 

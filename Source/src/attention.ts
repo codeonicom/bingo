@@ -1,7 +1,7 @@
 // How the game catches a player's attention when it is their turn: when to make a sound, when to remind,
 // what the tab says and what a screen reader hears. The rules are plain functions; useAttention puts them to work.
 import { useEffect, useRef, useState } from 'react';
-import { nudgeAt, onFirstMoveClock } from '../shared/game';
+import { nudgeAt, onFirstMoveClock, otherSeat } from '../shared/game';
 import type { RoomState } from '../shared/messages';
 import { gameStarted, otherJoined } from './joined';
 import { heard, type NudgeEvent, type ReactionEvent, reactionLine } from './signals';
@@ -69,7 +69,7 @@ export function announcement(
   solo = false,
   leftMs?: number
 ): string {
-  const them = state.players[state.you === 0 ? 1 : 0]?.name ?? 'The other player';
+  const them = state.players[otherSeat(state.you)]?.name ?? 'The other player';
   if (state.phase === 'finished' && state.result) {
     const { winner, reason } = state.result;
     const loser = winner === state.you ? them : 'You';
@@ -209,7 +209,7 @@ export function useAttention(
     // The latest event wins.
     if (document.hidden) {
       document.title = arrived
-        ? state.players[state.you === 0 ? 1 : 0]!.name + ' joined - Bingo'
+        ? state.players[otherSeat(state.you)]!.name + ' joined - Bingo'
         : started
           ? 'Your game has started - Bingo'
           : titleFor(state, nudgedRef.current === turnKey(state));

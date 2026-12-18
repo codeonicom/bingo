@@ -149,7 +149,8 @@ function cleanName(name: unknown, seat: Seat): string {
   return text || 'Player ' + (seat + 1);
 }
 
-function otherSeat(seat: Seat): Seat {
+/** The seat that is not this one. */
+export function otherSeat(seat: Seat): Seat {
   return seat === 0 ? 1 : 0;
 }
 
@@ -257,7 +258,7 @@ export function join(
       player.account = account;
       player.name = cleanName(name, seat as Seat);
     }
-    if (game.players[seat === 0 ? 1 : 0]?.key !== key) player.key = key;
+    if (game.players[otherSeat(seat as Seat)]?.key !== key) player.key = key;
     return seat as Seat;
   };
   // Rule 1, another device: an account sits in its own seat from any browser. The stored

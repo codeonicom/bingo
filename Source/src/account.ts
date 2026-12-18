@@ -7,6 +7,7 @@
 
 import { NAME_MAX_LENGTH } from '../shared/game';
 import type { ClientMessage } from '../shared/messages';
+import { LIVE_HOST } from '../shared/site';
 
 export interface TicketAccount {
   id: string;
@@ -71,7 +72,7 @@ const SPARE = 60_000;
 
 // The game page and the accounts address must share a host name, or the browser does not send the cookie.
 export function accountsAddress(host: string): string | null {
-  if (host === 'bingo.codeoni.com') return 'https://passport.codeoni.com';
+  if (host === LIVE_HOST) return 'https://passport.codeoni.com';
   if (host === 'localhost') return 'http://localhost:8789';
   if (host === '127.0.0.1') return 'http://127.0.0.1:8789';
   return null;

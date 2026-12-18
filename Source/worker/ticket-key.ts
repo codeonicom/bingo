@@ -1,6 +1,5 @@
+import { LOCAL_HOSTS } from './origins';
 import { DEV_TICKET_KEY_X } from './ticket-verify';
-
-const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
 // The development key's private half is public, so anyone could forge tickets with it.
 // Its public half is therefore trusted only on a local run; anywhere else it counts as "no key",
@@ -24,5 +23,5 @@ export function ticketKeyFor(
   } catch {
     return undefined;
   }
-  return LOCAL_HOSTS.includes(host) ? key : undefined;
+  return LOCAL_HOSTS.has(host) ? key : undefined;
 }

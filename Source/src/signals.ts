@@ -1,6 +1,6 @@
 // What the other player sends without moving: a nudge and a reaction. These are the plain decisions about
 // them (the room checks the limits; these only say what to show); Reactions.tsx and attention.ts put them to work.
-import { nudgeAt, onFirstMoveClock, type Seat } from '../shared/game';
+import { nudgeAt, onFirstMoveClock, otherSeat, type Seat } from '../shared/game';
 import type { ReactionId } from '../shared/reactions';
 import { REACTIONS } from '../shared/reactions';
 import type { RoomState } from '../shared/messages';
@@ -63,7 +63,7 @@ export function heard(from: Seat, you: Seat, muted: boolean): boolean {
 
 /** Reactions can be sent while the other player is in the seat and connected, in any phase from placing to the result. */
 export function canReact(state: RoomState): boolean {
-  return state.phase !== 'waiting' && !!state.players[state.you === 0 ? 1 : 0]?.connected;
+  return state.phase !== 'waiting' && !!state.players[otherSeat(state.you)]?.connected;
 }
 
 /** The words of a reaction for a screen reader, "Bob: Tick tock...". */

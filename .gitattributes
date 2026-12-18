@@ -1,0 +1,4 @@
+* text=auto eol=lf
+
+# Binary files are never converted.
+*.png binary
