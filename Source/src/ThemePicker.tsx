@@ -70,17 +70,39 @@ function Choices() {
   );
 }
 
+/**
+ * Closes the dialog because the game needs the board now (it is the player's turn, or the other player nudged them), and
+ * puts focus on the turn bar, where a player who has lost their place goes, and not back on the button.
+ */
+export function closePicker(): void {
+  const box = document.querySelector<HTMLDialogElement>('dialog.picker');
+  if (!box?.open) return;
+  box.dataset.left = 'for the game';
+  box.close();
+}
+
 /** The button for the header. The dialog is a real one: focus stays inside, Escape closes it and focus comes back to the button. */
 export function ThemePicker() {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  // Whether the press that ends in a click on the backdrop began there too: a drag that ends there, out of a card, must not close it.
+  const pressedOnBackdrop = useRef(false);
 
   useEffect(() => {
     const box = dialog.current;
     if (!open || !box || box.open) return;
     box.showModal();
     box.querySelector<HTMLElement>('input[name="look-theme"]:checked')?.focus();
+  }, [open]);
+
+  // The page behind does not scroll while the dialog is open, and gets back exactly what it had.
+  useEffect(() => {
+    if (!open) return;
+    const { style } = document.documentElement;
+    const before = { value: style.getPropertyValue('overflow'), priority: style.getPropertyPriority('overflow') };
+    style.setProperty('overflow', 'hidden');
+    return () => style.setProperty('overflow', before.value, before.priority);
   }, [open]);
 
   return (
@@ -97,11 +119,16 @@ export function ThemePicker() {
           ref={dialog}
           className="picker"
           aria-labelledby="picker-title"
-          onClose={() => {
+          onClose={(event) => {
             setOpen(false);
-            button.current?.focus();
+            if (event.currentTarget.dataset.left) document.querySelector<HTMLElement>('.turn')?.focus({ preventScroll: true });
+            else button.current?.focus();
           }}
-          onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()}
+          onPointerDown={(event) => (pressedOnBackdrop.current = event.target === event.currentTarget)}
+          onClick={(event) => {
+            if (event.target === event.currentTarget && pressedOnBackdrop.current) event.currentTarget.close();
+            pressedOnBackdrop.current = false;
+          }}
         >
           <div className="picker-body">
             <div className="picker-head">
