@@ -48,6 +48,7 @@ export function RoomScreen({
     if (!account && !name) return <AskName onDone={setName} />;
     joinedAs.current = account ? account.name : name;
   }
+  // eslint-disable-next-line react-hooks/refs -- the name joined with is remembered in a ref on purpose so a later name change does not move the player to another game
   return <Online code={code} name={joinedAs.current} onLeave={onLeave} />;
 }
 

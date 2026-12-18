@@ -152,6 +152,7 @@ export function Match({
   useEffect(() => {
     if (!news || reducedMotion()) return;
     return drawCall(root.current!, state, news);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the call animation must start only when a new call arrives (news); depending on state would restart it on every state change
   }, [news]);
 
   // A nudge shakes the board once.

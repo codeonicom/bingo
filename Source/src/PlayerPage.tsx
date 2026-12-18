@@ -20,6 +20,7 @@ export function PlayerPage({ handle }: { handle: string }) {
   const ticket = known && !isBanned(known) ? known.ticket : null;
   // A renewed ticket for the same viewer must not reload the page, so the load reads the latest ticket from here.
   const latest = useRef(ticket);
+  // eslint-disable-next-line react-hooks/refs -- the latest ticket is kept in a ref on purpose so a renewed ticket does not reload the page
   latest.current = ticket;
   const who = whoIsSignedIn(known);
 
@@ -27,6 +28,7 @@ export function PlayerPage({ handle }: { handle: string }) {
     // Wait for the first look at who is viewing, so head-to-head is not missed.
     if (!looked) return;
     let current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the page must show loading at once when the handle changes, and the effect runs only then
     setLoad({ state: 'loading' });
     void fetchProfile(handle, latest.current).then((found) => {
       if (current)

@@ -29,6 +29,7 @@ export function Controls({ state, solo, mute, theirName, send }: ControlsProps) 
   // Before both have made a first move, giving up calls the game off instead (shared/game.ts).
   const callsOff = solo ? !state.calledBy.includes(state.you) : !state.started;
   // The question changes meaning when the game starts, so one that is open then goes away.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- the open question is closed when the game starts (callsOff changes), because it means something else then
   useEffect(() => setAsking(false), [callsOff]);
   function close() {
     setAsking(false);
