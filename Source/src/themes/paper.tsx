@@ -4,9 +4,11 @@
 //
 // A theme is this small set of drawing functions. Board and Word call them and do the rest.
 import type { CSSProperties, ReactNode } from 'react';
+import type { SeatOutcome } from '../../shared/history';
+import type { Drawing } from './index';
 
 /** A steady "random" amount between -0.5 and 0.5, so a stroke wobbles the same way every time it is drawn. */
-function wobble(seed: number, turn: number): number {
+export function wobble(seed: number, turn: number): number {
   const x = Math.sin(seed * 127.1 + turn * 311.7) * 43758.5453;
   return x - Math.floor(x) - 0.5;
 }
@@ -20,9 +22,14 @@ export function stroke(x1: number, y1: number, x2: number, y2: number, seed: num
   return `M${x1 + wobble(seed, 3) * 3} ${y1 + wobble(seed, 4) * 3} Q${middleX} ${middleY} ${x2 + wobble(seed, 5) * 3} ${y2 + wobble(seed, 6) * 3}`;
 }
 
-/** A smooth line through the points. */
-function smooth(points: number[][]): string {
+/** A smooth line through the points, or round them again to the first when it is closed. */
+export function smooth(points: number[][], closed = false): string {
   const middle = (a: number[], b: number[]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  if (closed) {
+    let path = `M${middle(points[points.length - 1], points[0]).map(tenth)}`;
+    points.forEach((point, index) => (path += `Q${point.map(tenth)} ${middle(point, points[(index + 1) % points.length]).map(tenth)}`));
+    return path + 'Z';
+  }
   let path = `M${points[0].map(tenth)}`;
   for (let index = 1; index < points.length - 1; index++) path += `Q${points[index].map(tenth)} ${middle(points[index], points[index + 1]).map(tenth)}`;
   return path;
@@ -39,9 +46,11 @@ export function loop(x: number, y: number, size: number, seed: number, turns = 1
   return smooth(points);
 }
 
-const shape = (d: string, fill: string) => <path d={d} fill={fill} stroke="var(--ink)" strokeWidth="3" />;
+export const shape = (d: string, fill: string) => <path d={d} fill={fill} stroke="var(--ink)" strokeWidth="3" />;
 
-export const paper = {
+export const paper: Drawing = {
+  names: { mine: 'cross', theirs: 'loop' },
+
   /** The pencil rules of a board that is n squares across. */
   grid(n: number): ReactNode {
     const size = n * 100;
@@ -80,6 +89,19 @@ export const paper = {
       const [x, y] = [Math.cos(angle), Math.sin(angle)];
       return <path key={index} pathLength={1} className={mine ? 'mine' : 'theirs'} style={{ '--d': 0.5 + index * 0.012 + 's' } as CSSProperties} d={stroke(x * 26, y * 26, x * reach, y * reach, index + seed * 12, 8)} />;
     });
+  },
+
+  /** A game in the row of the last ten: a cross for a win, a loop for a loss, both for a draw. */
+  tally(outcome: SeatOutcome, index: number, left: number): ReactNode {
+    const cross = (
+      <path className="mine" strokeWidth={outcome === 'win' ? 4 : 3} d={outcome === 'win' ? stroke(left + 6, 5, left + 25, 25, index + 1) + stroke(left + 25, 5, left + 6, 25, index + 60) : stroke(left + 10, 9, left + 22, 21, index + 1, 3) + stroke(left + 22, 9, left + 10, 21, index + 60, 3)} />
+    );
+    return (
+      <>
+        {outcome !== 'win' && <path className="theirs" strokeWidth="3.5" d={loop(left + 16, 15, 11, index + 3)} />}
+        {outcome !== 'loss' && cross}
+      </>
+    );
   },
 
   /** The stroke through a finished line. */

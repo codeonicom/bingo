@@ -19,6 +19,7 @@ import { type Challenge, Result } from './Result';
 import { canReact, nudgeButton, type NudgeEvent, type ReactionEvent } from './signals';
 import { setSoundOn, soundOn } from './sound';
 import { startRoom } from './startRoom';
+import { closePicker } from './ThemePicker';
 import { Pens, RestingPen, flyInk, movePen, reducedMotion } from './Tool';
 import { type Connection, useRoom } from './useRoom';
 import { useSoloRoom } from './useSoloRoom';
@@ -107,6 +108,10 @@ function Room({ room, code, onLeave, challenge }: { room: ReturnType<typeof useR
   const mute: Mute = { muted, toggle: () => (setMuted(code, !muted), setMutedState(!muted)) };
   // No turn sound against the computer: it answers in a second, so it would chirp all game.
   const attention = useAttention(state, clockAhead, { turnSound: !challenge, solo: !!challenge, connection, nudge, reaction: reactions[other], muted });
+  // A turn starting, or a nudge, closes the theme dialog, which would keep the board out of reach.
+  useEffect(() => {
+    if (attention.ping || attention.shake) closePicker();
+  }, [attention.ping, attention.shake]);
   // The reaction by each player's name; kept here, which stays through the game. One from a muted player is not shown.
   const mine = useBubble(reactions[you]);
   const theirs = useBubble(reactions[other]);

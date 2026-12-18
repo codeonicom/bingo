@@ -1,0 +1,198 @@
+/* THE THEMES. Each theme sets the same variables; styles.css draws everything from them, so a theme is only these lists
+   and the few rules at the end for what it draws itself. The page takes the player's choice from data-theme and data-mode
+   on <html> (look.ts), and the picker's samples carry the same two attributes on a box of their own. So a theme is only
+   ever written as variables on the element that has its attributes (the nearest one wins), never as a rule for what is
+   inside it, or it would reach into the samples of the other themes.
+
+   The colours are at least AA for the text and numbers they hold (themes.test.ts works the pairs out from this file).
+
+     --paper, --card, --well   the page, the sheet and panels, and the sunken parts
+     --ink, --soft             text, and quieter text
+     --edge                    borders
+     --mine, --theirs          marks and fills; --mine-text and --theirs-text are the same colours made fit for words,
+                               --mine-ink is the text on a --mine fill
+     --num-called              a number that has been called
+     --focus                   the ring round what the keyboard is on
+     --rule                    the lines of a board
+     --display, --weight       the lettering of headings, numbers and the word, and --letter the width of a letter of it, in em
+     --round, --corner         the shape of panels and buttons
+     --sheet-*, --show-*       the sheet a board is on, and on the home page
+     --tape, --holes           trimmings of the sheet: tape on the home page, punched holes at the edge of a ticket
+     --texture                 a filter for what is drawn on a board (a dusty edge for chalk)
+     --halo, --num-scale       the numbers on a board, and --shrink (0 or 1) whether they get smaller on boards wider than 5; --lit is how strongly the other player's newest call is lit
+     --h1-size, --main-size    the headline, and the main button; --desk-art is the page behind everything */
+
+/* Paper, light. Also what the page is before anything has chosen. */
+:root,
+[data-theme="paper"] {
+  --paper: #f4f1ea;
+  --card: #ffffff;
+  --well: #e9e4d8;
+  --ink: #1b1b2f;
+  --soft: #5d5c70;
+  --edge: #d9d4c7;
+  --mine: #ff5a36; /* the player's own marks */
+  --mine-ink: #1b1b2f;
+  --mine-text: #b23010; /* the same colours darkened for words, which need more contrast than marks */
+  --theirs: #2a9d8f; /* the other player's */
+  --theirs-text: #11665c;
+  --num-called: #55546a;
+  --focus: var(--theirs-text);
+  --rule: var(--soft);
+  --rule-opacity: 0.6;
+  --display: "Patrick Hand", "Comic Sans MS", cursive;
+  --weight: 400;
+  --letter: 0.87;
+  --round: 14px 5px 16px 6px / 6px 15px 5px 14px;
+  --corner: 12px;
+  --card-corner: 16px;
+  --sheet-bg: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --sheet-border: solid var(--edge);
+  --sheet-width: 1.5px;
+  --sheet-radius: 16px;
+  --sheet-shadow: none;
+  --show-width: 0;
+  --show-radius: 3px;
+  --show-shadow: 0 1px 0 #0002, 0 10px 24px -10px #0006;
+  --tape: block;
+  --holes: none;
+  --texture: none;
+  --halo: 0 0 0.14em var(--card), 0 0 0.14em var(--card);
+  --lit: 0.3;
+  --num-scale: 1;
+  --shrink: 0;
+  --h1-size: clamp(2.15rem, 5vw, 5.8rem);
+  --main-size: clamp(1.65rem, 1.7vw, 2.2rem);
+  --desk-art: none;
+  color-scheme: light;
+}
+
+/* Paper, dark */
+[data-theme="paper"][data-mode="dark"] {
+  --paper: #14141f;
+  --card: #1f1f30;
+  --ink: #f1eee6;
+  --soft: #a9a7bb;
+  --edge: #37364d;
+  --well: #2a2940;
+  --mine-text: #ff8468;
+  --theirs-text: #5accbd;
+  --num-called: #c6c4d6;
+  --lit: 0.26;
+  color-scheme: dark;
+}
+
+/* Chalkboard: slate in a wooden frame. Dark only. */
+[data-theme="chalk"] {
+  --paper: #18211e;
+  --card: #25352f;
+  --well: #304239;
+  --ink: #f2f4ea;
+  --soft: #b9c6bc;
+  --edge: #42564d;
+  --mine: #ff9468;
+  --mine-ink: #1b1b1f;
+  --mine-text: #ffb092;
+  --theirs: #74dccb;
+  --theirs-text: #8be3d4;
+  --num-called: #cbd6cd;
+  --focus: var(--theirs-text);
+  --rule: #8ea397;
+  --rule-opacity: 0.7;
+  --display: "Chalkboard SE", "Segoe Print", "Patrick Hand", cursive;
+  --weight: 400;
+  --letter: 0.87;
+  --round: 8px;
+  --corner: 8px;
+  --card-corner: 10px;
+  --sheet-bg: radial-gradient(60% 22% at 30% 24%, #ffffff14, #fff0), radial-gradient(50% 18% at 74% 62%, #ffffff12, #fff0), radial-gradient(38% 14% at 22% 84%, #ffffff10, #fff0), var(--card);
+  --sheet-border: solid #7c5434;
+  --sheet-width: 8px 8px 12px;
+  --sheet-radius: 4px;
+  --sheet-shadow: inset 0 0 0 2px #0005, 0 10px 24px -10px #000a;
+  --show-width: 6px 6px 9px;
+  --show-radius: 4px;
+  --show-shadow: inset 0 0 0 2px #0005, 0 10px 24px -10px #000a;
+  --tape: none;
+  --holes: none;
+  --texture: url(#chalk);
+  --halo: 0 0 0.1em var(--card), 0 0 0.14em var(--card), 0 0 0.14em var(--card), 0 0 0.26em var(--card);
+  --lit: 0.24;
+  --num-scale: 1;
+  --shrink: 1;
+  --h1-size: clamp(1.9rem, 4.2vw, 4.9rem);
+  --main-size: clamp(1.45rem, 1.7vw, 2.2rem);
+  --desk-art: none;
+  color-scheme: dark;
+}
+
+/* Bingo hall: a printed ticket on a green hall carpet. Light only. */
+[data-theme="hall"] {
+  --paper: #bfdccb;
+  --card: #ffefae;
+  --well: #dcebe1;
+  --ink: #17171c;
+  --soft: #35413b;
+  --edge: #7fa892;
+  --mine: #f0521f;
+  --mine-ink: #17171c;
+  --mine-text: #8a2408;
+  --theirs: #27968a;
+  --theirs-text: #064f47;
+  --num-called: #17171c;
+  --focus: var(--theirs-text);
+  --rule: var(--ink);
+  --rule-opacity: 1;
+  --display: Rockwell, "Rockwell Nova", "Roboto Slab", "Noto Serif", Georgia, serif;
+  --weight: 700;
+  --letter: 1;
+  --round: 4px;
+  --corner: 4px;
+  --card-corner: 6px;
+  --sheet-bg: var(--card);
+  --sheet-border: solid transparent;
+  --sheet-width: 0;
+  --sheet-radius: 2px;
+  --sheet-shadow: 0 1px 0 #0002;
+  --show-width: 0;
+  --show-radius: 2px;
+  --show-shadow: 0 1px 0 #0002, 0 10px 24px -10px #0006;
+  --tape: none;
+  --holes: block;
+  --texture: none;
+  --halo: none;
+  --lit: 0.3;
+  --num-scale: 0.86;
+  --shrink: 0;
+  --h1-size: clamp(1.9rem, 4.2vw, 4.9rem);
+  --main-size: clamp(1.35rem, 1.7vw, 2.2rem);
+  --desk-art: radial-gradient(#ffffff3d 1.2px, #fff0 1.6px) 0 0 / 14px 14px;
+  color-scheme: light;
+}
+
+/* What each theme draws on a board has classes of its own, so these rules reach nothing else. */
+
+/* Chalk: dust falls from the stick, and only while a line is being laid down and motion is allowed. */
+.marks .dust { opacity: 0; fill: var(--c); stroke: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .strike.drawn .dust { animation: dust 0.7s ease-in var(--d) backwards; }
+}
+@keyframes dust { 0% { opacity: 0.8; } 100% { opacity: 0; transform: translateY(46px); } }
+.marks .glyph, .word .glyph { stroke: var(--ink); }
+
+/* Hall: blots are filled, not drawn, so they pop into place. */
+svg .mine { --c: var(--mine); }
+svg .theirs { --c: var(--theirs); }
+.word { --c: var(--mine); }
+.word.theirs { --c: var(--theirs); }
+.blot, .burst .pop { fill: var(--c); stroke: none; }
+.marks .edge { stroke: var(--ink); }
+.word .cross.blot { fill: var(--c); stroke: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .drawn .pop { transform-box: fill-box; transform-origin: center; animation: pop 0.2s cubic-bezier(0.2, 1.5, 0.5, 1) 0.14s backwards; }
+  .drawn .pop.later { animation-delay: 0.19s; }
+  .burst path.pop { stroke-dasharray: none; stroke-dashoffset: 0; transform-box: fill-box; transform-origin: center; animation: pop 0.2s cubic-bezier(0.2, 1.5, 0.5, 1) calc(var(--b) + var(--d)) backwards; }
+  .word.live .cross.blot { stroke-dasharray: none; stroke-dashoffset: 0; transform-box: fill-box; transform-origin: center; animation: pop 0.2s cubic-bezier(0.2, 1.5, 0.5, 1) 0.7s backwards; }
+  .word .fresh .cross.blot { stroke-dasharray: none; stroke-dashoffset: 0; transform-box: fill-box; transform-origin: center; animation: pop 0.2s cubic-bezier(0.2, 1.5, 0.5, 1) var(--d, 0s) backwards; }
+}
+@keyframes pop { from { opacity: 0; transform: scale(0.3); } }

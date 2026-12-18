@@ -20,7 +20,7 @@ browser B ──WebSocket──┘
 - **The Room** (`Source/worker/room.ts`) is a Durable Object. Cloudflare creates one for each room code and sends every request for that code to the same one, wherever the players are.
 - **The game** (`Source/shared/game.ts` and `rules.ts`) is plain data and functions. The Room calls them; so do the tests.
 - **The database** is a D1 database named `bingo` (`Source/migrations/0001_history.sql`). It holds the record of each finished game; the Room writes to it, and the history routes and the `Games` calls read and change it. Previews have none, and keep nothing.
-- **The app** (`Source/src/`) draws what the Room tells it, and the player's own pages from the history routes.
+- **The app** (`Source/src/`) draws what the Room tells it, and the player's own pages from the history routes. What it is drawn on (a theme, and light or dark) is the player's own choice, kept in their browser as `bingo-look` (`look.ts`) and put on the page as `data-theme` and `data-mode`; the colours are in `themes/themes.css` and the drawing of boards, pens and the word in one file for each theme in `themes/`. It never goes to the Room.
 
 ## One game, step by step
 

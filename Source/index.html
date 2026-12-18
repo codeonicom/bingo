@@ -16,6 +16,24 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <title>Bingo</title>
+    <script>
+      // The player's theme and mode (src/look.ts), set before the first paint so the page never flashes the wrong one.
+      (function () {
+        var themes = ['paper', 'chalk', 'hall'], theme = 'paper', mode = 'device';
+        try {
+          var saved = JSON.parse(localStorage.getItem('bingo-look'));
+          if (saved && themes.indexOf(saved.theme) >= 0) theme = saved.theme;
+          if (saved && (saved.mode === 'light' || saved.mode === 'dark')) mode = saved.mode;
+        } catch (e) {}
+        if (theme === 'chalk') mode = 'dark';
+        else if (theme === 'hall') mode = 'light';
+        else if (mode === 'device') {
+          try { mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch (e) { mode = 'light'; }
+        }
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.mode = mode;
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

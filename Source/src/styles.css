@@ -1,40 +1,9 @@
-/* The whole look of the app. Colours and sizes are variables at the top; the
-   dark colours apply when the device asks for a dark theme. */
-:root {
-  --paper: #f4f1ea;
-  --card: #ffffff;
-  --ink: #1b1b2f;
-  --soft: #5d5c70;
-  --edge: #d9d4c7;
-  --mine: #ff5a36; /* the player's own marks */
-  --mine-ink: #1b1b2f;
-  --mine-text: #b23010; /* the same colours darkened for words, which need more contrast than marks */
-  --theirs: #2a9d8f; /* the other player's */
-  --theirs-text: #11665c;
-  --num-called: #55546a;
-  --display: "Patrick Hand", "Comic Sans MS", cursive;
-  --well: #e9e4d8;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #14141f;
-    --card: #1f1f30;
-    --ink: #f1eee6;
-    --soft: #a9a7bb;
-    --edge: #37364d;
-    --well: #2a2940;
-    --mine-text: #ff8468;
-    --theirs-text: #5accbd;
-    --num-called: #c6c4d6;
-    color-scheme: dark;
-  }
-}
-
+/* The whole look of the app. Colours, fonts and shapes are variables, which each theme sets (themes/themes.css),
+   so this file says how things are laid out and not what they are made of. */
 *, *::before, *::after { box-sizing: border-box; }
 body {
   margin: 0;
-  background: var(--paper);
+  background: var(--desk-art), var(--paper);
   color: var(--ink);
   font: 400 1.0625rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -42,13 +11,20 @@ h1, h2, p, figure, fieldset { margin: 0; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 h1 { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.05; letter-spacing: -0.03em; }
 h2 { font-size: 1.3rem; line-height: 1.2; }
-:focus-visible { outline: 3px solid var(--theirs); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .page { min-height: 100dvh; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; padding: 0 18px; }
 main { flex: 1; padding: 8px 0 32px; }
-.top { padding: 18px 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.logo { flex: none; display: flex; gap: 10px; align-items: center; font: 400 1.7rem/1 var(--display); color: inherit; text-decoration: none; }
+.top { padding: 18px 0 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.logo { flex: none; display: flex; gap: 10px; align-items: center; font: var(--weight) 1.7rem/1 var(--display); color: inherit; text-decoration: none; }
 .logo svg { width: 30px; height: 30px; fill: none; stroke-linecap: round; }
+/* The header is the logo, then the theme button, then who is playing. The button stays beside the logo, and who is playing goes
+   under them, on a line of its own, only when it cannot have the room it needs beside them (a phone). The button is taller than
+   the logo, and must not make the header taller than it was. */
+.tools { display: contents; }
+.tools .icon { order: 1; margin: -3px 0 -3px auto; }
+.who-am-i { order: 2; max-width: 100%; }
+@media (pointer: coarse) { .tools .icon { margin-block: -7px; } }
 .who-am-i { display: flex; gap: 6px; align-items: baseline; min-width: 0; font-size: 0.9rem; color: var(--soft); white-space: nowrap; }
 .who-am-i a { color: var(--soft); }
 .who-am-i .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -72,7 +48,7 @@ main { flex: 1; padding: 8px 0 32px; }
 .turn bdi, .button bdi, figcaption bdi { display: inline-block; max-width: calc(100% - 3.6em); overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
 .turn bdi, .button bdi { max-width: 8em; }
 
-.card { display: grid; gap: 14px; padding: 20px; background: var(--card); border: 1.5px solid var(--edge); border-radius: 16px; }
+.card { display: grid; gap: 14px; padding: 20px; background: var(--card); border: 1.5px solid var(--edge); border-radius: var(--card-corner); }
 .card.narrow { width: min(100%, 524px); margin: 24px auto 0; }
 fieldset { border: 0; padding: 0; display: grid; gap: 6px; }
 legend { padding: 0; margin-bottom: 4px; font-weight: 600; font-size: 0.92rem; }
@@ -81,10 +57,11 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 
 .field { display: grid; gap: 6px; }
 .field span { font-weight: 600; font-size: 0.92rem; }
+.field input::placeholder { color: var(--soft); opacity: 1; }
 .field input { font: inherit; padding: 12px 14px; border: 1.5px solid var(--edge); border-radius: 12px; background: var(--card); color: var(--ink); width: 100%; }
 .code-input, .code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; letter-spacing: 0.12em; }
 
-.button { font: inherit; font-weight: 600; line-height: 1; padding: 14px 18px; border: 1.5px solid var(--ink); border-radius: 12px; background: transparent; color: var(--ink); cursor: pointer; }
+.button { font: inherit; font-weight: 600; line-height: 1; padding: 14px 18px; border: 1.5px solid var(--ink); border-radius: var(--corner); background: transparent; color: var(--ink); cursor: pointer; }
 .button.primary { background: var(--mine); border-color: var(--mine); color: var(--mine-ink); }
 .button:disabled { opacity: 0.5; cursor: default; }
 .button:not(:disabled):active { transform: translateY(1px); }
@@ -95,7 +72,7 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 
 /* the two players, each with the word, a letter crossed out per line and their pen, which lifts when it is their turn */
 .scores { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.score { --c: var(--mine); position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 2px 6px; align-items: center; padding: 8px 10px; background: var(--paper); border: 2px dashed var(--edge); border-radius: 14px 5px 16px 6px / 6px 15px 5px 14px; min-width: 0; }
+.score { --c: var(--mine); position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 2px 6px; align-items: center; padding: 8px 10px; background: var(--paper); border: 2px dashed var(--edge); border-radius: var(--round); min-width: 0; }
 .score.theirs { --c: var(--theirs); }
 .score.empty { grid-template-columns: minmax(0, 1fr); color: var(--soft); align-content: center; font-size: 0.92rem; }
 .score.active { background: var(--card); border: 2px solid var(--c); box-shadow: 0 0 0 3px var(--c); }
@@ -107,22 +84,22 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 .who bdi { overflow: hidden; text-overflow: ellipsis; }
 /* the word: a letter each, with a pen stroke through every one that is crossed out */
 .score { container-type: inline-size; }
-.score .word { --lw: min(1.25rem, calc((100cqw - 38px) / (var(--len, 5) * 0.93))); }
+.score .word { --lw: min(1.25rem, calc((100cqw - 38px) / (var(--len, 5) * (var(--letter) + 0.06)))); }
 .word { --lw: 1.45rem; display: inline-flex; gap: 0.06em; font-size: var(--lw); vertical-align: middle; }
-.word svg { width: 0.87em; height: 1.34em; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.word text { fill: var(--ink); stroke: none; font: 400 74px/1 var(--display); text-anchor: middle; }
+.word svg { width: calc(var(--letter) * 1em); height: 1.34em; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.word text { fill: var(--ink); stroke: none; font: var(--weight) 74px/1 var(--display); text-anchor: middle; }
 .word .cross { stroke: var(--mine); stroke-width: 10; }
 .word.theirs .cross { stroke: var(--theirs); stroke-width: 6; }
 .word.live .cross { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 0.16s ease-out 0.7s forwards; }
 .word .fresh .cross { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 0.16s ease-out var(--d, 0s) forwards; }
 
 /* the turn bar keeps one height through a game, so the board never jumps: a solid bar for your turn, an outlined one for theirs */
-.turn { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; height: 5.8rem; padding: 8px 16px 14px; border: 2px dashed var(--edge); border-radius: 14px 5px 16px 6px / 6px 15px 5px 14px; background: var(--well); overflow: hidden; overflow-wrap: anywhere; }
+.turn { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; height: 5.8rem; padding: 8px 16px 14px; border: 2px dashed var(--edge); border-radius: var(--round); background: var(--well); overflow: hidden; overflow-wrap: anywhere; }
 .turn:focus { outline: none; }
-.turn:focus-visible { outline: 3px solid var(--theirs); outline-offset: 2px; }
+.turn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .turn.mine { background: var(--mine); color: var(--mine-ink); border: 2px solid var(--mine-ink); }
 .turn.theirs { background: var(--card); color: var(--theirs-text); border-color: var(--theirs); }
-.turn .head { display: block; font: 400 1.9rem/1.1 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.turn .head { display: block; font: var(--weight) 1.9rem/1.1 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .turn .head.small { font: 700 1.05rem/1.25rem system-ui, sans-serif; white-space: normal; }
 .turn .head bdi { max-width: 5.5em; vertical-align: bottom; }
 .turn.mine .head { animation: step-in 0.22s cubic-bezier(0.2, 1.4, 0.5, 1); }
@@ -184,17 +161,19 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 /* after a game: side by side, unless that makes a square smaller than 30px */
 .boards.fit { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--n) * 30px)), 1fr)); }
 .boards figcaption { font-size: 1rem; color: var(--pencil); line-height: 28px; }
-.boards .sq { font-size: 8.4cqw; }
+.boards .sq { font-size: calc(8.4cqw * var(--num-scale) * var(--fit)); }
 
 /* THE PAPER STYLE: the game as if played with two pens on a sheet of paper.
    The sheet takes the colours of the theme, light or dark, with a paper grain. */
 .sheet {
   --pencil: var(--soft);
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px 16px 20px;
-  color: var(--ink); font-family: "Patrick Hand", "Comic Sans MS", cursive;
-  background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  border: 1.5px solid var(--edge); border-radius: 16px;
+  color: var(--ink); font-family: var(--display);
+  background: var(--sheet-bg);
+  border: var(--sheet-border); border-width: var(--sheet-width); border-radius: var(--sheet-radius); box-shadow: var(--sheet-shadow);
 }
+/* the punched holes at the edge of a ticket, for the themes that have them */
+.sheet::after { content: ""; display: var(--holes); position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle 5px at 0 10px, var(--paper) 98%, #0000) left top / 10px 20px repeat-y, radial-gradient(circle 5px at 100% 10px, var(--paper) 98%, #0000) right top / 10px 20px repeat-y; }
 
 /* the numbers called so far, in order */
 .calls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; line-height: 28px; }
@@ -211,8 +190,8 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 @keyframes written { from { opacity: 0; transform: translateY(3px) scale(1.25); } }
 
 /* the board: numbers as buttons, with everything hand-drawn laid over them */
-.grid { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); container-type: inline-size; }
-.sq { position: relative; z-index: 1; aspect-ratio: 1; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 9.6cqw; line-height: 1; transition: color 0.12s, background-color 0.1s; text-shadow: 0 0 0.14em var(--card), 0 0 0.14em var(--card); }
+.grid { --fit: calc(1 - var(--shrink) * (1 - min(1, 5 / var(--n)))); position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); container-type: inline-size; }
+.sq { position: relative; z-index: 1; aspect-ratio: 1; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-weight: var(--weight); font-size: calc(9.6cqw * var(--num-scale) * var(--fit)); line-height: 1; transition: color 0.12s, background-color 0.1s; text-shadow: var(--halo); }
 .sq.called { color: var(--num-called); }
 /* a square that cannot be called now is aria-disabled on the game board, so it keeps the place */
 .grid.open .sq:not(:disabled):not([aria-disabled="true"]) { cursor: pointer; }
@@ -221,13 +200,14 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 .sq:focus-visible { outline: 2px dashed var(--ink); outline-offset: -6px; }
 
 .marks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke-linecap: round; }
-.pencil { stroke: var(--pencil); stroke-width: 1.6; opacity: 0.6; }
+.pencil { stroke: var(--rule); stroke-width: 1.6; opacity: var(--rule-opacity); }
+.tex { filter: var(--texture); }
 .pen { stroke-width: 5.5; opacity: 0.9; }
 .pen.theirs { stroke-width: 4.6; }
 .strike { stroke-width: 8; opacity: 0.9; }
 .marks .mine { stroke: var(--mine); }
 .marks .theirs { stroke: var(--theirs); }
-.latest { fill: #ffd84a; opacity: 0.3; stroke: none; animation: appear 0.18s ease-out; }
+.latest { fill: #ffd84a; opacity: var(--lit); stroke: none; animation: appear 0.18s ease-out; }
 
 /* The newest marks are drawn at about the pace of a quick hand: a tenth of a
    second for each stroke of a cross with a short lift of the pen between
@@ -266,7 +246,7 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 .landing { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px clamp(24px, 4vw, 80px); }
 .side { display: contents; }
 .landing .resume { order: 0; } .landing .head { order: 1; } .landing .stage { order: 2; } .landing .go { order: 3; } .landing .steps, .landing .tally { order: 4; }
-.landing h1 { font: 400 clamp(2.15rem, 5vw, 5.8rem)/1.06 var(--display); letter-spacing: 0; text-wrap: balance; }
+.landing h1 { font: var(--weight) var(--h1-size)/1.06 var(--display); letter-spacing: 0; text-wrap: balance; }
 .landing h1 .word { --lw: 0.72em; margin: -0.1em 0.06em 0; }
 .head { display: grid; gap: 14px; }
 .lead { display: none; color: var(--soft); font-size: clamp(1.02rem, 1.2vw, 1.35rem); max-width: 34em; }
@@ -274,23 +254,23 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 .go > *, .start { max-width: 100%; min-width: 0; }
 .start { display: grid; gap: 14px; justify-items: start; }
 .start .name { display: flex; align-items: baseline; gap: 8px; width: min(100%, 25rem); }
-.start .name input { flex: 1; min-width: 0; border: 0; border-bottom: 2px solid var(--ink); background: none; color: var(--ink); font: 400 1.5rem/1.2 var(--display); padding: 4px 4px 2px; border-radius: 0; }
+.start .name input { flex: 1; width: 0; min-width: 0; border: 0; border-bottom: 2px solid var(--ink); background: none; color: var(--ink); font: var(--weight) 1.5rem/1.2 var(--display); padding: 4px 4px 2px; border-radius: 0; }
 .start .name input::placeholder, .join .code::placeholder { color: var(--soft); opacity: 1; }
 .main-row { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
 .main-row span { color: var(--soft); }
 .near { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .join { display: flex; }
 .join .code { letter-spacing: 0.04em; width: 8.6em; min-height: 48px; border: 2px solid var(--ink); border-right: 0; background: var(--card); color: var(--ink); padding: 6px 12px; font-size: inherit; border-radius: 0; }
-.landing .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 20px; border-width: 2px; border-radius: 14px 5px 16px 6px / 6px 15px 5px 14px; background: var(--card); transition: transform 0.12s; }
+.landing .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 20px; border-width: 2px; border-radius: var(--round); background: var(--card); transition: transform 0.12s; }
 .landing .button:not(:disabled):hover { transform: translateY(-2px); }
-.landing .button.main { background: var(--mine); border-color: var(--mine-ink); font: 400 clamp(1.65rem, 1.7vw, 2.2rem)/1.1 var(--display); min-height: 62px; padding: 8px 30px; box-shadow: 3px 4px 0 var(--ink); }
+.landing .button.main { background: var(--mine); border-color: var(--mine-ink); color: var(--mine-ink); font: var(--weight) var(--main-size)/1.1 var(--display); min-height: 62px; padding: 8px 30px; box-shadow: 3px 4px 0 var(--ink); }
 .landing .join .button { border-radius: 0; }
 .set summary { cursor: pointer; padding: 8px 0; color: var(--soft); }
 .set summary b { color: var(--ink); font-weight: 650; }
 .set .inner { display: flex; flex-wrap: wrap; gap: 14px 34px; padding: 10px 0 6px; }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; color: var(--soft); counter-reset: step; }
 .steps li { counter-increment: step; display: flex; gap: 10px; }
-.steps li::before { content: counter(step); font: 400 1.35rem/1.1 var(--display); color: var(--mine-text); min-width: 0.7em; }
+.steps li::before { content: counter(step); font: var(--weight) 1.35rem/1.1 var(--display); color: var(--mine-text); min-width: 0.7em; }
 .tally { display: grid; gap: 6px; width: min(100%, 25rem); }
 .tally svg { width: 100%; height: auto; overflow: visible; fill: none; stroke-linecap: round; }
 .tally .mine { stroke: var(--mine); }
@@ -299,13 +279,13 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 
 .stage { max-width: 600px; width: 100%; justify-self: center; }
 .show { position: relative; aspect-ratio: 1.36; width: 100%; max-width: 760px; margin: 0 auto; }
-.show .sheet { position: absolute; cursor: pointer; padding: 3%; gap: 0; border: 0; border-radius: 3px; box-shadow: 0 1px 0 #0002, 0 10px 24px -10px #0006; }
-.show .sheet::before { content: ""; position: absolute; left: 50%; top: -11px; width: 84px; height: 24px; margin-left: -42px; background: #e8c96a; opacity: 0.75; transform: rotate(-2deg); clip-path: polygon(0 0, 3% 20%, 0 40%, 3% 60%, 0 80%, 3% 100%, 97% 100%, 100% 80%, 97% 60%, 100% 40%, 97% 20%, 100% 0); }
+.show .sheet { position: absolute; cursor: pointer; padding: 3%; gap: 0; border-width: var(--show-width); border-radius: var(--show-radius); box-shadow: var(--show-shadow); }
+.show .sheet::before { content: ""; display: var(--tape); position: absolute; left: 50%; top: -11px; width: 84px; height: 24px; margin-left: -42px; background: #e8c96a; opacity: 0.75; transform: rotate(-2deg); clip-path: polygon(0 0, 3% 20%, 0 40%, 3% 60%, 0 80%, 3% 100%, 97% 100%, 100% 80%, 97% 60%, 100% 40%, 97% 20%, 100% 0); }
 .show .front { width: 59%; left: 0; bottom: 0; transform: rotate(-3deg); z-index: 2; }
 .show .back { width: 48%; right: 1%; top: 2%; transform: rotate(4.5deg); }
-.show .sheet > p { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 400 clamp(0.95rem, 1.5vw, 1.5rem)/1.2 var(--display); margin-bottom: 4px; white-space: nowrap; }
+.show .sheet > p { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: var(--weight) clamp(0.95rem, 1.5vw, 1.5rem)/1.2 var(--display); margin-bottom: 4px; white-space: nowrap; }
 .show .sheet .word { --lw: clamp(13px, 1.5vw, 23px); }
-.show .sq { font-size: 11.5cqw; }
+.show .sq { font-size: calc(11.5cqw * var(--num-scale) * var(--fit)); }
 .mine-name { color: var(--mine-text); } .theirs-name { color: var(--theirs-text); }
 .ink-board .drawn path { animation-delay: 0.14s; }
 .ink-board .drawn path.second { animation-delay: 0.27s; }
@@ -318,8 +298,8 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 @keyframes leave-back { to { transform: translate(40%, -20%) rotate(22deg); opacity: 0; } }
 @keyframes arrive { from { transform: translateY(26%) rotate(6deg); opacity: 0; } }
 @keyframes arrive-back { from { transform: translateY(26%) rotate(-5deg); opacity: 0; } }
-.caption { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font: 400 clamp(1.1rem, 1.5vw, 1.55rem)/1.2 var(--display); min-height: 2.5em; }
-.icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 1.5px solid var(--soft); border-radius: 14px 5px 16px 6px / 6px 15px 5px 14px; background: var(--card); color: var(--ink); cursor: pointer; }
+.caption { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font: var(--weight) clamp(1.1rem, 1.5vw, 1.55rem)/1.2 var(--display); min-height: 2.5em; }
+.icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 1.5px solid var(--soft); border-radius: var(--round); background: var(--card); color: var(--ink); cursor: pointer; }
 .icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (pointer: coarse) { .icon { width: 44px; height: 44px; } }
 
@@ -348,10 +328,10 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 /* THE END OF A GAME */
 .result { position: relative; z-index: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: center; text-align: center; padding: 12px 0 4px; overflow-wrap: anywhere; }
 .result.won { padding-top: 88px; }
-.result h2 { font: 400 clamp(2.6rem, 9vw, 4.4rem)/1.05 var(--display); }
+.result h2 { font: var(--weight) clamp(2.6rem, 9vw, 4.4rem)/1.05 var(--display); }
 .result p { font-size: 1.12rem; max-width: 32em; }
 .result .actions { justify-content: center; margin-top: 6px; }
-.big .word { --lw: min(72px, calc(86vw / (var(--len) * 0.93))); margin-top: 16px; }
+.big .word { --lw: min(72px, calc(86vw / (var(--len) * (var(--letter) + 0.06)))); margin-top: 16px; }
 .burst { position: absolute; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); overflow: visible; pointer-events: none; fill: none; stroke-linecap: round; z-index: -1; scale: 0.72; }
 .burst path { stroke-width: 7; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 0.2s ease-out calc(var(--b) + var(--d)) forwards; }
 .burst .mine { stroke: var(--mine); } .burst .theirs { stroke: var(--theirs); }
@@ -366,7 +346,7 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 .same-row .same { width: clamp(150px, 20vw, 330px); padding: 8px; }
 .same .marks { position: static; display: block; width: 100%; height: auto; }
 .same .theirs.drawn path { animation-delay: 0.5s; }
-.marks text.deciding { fill: var(--ink); stroke: none; font: 400 64px/1 var(--display); text-anchor: middle; dominant-baseline: central; }
+.marks text.deciding { fill: var(--ink); stroke: none; font: var(--weight) 64px/1 var(--display); text-anchor: middle; dominant-baseline: central; }
 .from-left { animation: from-left 0.3s cubic-bezier(0.3, 0, 0.4, 1.2) backwards; } .from-right { animation: from-right 0.3s cubic-bezier(0.3, 0, 0.4, 1.2) backwards; }
 @keyframes from-left { from { transform: translateX(-60px); opacity: 0; } } @keyframes from-right { from { transform: translateX(60px); opacity: 0; } }
 
@@ -388,7 +368,7 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
 .room .tray .react:not([aria-disabled="true"]):hover { background: var(--well); }
 .room .tray .react[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 
-.room .score .bubble, .room .result .bubble, .afloat .bubble { position: absolute; z-index: 5; width: max-content; max-width: 100%; padding: 5px 10px; background: var(--card); color: var(--ink); border: 2px solid var(--c, var(--ink)); border-radius: 14px 5px 16px 6px / 6px 15px 5px 14px; font: 600 0.9rem/1.2 system-ui, sans-serif; text-align: left; overflow-wrap: anywhere; pointer-events: none; animation: bubble-in 0.16s ease-out; }
+.room .score .bubble, .room .result .bubble, .afloat .bubble { position: absolute; z-index: 5; width: max-content; max-width: 100%; padding: 5px 10px; background: var(--card); color: var(--ink); border: 2px solid var(--c, var(--ink)); border-radius: var(--round); font: 600 0.9rem/1.2 system-ui, sans-serif; text-align: left; overflow-wrap: anywhere; pointer-events: none; animation: bubble-in 0.16s ease-out; }
 .room .score .bubble { left: 0; bottom: calc(100% + 8px); }
 .room .score.theirs .bubble { left: auto; right: 0; text-align: right; }
 .room .score .bubble::after { content: ""; position: absolute; top: 100%; left: 16px; border: 7px solid transparent; border-top-color: var(--c); }
@@ -407,6 +387,39 @@ input[type="radio"] { accent-color: var(--mine); width: 1.1rem; height: 1.1rem; 
   .room .score .bubble, .room .result .bubble { display: none; }
 }
 @keyframes bubble-in { from { opacity: 0; transform: translateY(4px) scale(0.96); } }
+
+/* THE THEME PICKER AND THE ROW OF TILES: a small board in each theme's own colours, drawn inside a box that carries that theme's
+   data-theme and data-mode, so it takes its colours and shapes from the theme and not from the page. */
+.sample { display: block; width: 100%; padding: 8px; background: var(--desk-art), var(--paper); color: var(--ink); border: 2px solid var(--edge); border-radius: 10px; }
+.sample .sheet { display: block; padding: 6px; }
+.picker { width: min(960px, 94vw); max-height: 88dvh; padding: 0; border: 2px solid var(--ink); border-radius: var(--card-corner); background: var(--paper); color: var(--ink); }
+.picker::backdrop { background: #000a; }
+.picker-body { display: grid; gap: 14px; padding: 0 18px 18px; }
+.picker-head { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 0 8px; background: var(--paper); }
+.picker h2 { font: var(--weight) 1.7rem/1.15 var(--display); }
+.picker .modes { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.picker .modes label { min-height: 44px; }
+.picker .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 14px; }
+.theme-card { position: relative; display: grid; grid-template-columns: minmax(104px, 40%) minmax(0, 1fr); gap: 14px; align-items: center; padding: 14px; background: var(--card); border: 2px solid var(--edge); border-radius: var(--corner); cursor: pointer; }
+.theme-card input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.theme-card.chosen { border-color: var(--ink); box-shadow: 0 0 0 3px var(--ink); }
+.theme-card:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 5px; }
+.theme-card b { display: block; font: var(--weight) 1.4rem/1.1 var(--display); }
+.theme-card > span > span { display: block; margin: 5px 0; font-size: 0.93rem; line-height: 1.35; }
+.theme-card small { color: var(--soft); font-size: 0.86rem; }
+.themes { display: grid; gap: 12px; margin-top: 8px; padding-top: 16px; border-top: 2px solid var(--edge); }
+.themes h2 { font: var(--weight) 1.5rem/1.1 var(--display); }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; max-width: 640px; }
+.theme-tile { display: grid; gap: 8px; justify-items: center; min-width: 0; padding: 6px; border: 2px solid transparent; border-radius: var(--corner); background: none; color: var(--ink); font: inherit; font-weight: 600; font-size: 0.95rem; cursor: pointer; }
+.theme-tile .sample { max-width: 190px; }
+/* the chosen tile has a border as well as the line under its name, so it does not rest on the colour of one line */
+.theme-tile[aria-pressed="true"] { border-color: var(--ink); }
+.theme-tile[aria-pressed="true"] > span:last-child { text-decoration-line: underline; text-decoration-thickness: 3px; text-decoration-color: var(--mine); text-underline-offset: 4px; }
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .theme-tile { transition: transform 0.15s; }
+  .theme-tile:hover { transform: translateY(-4px) rotate(-1deg); }
+}
+@media (max-width: 600px) { .theme-card { grid-template-columns: 104px minmax(0, 1fr); gap: 12px; padding: 12px 10px; } .picker-body { padding: 0 12px 12px; } .picker h2 { font-size: 1.3rem; } }
 
 @media (prefers-reduced-motion: reduce) {
   .drawn path, path.drawn, .word.live .cross, .word .fresh .cross, .burst path { animation: none; stroke-dashoffset: 0; }
