@@ -59,7 +59,16 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
   }
 
   const codeLooksRight = /^[a-z0-9]{6}$/i.test(code.trim());
-  const chosen = (fill === 'random' ? 'shuffled boards' : 'your own numbers') + ', ' + (starts === 'random' ? 'random start' : starts === 'creator' ? 'you go first' : 'your friend goes first') + ', ' + turnLength(turnSeconds);
+  const chosen =
+    (fill === 'random' ? 'shuffled boards' : 'your own numbers') +
+    ', ' +
+    (starts === 'random'
+      ? 'random start'
+      : starts === 'creator'
+        ? 'you go first'
+        : 'your friend goes first') +
+    ', ' +
+    turnLength(turnSeconds);
 
   return (
     <div className="landing">
@@ -68,21 +77,35 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
 
         <div className="head">
           <h1>
-            First to cross out <Word word={DEMO_WORD} crossed={example.you} live={!example.still} /> wins.
+            First to cross out <Word word={DEMO_WORD} crossed={example.you} live={!example.still} />{' '}
+            wins.
           </h1>
-          <p className="lead">A game for two, played live. Take turns calling numbers. Every line you finish crosses out a letter.</p>
+          <p className="lead">
+            A game for two, played live. Take turns calling numbers. Every line you finish crosses
+            out a letter.
+          </p>
         </div>
 
         <div className="go">
           <form className="start" onSubmit={start}>
             {signedIn ? (
               <p className="muted">
-                Playing as <strong><bdi>{signedIn.name}</bdi></strong>
+                Playing as{' '}
+                <strong>
+                  <bdi>{signedIn.name}</bdi>
+                </strong>
               </p>
             ) : (
               <label className="name">
                 <span>Your name</span>
-                <input value={name} onChange={(event) => setName(event.target.value)} onKeyDown={keepEnter} maxLength={NAME_MAX_LENGTH} placeholder="Sign here" autoComplete="nickname" />
+                <input
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  onKeyDown={keepEnter}
+                  maxLength={NAME_MAX_LENGTH}
+                  placeholder="Sign here"
+                  autoComplete="nickname"
+                />
               </label>
             )}
             <div className="main-row">
@@ -106,7 +129,17 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
               <label className="sr" htmlFor="code">
                 Game code
               </label>
-              <input id="code" className="code" value={code} onChange={(event) => setCode(event.target.value)} maxLength={6} placeholder="Got a code?" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+              <input
+                id="code"
+                className="code"
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                maxLength={6}
+                placeholder="Got a code?"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+              />
               <button className="button" disabled={!codeLooksRight}>
                 Join
               </button>
@@ -121,36 +154,86 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
               <fieldset>
                 <legend>Your boards</legend>
                 <label>
-                  <input type="radio" name="fill" checked={fill === 'random'} onChange={() => setFill('random')} /> Shuffled for you
+                  <input
+                    type="radio"
+                    name="fill"
+                    checked={fill === 'random'}
+                    onChange={() => setFill('random')}
+                  />{' '}
+                  Shuffled for you
                 </label>
                 <label>
-                  <input type="radio" name="fill" checked={fill === 'manual'} onChange={() => setFill('manual')} /> Each player places their own numbers
+                  <input
+                    type="radio"
+                    name="fill"
+                    checked={fill === 'manual'}
+                    onChange={() => setFill('manual')}
+                  />{' '}
+                  Each player places their own numbers
                 </label>
               </fieldset>
               <fieldset>
                 <legend>Who goes first</legend>
                 <label>
-                  <input type="radio" name="starts" checked={starts === 'random'} onChange={() => setStarts('random')} /> Picked at random
+                  <input
+                    type="radio"
+                    name="starts"
+                    checked={starts === 'random'}
+                    onChange={() => setStarts('random')}
+                  />{' '}
+                  Picked at random
                 </label>
                 <label>
-                  <input type="radio" name="starts" checked={starts === 'creator'} onChange={() => setStarts('creator')} /> Me
+                  <input
+                    type="radio"
+                    name="starts"
+                    checked={starts === 'creator'}
+                    onChange={() => setStarts('creator')}
+                  />{' '}
+                  Me
                 </label>
                 <label>
-                  <input type="radio" name="starts" checked={starts === 'opponent'} onChange={() => setStarts('opponent')} /> My friend
+                  <input
+                    type="radio"
+                    name="starts"
+                    checked={starts === 'opponent'}
+                    onChange={() => setStarts('opponent')}
+                  />{' '}
+                  My friend
                 </label>
               </fieldset>
               <fieldset>
                 <legend>Time for each turn</legend>
                 <label>
-                  <input type="radio" name="turn" checked={turnSeconds === 30} onChange={() => setTurnSeconds(30)} /> 30 seconds
+                  <input
+                    type="radio"
+                    name="turn"
+                    checked={turnSeconds === 30}
+                    onChange={() => setTurnSeconds(30)}
+                  />{' '}
+                  30 seconds
                 </label>
                 <label>
-                  <input type="radio" name="turn" checked={turnSeconds === 60} onChange={() => setTurnSeconds(60)} /> 1 minute
+                  <input
+                    type="radio"
+                    name="turn"
+                    checked={turnSeconds === 60}
+                    onChange={() => setTurnSeconds(60)}
+                  />{' '}
+                  1 minute
                 </label>
                 <label>
-                  <input type="radio" name="turn" checked={turnSeconds === 0} onChange={() => setTurnSeconds(0)} /> No limit
+                  <input
+                    type="radio"
+                    name="turn"
+                    checked={turnSeconds === 0}
+                    onChange={() => setTurnSeconds(0)}
+                  />{' '}
+                  No limit
                 </label>
-                {turnSeconds === 0 && <p className="muted">The game closes after a day without a move.</p>}
+                {turnSeconds === 0 && (
+                  <p className="muted">The game closes after a day without a move.</p>
+                )}
               </fieldset>
             </div>
           </details>

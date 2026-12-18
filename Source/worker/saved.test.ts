@@ -1,9 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { join, newGame } from '../shared/game';
 import type { GameRecord } from './record';
-import { DAY, keepRecord, mayDelete, newSaved, nextAlarmAt, queueRecord, readSaved, recordFailed, recordWritten, RETRY_FIRST_MS, RETRY_MAX_MS, type Saved } from './saved';
+import {
+  DAY,
+  keepRecord,
+  mayDelete,
+  newSaved,
+  nextAlarmAt,
+  queueRecord,
+  readSaved,
+  recordFailed,
+  recordWritten,
+  RETRY_FIRST_MS,
+  RETRY_MAX_MS,
+  type Saved,
+} from './saved';
 
-const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'random', turnSeconds: 30 });
+const game = newGame('abc234', {
+  word: 'BINGO',
+  fill: 'random',
+  starts: 'random',
+  turnSeconds: 30,
+});
 
 describe('saved room', () => {
   it('gives a new room a random id', () => {
@@ -25,7 +43,14 @@ describe('saved room', () => {
     expect(read.saved.game).toEqual(game);
   });
 
-  const at = (overrides: Partial<Saved> = {}): Saved => ({ ...newSaved(newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'random', turnSeconds: 30 }), 'https://bingo.codeoni.com', 0), ...overrides });
+  const at = (overrides: Partial<Saved> = {}): Saved => ({
+    ...newSaved(
+      newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'random', turnSeconds: 30 }),
+      'https://bingo.codeoni.com',
+      0
+    ),
+    ...overrides,
+  });
   const rec = (id: string) => ({ id }) as GameRecord;
   it('wakes for the turn, a retry or the clean-up, whichever is first', () => {
     expect(nextAlarmAt(at())).toBe(DAY);
@@ -101,7 +126,10 @@ describe('saved room', () => {
     queueRecord(s, { id: 'a', reason: 'abandoned', finishedAt: 1 } as GameRecord);
     queueRecord(s, rec('b'));
     queueRecord(s, { id: 'a', reason: 'win', finishedAt: 2 } as GameRecord);
-    expect(s.pending!.map((r) => [r.id, r.reason])).toEqual([['a', 'win'], ['b', undefined]]);
+    expect(s.pending!.map((r) => [r.id, r.reason])).toEqual([
+      ['a', 'win'],
+      ['b', undefined],
+    ]);
     queueRecord(s, { id: 'a', reason: 'abandoned', finishedAt: 3 } as GameRecord);
     expect(s.pending![0]).toMatchObject({ reason: 'win', finishedAt: 2 }); // giving up never replaces a finished game
   });

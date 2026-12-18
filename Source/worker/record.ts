@@ -54,7 +54,7 @@ export function gameRecord(game: Game, uid: string, now: number): GameRecord | n
     account: player.account ?? null,
     name: player.name,
     outcome: outcomeOf(seat),
-    board: player.board ? [...player.board] : null
+    board: player.board ? [...player.board] : null,
   });
 
   return {
@@ -67,6 +67,6 @@ export function gameRecord(game: Game, uid: string, now: number): GameRecord | n
     reason,
     winnerSeat,
     called: [...game.called],
-    seats: [seatRecord(first, 0), seatRecord(second, 1)]
+    seats: [seatRecord(first, 0), seatRecord(second, 1)],
   };
 }

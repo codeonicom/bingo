@@ -32,10 +32,18 @@ export function PlaceBoard({ n, onDone }: { n: number; onDone: (board: Board) =>
 
   return (
     <div className="place">
-      <p className="status">{full ? 'Your board is full.' : 'Tap a square to place ' + next + '.'}</p>
+      <p className="status">
+        {full ? 'Your board is full.' : 'Tap a square to place ' + next + '.'}
+      </p>
       <div className="board open" style={{ '--n': n } as CSSProperties}>
         {cells.map((value, position) => (
-          <button key={position} className={'cell' + (value ? '' : ' blank')} disabled={Boolean(value) || full} onClick={() => put(position)} aria-label={value ? String(value) : 'Empty square'}>
+          <button
+            key={position}
+            className={'cell' + (value ? '' : ' blank')}
+            disabled={Boolean(value) || full}
+            onClick={() => put(position)}
+            aria-label={value ? String(value) : 'Empty square'}
+          >
             {value || ''}
           </button>
         ))}

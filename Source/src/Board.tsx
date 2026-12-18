@@ -45,7 +45,19 @@ interface Props {
   pointerOnly?: boolean;
 }
 
-export function Board({ n, board, calls, onCall, fresh, latest, ring, both, theirs, live, pointerOnly }: Props) {
+export function Board({
+  n,
+  board,
+  calls,
+  onCall,
+  fresh,
+  latest,
+  ring,
+  both,
+  theirs,
+  live,
+  pointerOnly,
+}: Props) {
   const size = n * 100;
   const called = calls.map((call) => call.number);
   const isCalled = new Set(called);
@@ -57,7 +69,9 @@ export function Board({ n, board, calls, onCall, fresh, latest, ring, both, thei
   const grid = useRef<HTMLDivElement>(null);
 
   function arrow(event: KeyboardEvent<HTMLDivElement>) {
-    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[
+      event.key
+    ];
     if (!live || !step || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     const x = Math.min(n - 1, Math.max(0, (at % n) + step[0]));
@@ -67,7 +81,12 @@ export function Board({ n, board, calls, onCall, fresh, latest, ring, both, thei
   }
 
   return (
-    <div className={'grid' + (onCall ? ' open' : '')} style={{ '--n': n } as CSSProperties} ref={grid} onKeyDown={arrow}>
+    <div
+      className={'grid' + (onCall ? ' open' : '')}
+      style={{ '--n': n } as CSSProperties}
+      ref={grid}
+      onKeyDown={arrow}
+    >
       {board.map((number, position) => {
         const marked = isCalled.has(number);
         const closed = marked || !onCall;
@@ -89,7 +108,15 @@ export function Board({ n, board, calls, onCall, fresh, latest, ring, both, thei
 
       <svg className="marks" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         {latest !== undefined && board.includes(latest) && (
-          <rect className="latest" x={column(board.indexOf(latest)) + 10} y={row(board.indexOf(latest)) + 14} width="80" height="72" rx="14" transform={`rotate(-2 ${column(board.indexOf(latest)) + 50} ${row(board.indexOf(latest)) + 50})`} />
+          <rect
+            className="latest"
+            x={column(board.indexOf(latest)) + 10}
+            y={row(board.indexOf(latest)) + 14}
+            width="80"
+            height="72"
+            rx="14"
+            transform={`rotate(-2 ${column(board.indexOf(latest)) + 50} ${row(board.indexOf(latest)) + 50})`}
+          />
         )}
 
         {look.grid(n)}
@@ -99,10 +126,17 @@ export function Board({ n, board, calls, onCall, fresh, latest, ring, both, thei
           const x = column(position);
           const y = row(position);
           return (
-            <g key={number} className={'pen ' + (mine ? 'mine' : 'theirs') + (position === newest ? ' drawn' : '')}>
+            <g
+              key={number}
+              className={
+                'pen ' + (mine ? 'mine' : 'theirs') + (position === newest ? ' drawn' : '')
+              }
+            >
               {look.mark(mine, x + 50, y + 50, number)}
               {number === both && (
-                <g className={mine ? 'theirs' : 'mine'}>{look.mark(!mine, x + 50, y + 50, number)}</g>
+                <g className={mine ? 'theirs' : 'mine'}>
+                  {look.mark(!mine, x + 50, y + 50, number)}
+                </g>
               )}
             </g>
           );
@@ -115,14 +149,27 @@ export function Board({ n, board, calls, onCall, fresh, latest, ring, both, thei
           const overX = Math.sign(column(to) - column(from)) * 34;
           const overY = Math.sign(row(to) - row(from)) * 34;
           return (
-            <g key={line.join()} className={'strike ' + (theirs ? 'theirs' : 'mine') + (line.includes(newest) ? ' drawn' : '')}>
-              {look.line(column(from) + 50 - overX, row(from) + 50 - overY, column(to) + 50 + overX, row(to) + 50 + overY, from * 7 + to)}
+            <g
+              key={line.join()}
+              className={
+                'strike ' + (theirs ? 'theirs' : 'mine') + (line.includes(newest) ? ' drawn' : '')
+              }
+            >
+              {look.line(
+                column(from) + 50 - overX,
+                row(from) + 50 - overY,
+                column(to) + 50 + overX,
+                row(to) + 50 + overY,
+                from * 7 + to
+              )}
             </g>
           );
         })}
 
         {ring !== undefined && board.includes(ring) && (
-          <g className="ring drawn">{look.ring(column(board.indexOf(ring)) + 50, row(board.indexOf(ring)) + 50)}</g>
+          <g className="ring drawn">
+            {look.ring(column(board.indexOf(ring)) + 50, row(board.indexOf(ring)) + 50)}
+          </g>
         )}
       </svg>
     </div>

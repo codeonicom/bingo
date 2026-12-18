@@ -14,10 +14,10 @@ export default defineConfig({
         bindings: {
           // Handed to worker/apply-migrations.ts so every test file starts with the real tables.
           TEST_MIGRATIONS: await readD1Migrations('./migrations'),
-          TICKET_PUBLIC_KEY: JSON.stringify(devKey.publicKey)
-        }
-      }
-    })
+          TICKET_PUBLIC_KEY: JSON.stringify(devKey.publicKey),
+        },
+      },
+    }),
   ],
-  test: { include: ['worker/**/*.d1.test.ts'], setupFiles: ['./worker/apply-migrations.ts'] }
+  test: { include: ['worker/**/*.d1.test.ts'], setupFiles: ['./worker/apply-migrations.ts'] },
 });

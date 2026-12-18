@@ -1,6 +1,14 @@
 // What the history routes read from D1. Every value is a bound parameter, and nothing here
 // reads more than one player's games (one index) or one page of them.
-import type { GamesPage, HistoryGame, Mode, Opponent, Reason, SeatOutcome, StatsLine } from '../shared/history';
+import type {
+  GamesPage,
+  HistoryGame,
+  Mode,
+  Opponent,
+  Reason,
+  SeatOutcome,
+  StatsLine,
+} from '../shared/history';
 import type { Board } from '../shared/rules';
 import { mergeAccount } from './accounts-db';
 import { GONE_PREFIX } from './records-db';
@@ -10,7 +18,10 @@ import type { TicketClaims } from './ticket-verify';
 export const PAGE_SIZE = 20;
 
 /** Both lines for one player. Reads one small row per game they played, oldest first. */
-export async function playerStats(db: D1Database, accountId: string): Promise<{ people: StatsLine; computer: StatsLine }> {
+export async function playerStats(
+  db: D1Database,
+  accountId: string
+): Promise<{ people: StatsLine; computer: StatsLine }> {
   const { results } = await db
     .prepare(
       `SELECT mine.outcome, g.reason, g.calls, g.mode
@@ -20,7 +31,10 @@ export async function playerStats(db: D1Database, accountId: string): Promise<{ 
     )
     .bind(accountId)
     .all<{ outcome: SeatOutcome; reason: Reason; calls: number; mode: Mode }>();
-  return { people: statsLine(results.filter((row) => row.mode !== 'computer')), computer: statsLine(results.filter((row) => row.mode === 'computer')) };
+  return {
+    people: statsLine(results.filter((row) => row.mode !== 'computer')),
+    computer: statsLine(results.filter((row) => row.mode === 'computer')),
+  };
 }
 
 interface GameRow {
@@ -44,7 +58,12 @@ interface GameRow {
 function opponentOf(row: GameRow): Opponent {
   if (row.mode === 'computer') return { kind: 'computer', name: row.opponent_name, handle: null };
   if (row.opponent_id === null) return { kind: 'none', name: row.opponent_name, handle: null };
-  if (row.opponent_id.startsWith(GONE_PREFIX)) return { kind: row.opponent_account_kind === 'full' ? 'deleted' : 'former_guest', name: null, handle: null };
+  if (row.opponent_id.startsWith(GONE_PREFIX))
+    return {
+      kind: row.opponent_account_kind === 'full' ? 'deleted' : 'former_guest',
+      name: null,
+      handle: null,
+    };
   // As they were in that game: a guest who has since become a full account stays a guest here, with
   // no username and so no link to a profile. Only a full account of that game shows its current username.
   const kind = row.opponent_account_kind ?? 'guest';
@@ -55,7 +74,11 @@ function opponentOf(row: GameRow): Opponent {
 // is not a game against anyone: it is left out of stats, profiles and history.
 
 /** One player's games, newest first. `before` is a finish time in milliseconds (exclusive). */
-export async function gamesPage(db: D1Database, accountId: string, before: number | null): Promise<GamesPage> {
+export async function gamesPage(
+  db: D1Database,
+  accountId: string,
+  before: number | null
+): Promise<GamesPage> {
   const { results } = await db
     .prepare(
       `SELECT g.id, g.started_at, g.finished_at, g.mode, g.word, g.reason, mine.outcome, g.calls, g.called, mine.board,
@@ -84,24 +107,35 @@ export async function gamesPage(db: D1Database, accountId: string, before: numbe
     called: JSON.parse(row.called) as number[],
     board: row.board ? (JSON.parse(row.board) as Board) : null,
     opponentBoard: row.opponent_board ? (JSON.parse(row.opponent_board) as Board) : null,
-    opponent: opponentOf(row)
+    opponent: opponentOf(row),
   }));
   return { games, next: results.length > PAGE_SIZE ? games[games.length - 1]!.finishedAt : null };
 }
 
 /** The full account that owns a username (any capitals), if any. Guests have no profile. */
-export async function findProfile(db: D1Database, handle: string): Promise<{ accountId: string; name: string; handle: string } | null> {
+export async function findProfile(
+  db: D1Database,
+  handle: string
+): Promise<{ accountId: string; name: string; handle: string } | null> {
   const row = await db
-    .prepare("SELECT account_id, name, handle FROM players WHERE kind = 'full' AND handle = ? ORDER BY updated DESC LIMIT 1")
+    .prepare(
+      "SELECT account_id, name, handle FROM players WHERE kind = 'full' AND handle = ? ORDER BY updated DESC LIMIT 1"
+    )
     .bind(handle)
     .first<{ account_id: string; name: string; handle: string }>();
   return row ? { accountId: row.account_id, name: row.name, handle: row.handle } : null;
 }
 
 /** The viewer's record against one other player. Abandoned games are left out. */
-export async function headToHead(db: D1Database, viewerId: string, otherId: string): Promise<{ wins: number; losses: number; draws: number }> {
+export async function headToHead(
+  db: D1Database,
+  viewerId: string,
+  otherId: string
+): Promise<{ wins: number; losses: number; draws: number }> {
   const { results } = await db
-    .prepare("SELECT outcome, COUNT(*) AS n FROM game_players WHERE account_id = ? AND opponent_id = ? AND outcome != 'abandoned' GROUP BY outcome")
+    .prepare(
+      "SELECT outcome, COUNT(*) AS n FROM game_players WHERE account_id = ? AND opponent_id = ? AND outcome != 'abandoned' GROUP BY outcome"
+    )
     .bind(viewerId, otherId)
     .all<{ outcome: SeatOutcome; n: number }>();
   const count = (outcome: SeatOutcome) => results.find((row) => row.outcome === outcome)?.n ?? 0;

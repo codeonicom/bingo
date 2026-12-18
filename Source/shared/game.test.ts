@@ -1,6 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { gameRecord } from '../worker/record';
-import { call, FIRST_MOVE_SECONDS, type Game, giveUp, join, moreTime, NUDGE_AFTER_SECONDS, newGame, nudgeAt, onFirstMoveClock, PAUSE_SECONDS, type Player, pause, place, readSettings, rematch, RESUME_AT_LEAST_MS, resume, type Seat, stateFor, statusFor, TIMEOUTS_TO_FORFEIT, TURN_SECONDS, type TurnSeconds, turnStart, turnTimedOut } from './game';
+import {
+  call,
+  FIRST_MOVE_SECONDS,
+  type Game,
+  giveUp,
+  join,
+  moreTime,
+  NUDGE_AFTER_SECONDS,
+  newGame,
+  nudgeAt,
+  onFirstMoveClock,
+  PAUSE_SECONDS,
+  type Player,
+  pause,
+  place,
+  readSettings,
+  rematch,
+  RESUME_AT_LEAST_MS,
+  resume,
+  type Seat,
+  stateFor,
+  statusFor,
+  TIMEOUTS_TO_FORFEIT,
+  TURN_SECONDS,
+  type TurnSeconds,
+  turnStart,
+  turnTimedOut,
+} from './game';
 
 const NOW = 1_000_000;
 const TURN = TURN_SECONDS * 1000;
@@ -9,7 +36,11 @@ const PAUSE = PAUSE_SECONDS * 1000;
 const inOrder = (n: number) => Array.from({ length: n * n }, (_, index) => index + 1);
 
 /** Both players seated with boards they placed themselves, seat 0 to move. */
-function started(boards: [number[], number[]] = [inOrder(5), inOrder(5).reverse()], word = 'BINGO', turnSeconds: TurnSeconds = 30): Game {
+function started(
+  boards: [number[], number[]] = [inOrder(5), inOrder(5).reverse()],
+  word = 'BINGO',
+  turnSeconds: TurnSeconds = 30
+): Game {
   const game = newGame('abc234', { word, fill: 'manual', starts: 'creator', turnSeconds });
   join(game, 'key-a', 'Ann', NOW);
   join(game, 'key-b', 'Bob', NOW);
@@ -32,8 +63,18 @@ function play(game: Game, numbers: number[]) {
 
 describe('settings', () => {
   it('default to the word BINGO, boards filled at random and a random first turn', () => {
-    expect(readSettings({})).toEqual({ word: 'BINGO', fill: 'random', starts: 'random', turnSeconds: 30 });
-    expect(readSettings(null)).toEqual({ word: 'BINGO', fill: 'random', starts: 'random', turnSeconds: 30 });
+    expect(readSettings({})).toEqual({
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'random',
+      turnSeconds: 30,
+    });
+    expect(readSettings(null)).toEqual({
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'random',
+      turnSeconds: 30,
+    });
   });
 
   it('take the board size from the length of the word', () => {
@@ -53,7 +94,12 @@ describe('settings', () => {
 
 describe('joining', () => {
   it('seats the first two players and starts when boards are filled at random', () => {
-    const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator', turnSeconds: 30 });
+    const game = newGame('abc234', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'creator',
+      turnSeconds: 30,
+    });
     expect(join(game, 'key-a', 'Ann', NOW)).toBe(0);
     expect(game.phase).toBe('waiting');
     expect(join(game, 'key-b', ' Bob ', NOW)).toBe(1);
@@ -74,7 +120,12 @@ describe('joining', () => {
   });
 
   it('gives a player with no name a plain one, and shortens a long one', () => {
-    const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'random', turnSeconds: 30 });
+    const game = newGame('abc234', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'random',
+      turnSeconds: 30,
+    });
     join(game, 'key-a', '   ', NOW);
     join(game, 'key-b', 'x'.repeat(250), NOW);
     expect(game.players[0]!.name).toBe('Player 1');
@@ -82,12 +133,22 @@ describe('joining', () => {
   });
 
   it('lets the chosen player, or a random one, start', () => {
-    const forOpponent = newGame('x', { word: 'BINGO', fill: 'random', starts: 'opponent', turnSeconds: 30 });
+    const forOpponent = newGame('x', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'opponent',
+      turnSeconds: 30,
+    });
     join(forOpponent, 'a', 'A', NOW);
     join(forOpponent, 'b', 'B', NOW);
     expect(forOpponent.turn).toBe(1);
 
-    const atRandom = newGame('x', { word: 'BINGO', fill: 'random', starts: 'random', turnSeconds: 30 });
+    const atRandom = newGame('x', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'random',
+      turnSeconds: 30,
+    });
     join(atRandom, 'a', 'A', NOW);
     join(atRandom, 'b', 'B', NOW, () => 0.9);
     expect(atRandom.turn).toBe(1);
@@ -96,7 +157,12 @@ describe('joining', () => {
 
 describe('placing your own numbers', () => {
   it('waits for both boards before the game starts', () => {
-    const game = newGame('abc234', { word: 'BINGO', fill: 'manual', starts: 'creator', turnSeconds: 30 });
+    const game = newGame('abc234', {
+      word: 'BINGO',
+      fill: 'manual',
+      starts: 'creator',
+      turnSeconds: 30,
+    });
     join(game, 'key-a', 'Ann', NOW);
     expect(place(game, 0, inOrder(5), NOW)).toBeNull(); // before the other player arrives
     join(game, 'key-b', 'Bob', NOW);
@@ -106,7 +172,12 @@ describe('placing your own numbers', () => {
   });
 
   it('refuses a board that is not complete, and a second board', () => {
-    const game = newGame('abc234', { word: 'BINGO', fill: 'manual', starts: 'creator', turnSeconds: 30 });
+    const game = newGame('abc234', {
+      word: 'BINGO',
+      fill: 'manual',
+      starts: 'creator',
+      turnSeconds: 30,
+    });
     join(game, 'key-a', 'Ann', NOW);
     expect(place(game, 0, inOrder(4), NOW)).toMatch(/every number from 1 to 25/);
     expect(place(game, 0, inOrder(5), NOW)).toBeNull();
@@ -114,7 +185,12 @@ describe('placing your own numbers', () => {
   });
 
   it('is not allowed when the game fills the boards', () => {
-    const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator', turnSeconds: 30 });
+    const game = newGame('abc234', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'creator',
+      turnSeconds: 30,
+    });
     join(game, 'key-a', 'Ann', NOW);
     expect(place(game, 0, inOrder(5), NOW)).toBe('This game fills the boards for you.');
   });
@@ -141,7 +217,12 @@ describe('calling a number', () => {
     play(game, [7]);
     expect(call(game, 1, 7, NOW)).toBe('That number has already been called.');
 
-    const waiting = newGame('x', { word: 'BINGO', fill: 'random', starts: 'creator', turnSeconds: 30 });
+    const waiting = newGame('x', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'creator',
+      turnSeconds: 30,
+    });
     join(waiting, 'a', 'A', NOW);
     expect(call(waiting, 0, 7, NOW)).toBe('The game is not being played right now.');
   });
@@ -150,7 +231,9 @@ describe('calling a number', () => {
 describe('the end of a game', () => {
   // Seat 0 has 1..25 in reading order. Seat 1 has the same numbers arranged so
   // that the rows of seat 0 are nowhere near lines of its own.
-  const scattered = [1, 7, 13, 19, 25, 6, 12, 18, 24, 5, 11, 17, 23, 4, 10, 16, 22, 3, 9, 15, 21, 2, 8, 14, 20];
+  const scattered = [
+    1, 7, 13, 19, 25, 6, 12, 18, 24, 5, 11, 17, 23, 4, 10, 16, 22, 3, 9, 15, 21, 2, 8, 14, 20,
+  ];
 
   it('comes when a player has a line for every letter of the word', () => {
     const game = started([inOrder(5), scattered]);
@@ -162,7 +245,10 @@ describe('the end of a game', () => {
 
   it('names the winner', () => {
     // A four-letter word: the board is 4×4 and four lines win.
-    const game = started([inOrder(4), [1, 6, 11, 16, 5, 10, 15, 4, 9, 14, 3, 8, 13, 2, 7, 12]], 'PLAY');
+    const game = started(
+      [inOrder(4), [1, 6, 11, 16, 5, 10, 15, 4, 9, 14, 3, 8, 13, 2, 7, 12]],
+      'PLAY'
+    );
     // Rows one to three of seat 0, then 13, which completes its first column.
     play(game, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     expect(game.phase).toBe('playing');
@@ -200,7 +286,12 @@ describe('first moves', () => {
     expect(turnTimedOut(game, NOW + FIRST - 1)).toBe(false); // 14.999 s
     expect(game.phase).toBe('playing');
     expect(turnTimedOut(game, NOW + FIRST)).toBe(true);
-    expect(game).toMatchObject({ phase: 'finished', result: { winner: null, reason: 'abandoned' }, deadline: null, called: [] });
+    expect(game).toMatchObject({
+      phase: 'finished',
+      result: { winner: null, reason: 'abandoned' },
+      deadline: null,
+      called: [],
+    });
     expect(game.players[0]!.timeouts).toBe(0);
   });
 
@@ -214,7 +305,12 @@ describe('first moves', () => {
   });
 
   it('are not limited against the computer', () => {
-    const game = newGame('solo', { word: 'BINGO', fill: 'random', starts: 'creator', turnSeconds: 30 });
+    const game = newGame('solo', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'creator',
+      turnSeconds: 30,
+    });
     game.solo = true;
     join(game, 'me', 'Ann', NOW);
     join(game, 'computer', 'Computer', NOW);
@@ -289,12 +385,17 @@ describe('pausing', () => {
     play(game, [1]);
     expect(pause(game, 1, NOW)).toBe('You can pause once you have both made a move.');
     expect(pause(game, 0, NOW)).toBe('You can pause once you have both made a move.');
-    const waiting = newGame('x', { word: 'BINGO', fill: 'random', starts: 'creator', turnSeconds: 30 });
+    const waiting = newGame('x', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'creator',
+      turnSeconds: 30,
+    });
     join(waiting, 'a', 'A', NOW);
     expect(pause(waiting, 0, NOW)).toBe('The game is not being played right now.');
   });
 
-  it('stops the clock for 2 minutes, on either player\'s turn, and remembers what was left', () => {
+  it("stops the clock for 2 minutes, on either player's turn, and remembers what was left", () => {
     const own = moved(); // seat 0 to move, 20 s left
     expect(pause(own, 0, NOW + 10_000)).toBeNull();
     expect(own.pause).toEqual({ by: 0, left: 20_000 });
@@ -394,7 +495,10 @@ describe('pausing', () => {
     giveUp(game, 0);
     rematch(game, 0, NOW);
     rematch(game, 1, NOW);
-    expect(game.players.map((player) => [player!.pauseUsed, player!.timeouts])).toEqual([[false, 0], [false, 0]]);
+    expect(game.players.map((player) => [player!.pauseUsed, player!.timeouts])).toEqual([
+      [false, 0],
+      [false, 0],
+    ]);
     expect(game.pause).toBeNull();
     place(game, 0, inOrder(5), NOW);
     place(game, 1, inOrder(5), NOW);
@@ -407,7 +511,11 @@ describe('giving up', () => {
   it('gives the game to the other player once both have made their first move', () => {
     const game = moved();
     expect(giveUp(game, 0)).toBeNull();
-    expect(game).toMatchObject({ phase: 'finished', result: { winner: 1, reason: 'resign' }, deadline: null });
+    expect(game).toMatchObject({
+      phase: 'finished',
+      result: { winner: 1, reason: 'resign' },
+      deadline: null,
+    });
     const other = moved();
     giveUp(other, 1);
     expect(other.result).toEqual({ winner: 0, reason: 'resign' });
@@ -444,14 +552,24 @@ describe('giving up', () => {
     const game = moved();
     giveUp(game, 0);
     expect(giveUp(game, 1)).toBe('The game is not being played right now.');
-    const waiting = newGame('x', { word: 'BINGO', fill: 'random', starts: 'creator', turnSeconds: 30 });
+    const waiting = newGame('x', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'creator',
+      turnSeconds: 30,
+    });
     join(waiting, 'a', 'A', NOW);
     expect(giveUp(waiting, 0)).toBe('The game is not being played right now.');
   });
 
   it('against the computer is a resignation once the player has moved, and is called off before', () => {
     const solo = () => {
-      const game = newGame('solo', { word: 'BINGO', fill: 'random', starts: 'opponent', turnSeconds: 30 });
+      const game = newGame('solo', {
+        word: 'BINGO',
+        fill: 'random',
+        starts: 'opponent',
+        turnSeconds: 30,
+      });
       game.solo = true;
       join(game, 'me', 'Ann', NOW);
       join(game, 'computer', 'Computer', NOW);
@@ -516,7 +634,12 @@ describe('a game saved by the earlier rules', () => {
 
 describe('a rematch', () => {
   const finished = () => {
-    const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator', turnSeconds: 30 });
+    const game = newGame('abc234', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'creator',
+      turnSeconds: 30,
+    });
     join(game, 'key-a', 'Ann', NOW);
     join(game, 'key-b', 'Bob', NOW);
     while (game.phase === 'playing') {
@@ -568,17 +691,37 @@ describe('how the game stands for a browser', () => {
 
   it('tells each seat the phase, whose turn it is and the other player', () => {
     const game = moved();
-    expect(statusFor(game, 'key-a')).toEqual({ phase: 'playing', yourTurn: true, opponent: 'Bob', paused: false });
-    expect(statusFor(game, 'key-b')).toEqual({ phase: 'playing', yourTurn: false, opponent: 'Ann', paused: false });
+    expect(statusFor(game, 'key-a')).toEqual({
+      phase: 'playing',
+      yourTurn: true,
+      opponent: 'Bob',
+      paused: false,
+    });
+    expect(statusFor(game, 'key-b')).toEqual({
+      phase: 'playing',
+      yourTurn: false,
+      opponent: 'Ann',
+      paused: false,
+    });
   });
 
   it('says nobody is to move while paused, and that no one has joined yet', () => {
     const game = moved();
     pause(game, 1, NOW);
     expect(statusFor(game, 'key-a')).toMatchObject({ yourTurn: false, paused: true });
-    const waiting = newGame('x', { word: 'BINGO', fill: 'random', starts: 'creator', turnSeconds: 30 });
+    const waiting = newGame('x', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'creator',
+      turnSeconds: 30,
+    });
     join(waiting, 'key-a', 'Ann', NOW);
-    expect(statusFor(waiting, 'key-a')).toEqual({ phase: 'waiting', yourTurn: false, opponent: null, paused: false });
+    expect(statusFor(waiting, 'key-a')).toEqual({
+      phase: 'waiting',
+      yourTurn: false,
+      opponent: null,
+      paused: false,
+    });
   });
 
   it('changes nothing', () => {
@@ -591,12 +734,23 @@ describe('how the game stands for a browser', () => {
 
 describe('start time', () => {
   it('starts the clock when both players are seated, and again at a rematch', () => {
-    const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator', turnSeconds: 30 });
+    const game = newGame('abc234', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'creator',
+      turnSeconds: 30,
+    });
     join(game, 'key-a', 'Ann', 100);
     expect(game.startedAt ?? null).toBeNull();
     join(game, 'key-b', 'Bob', 200);
     expect(game.startedAt).toBe(200);
-    while (game.phase === 'playing') call(game, game.turn, inOrder(5).find((number) => !game.called.includes(number))!, 300);
+    while (game.phase === 'playing')
+      call(
+        game,
+        game.turn,
+        inOrder(5).find((number) => !game.called.includes(number))!,
+        300
+      );
     rematch(game, 0, 900);
     rematch(game, 1, 1000);
     expect(game.startedAt).toBe(1000);
@@ -604,13 +758,18 @@ describe('start time', () => {
 });
 
 describe('what a player is told', () => {
-  it('includes their own board but not the other player\'s while the game is on', () => {
+  it("includes their own board but not the other player's while the game is on", () => {
     const game = started();
     const view = stateFor(game, 0, [true, false], NOW);
     expect(view.you).toBe(0);
     expect(view.board).toEqual(inOrder(5));
     expect(view.opponentBoard).toBeNull();
-    expect(view.players[1]).toMatchObject({ name: 'Bob', connected: false, score: 0, placed: true });
+    expect(view.players[1]).toMatchObject({
+      name: 'Bob',
+      connected: false,
+      score: 0,
+      placed: true,
+    });
     expect(view.turn).toBe(0);
     expect(JSON.stringify(view)).not.toContain('key-');
   });
@@ -630,9 +789,13 @@ describe('what a player is told', () => {
   it('says how many turns each player has lost to the clock', () => {
     const game = started();
     play(game, [1, 2]);
-    expect(stateFor(game, 1, [true, true], NOW).players.map((player) => player!.missed)).toEqual([0, 0]);
+    expect(stateFor(game, 1, [true, true], NOW).players.map((player) => player!.missed)).toEqual([
+      0, 0,
+    ]);
     turnTimedOut(game, game.deadline!);
-    expect(stateFor(game, 1, [true, true], NOW).players.map((player) => player!.missed)).toEqual([1, 0]);
+    expect(stateFor(game, 1, [true, true], NOW).players.map((player) => player!.missed)).toEqual([
+      1, 0,
+    ]);
   });
 
   it('shows both boards once the game is over', () => {
@@ -649,17 +812,30 @@ describe('accounts', () => {
   const ann = { id: 'acc-ann', kind: 'full' as const, handle: 'ann' };
 
   it('seats a player with no account as before', () => {
-    const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator', turnSeconds: 30 });
+    const game = newGame('abc234', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'creator',
+      turnSeconds: 30,
+    });
     expect(join(game, 'key-a', 'Ann', NOW)).toBe(0);
     expect(game.players[0]!.account).toBeNull();
     expect(stateFor(game, 0, [true, false], NOW).players[0]!.account).toBeNull();
   });
 
   it('keeps the account given with a new seat and shows its kind and handle, not its id', () => {
-    const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator', turnSeconds: 30 });
+    const game = newGame('abc234', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'creator',
+      turnSeconds: 30,
+    });
     join(game, 'key-a', 'Ann', NOW, Math.random, ann);
     expect(game.players[0]!.account).toEqual(ann);
-    expect(stateFor(game, 1, [true, true], NOW).players[0]!.account).toEqual({ kind: 'full', handle: 'ann' });
+    expect(stateFor(game, 1, [true, true], NOW).players[0]!.account).toEqual({
+      kind: 'full',
+      handle: 'ann',
+    });
   });
 
   it('reads a player saved before accounts existed as having none', () => {
@@ -671,7 +847,8 @@ describe('accounts', () => {
   describe('a seat follows its account', () => {
     const guest = { id: 'g-1', kind: 'guest' as const, handle: null };
     const full = { id: 'f-1', kind: 'full' as const, handle: 'ann' };
-    const fresh = () => newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator', turnSeconds: 30 });
+    const fresh = () =>
+      newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator', turnSeconds: 30 });
 
     it('gives an account its seat from another browser', () => {
       const game = fresh();
@@ -689,7 +866,9 @@ describe('accounts', () => {
     it('keeps the seat of a guest who signed in for the first time, now full', () => {
       const game = fresh();
       join(game, 'key-a', 'Ann', NOW, Math.random, guest);
-      expect(join(game, 'key-a', 'Ann', NOW, Math.random, { id: 'g-1', kind: 'full', handle: 'ann' })).toBe(0);
+      expect(
+        join(game, 'key-a', 'Ann', NOW, Math.random, { id: 'g-1', kind: 'full', handle: 'ann' })
+      ).toBe(0);
       expect(game.players[0]!.account).toEqual({ id: 'g-1', kind: 'full', handle: 'ann' });
     });
     it('gives a browser that joined without a ticket its own seat when it comes back with one', () => {
@@ -702,7 +881,9 @@ describe('accounts', () => {
     it('does not hand a seat to a different account from the same browser', () => {
       const game = fresh();
       join(game, 'key-a', 'Ann', NOW, Math.random, full);
-      expect(join(game, 'key-a', 'Ann', NOW, Math.random, { id: 'g-9', kind: 'guest', handle: null })).toBe(0);
+      expect(
+        join(game, 'key-a', 'Ann', NOW, Math.random, { id: 'g-9', kind: 'guest', handle: null })
+      ).toBe(0);
       expect(game.players[0]!.account).toEqual(full);
     });
     it('lets a browser with no ticket back into an account seat it took', () => {
@@ -712,7 +893,9 @@ describe('accounts', () => {
     });
     it('turns away an account that is in neither seat of a full room', () => {
       const game = started();
-      expect(join(game, 'key-z', 'Zed', NOW, Math.random, full)).toBe('This game already has two players.');
+      expect(join(game, 'key-z', 'Zed', NOW, Math.random, full)).toBe(
+        'This game already has two players.'
+      );
     });
 
     it('changes nothing when the same merged join is repeated', () => {
@@ -787,7 +970,7 @@ describe('accounts', () => {
       expect(game.players[0]!.account).toBeNull();
       expect(game.players[1]!.key).toBe('key-b'); // seat 0 holds key-a, so seat 1's key stays
     });
-    it('lets a different account sit in the seat of a browser key that holds another account (the brief\'s rule 3)', () => {
+    it("lets a different account sit in the seat of a browser key that holds another account (the brief's rule 3)", () => {
       // Presenting X's browser key with account Y returns X's seat; the seat keeps X. A concern, pinned as built.
       const game = fresh();
       join(game, 'key-a', 'Ann', NOW, Math.random, full);
@@ -800,9 +983,19 @@ describe('accounts', () => {
 });
 
 describe('a seat held by an account', () => {
-  const ann = (iat?: number, handle = 'ann') => ({ id: 'f-1', kind: 'full' as const, handle, ...(iat === undefined ? {} : { iat }) });
+  const ann = (iat?: number, handle = 'ann') => ({
+    id: 'f-1',
+    kind: 'full' as const,
+    handle,
+    ...(iat === undefined ? {} : { iat }),
+  });
   const seated = (first = ann(100)) => {
-    const game = newGame('abc234', { word: 'BINGO', fill: 'random', starts: 'creator', turnSeconds: 30 });
+    const game = newGame('abc234', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'creator',
+      turnSeconds: 30,
+    });
     join(game, 'key-a', 'Ann', NOW, Math.random, first);
     join(game, 'key-b', 'Bob', NOW);
     return game;
@@ -811,7 +1004,11 @@ describe('a seat held by an account', () => {
   it('takes the name and details of a newer ticket, from any browser', () => {
     const game = seated();
     expect(join(game, 'key-c', 'Annie', NOW, Math.random, ann(200, 'annie'))).toBe(0);
-    expect(game.players[0]).toMatchObject({ name: 'Annie', key: 'key-c', account: { handle: 'annie', iat: 200 } });
+    expect(game.players[0]).toMatchObject({
+      name: 'Annie',
+      key: 'key-c',
+      account: { handle: 'annie', iat: 200 },
+    });
   });
   it('takes them from an equal ticket too, and cleans the name as for a new seat', () => {
     const game = seated();
@@ -822,7 +1019,11 @@ describe('a seat held by an account', () => {
     const game = seated(ann(200, 'annie'));
     game.players[0]!.name = 'Annie';
     expect(join(game, 'key-c', 'Ann', NOW, Math.random, ann(100, 'ann'))).toBe(0);
-    expect(game.players[0]).toMatchObject({ name: 'Annie', key: 'key-c', account: { handle: 'annie', iat: 200 } });
+    expect(game.players[0]).toMatchObject({
+      name: 'Annie',
+      key: 'key-c',
+      account: { handle: 'annie', iat: 200 },
+    });
   });
   it('accepts any ticket for a seat whose saved account has no ticket time', () => {
     const game = seated(ann());
@@ -831,7 +1032,15 @@ describe('a seat held by an account', () => {
   });
   it('follows a merge with the newer name too', () => {
     const game = seated({ id: 'g-1', kind: 'guest', handle: null, iat: 100 } as never);
-    join(game, 'key-c', 'Ann Full', NOW, Math.random, { id: 'f-1', kind: 'full', handle: 'ann', iat: 200 }, 'g-1');
+    join(
+      game,
+      'key-c',
+      'Ann Full',
+      NOW,
+      Math.random,
+      { id: 'f-1', kind: 'full', handle: 'ann', iat: 200 },
+      'g-1'
+    );
     expect(game.players[0]).toMatchObject({ name: 'Ann Full', account: { id: 'f-1', iat: 200 } });
   });
   it('leaves the name alone when a browser rejoins by its key without a ticket', () => {
@@ -844,7 +1053,10 @@ describe('a seat held by an account', () => {
     join(game, 'key-c', 'Annie', NOW, Math.random, ann(200, 'annie'));
     game.phase = 'finished';
     game.result = { winner: 0, reason: 'win' };
-    expect(gameRecord(game, 'u', 9)!.seats[0]).toMatchObject({ name: 'Annie', account: { handle: 'annie', iat: 200 } });
+    expect(gameRecord(game, 'u', 9)!.seats[0]).toMatchObject({
+      name: 'Annie',
+      account: { handle: 'annie', iat: 200 },
+    });
   });
 });
 
@@ -857,7 +1069,8 @@ describe('the clock setting', () => {
   });
 
   it('refuses anything else, null included', () => {
-    for (const turnSeconds of [null, 45, '60', '0', -1, 15, true, NaN]) expect(readSettings({ turnSeconds })).toBeNull();
+    for (const turnSeconds of [null, 45, '60', '0', -1, 15, true, NaN])
+      expect(readSettings({ turnSeconds })).toBeNull();
   });
 
   it('gives a first move 15 seconds, then the length chosen', () => {
@@ -882,7 +1095,11 @@ describe('the clock setting', () => {
     expect(game.deadline).toBeNull();
     expect(call(game, 0, 3, NOW + 16_000)).toBeNull(); // a move long after is fine
     expect(game.turnStartedAt).toBe(NOW + 16_000);
-    expect(stateFor(game, 0, [true, true], NOW)).toMatchObject({ deadline: null, turnSeconds: 0, turnStartedAt: NOW + 16_000 });
+    expect(stateFor(game, 0, [true, true], NOW)).toMatchObject({
+      deadline: null,
+      turnSeconds: 0,
+      turnStartedAt: NOW + 16_000,
+    });
   });
 
   it('never times out with no limit, however late', () => {
@@ -1005,7 +1222,10 @@ describe('a game saved before the clock setting', () => {
   it('can be paused and resumed, the start of the turn being moved on', () => {
     const game = old();
     expect(pause(game, 0, NOW + 20_000)).toBeNull();
-    expect(stateFor(game, 0, [true, true], NOW + 20_000)).toMatchObject({ turnSeconds: 30, turnStartedAt: null });
+    expect(stateFor(game, 0, [true, true], NOW + 20_000)).toMatchObject({
+      turnSeconds: 30,
+      turnStartedAt: null,
+    });
     expect(resume(game, 0, NOW + 50_000)).toBeNull();
     expect(game.deadline).toBe(NOW + 60_000);
     expect(game.turnStartedAt).toBe(NOW + 30_000);

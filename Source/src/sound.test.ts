@@ -1,11 +1,23 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { playJoined, playNudge, playPop, playReminder, playTurn, setSoundOn, soundOn, unlockSoundOnPress } from './sound';
+import {
+  playJoined,
+  playNudge,
+  playPop,
+  playReminder,
+  playTurn,
+  setSoundOn,
+  soundOn,
+  unlockSoundOnPress,
+} from './sound';
 
 afterEach(() => vi.unstubAllGlobals());
 
 it('is on until it is turned off, and remembers the choice', () => {
   const kept: Record<string, string> = {};
-  vi.stubGlobal('localStorage', { getItem: (key: string) => kept[key] ?? null, setItem: (key: string, value: string) => void (kept[key] = value) });
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => kept[key] ?? null,
+    setItem: (key: string, value: string) => void (kept[key] = value),
+  });
   expect(soundOn()).toBe(true);
   setSoundOn(false);
   expect(soundOn()).toBe(false);
@@ -20,7 +32,7 @@ it('does nothing without storage or Web Audio', () => {
     },
     setItem: () => {
       throw new Error('blocked');
-    }
+    },
   });
   expect(soundOn()).toBe(true);
   expect(() => setSoundOn(false)).not.toThrow();
@@ -40,17 +52,32 @@ it('plays a turn, a reminder and a joining differently', () => {
     destination = {};
     resume() {}
     createOscillator() {
-      const tone = { frequency: { value: 0 }, connect: (next: unknown) => next, start() {}, stop() {} };
+      const tone = {
+        frequency: { value: 0 },
+        connect: (next: unknown) => next,
+        start() {},
+        stop() {},
+      };
       return tone;
     }
     createGain() {
-      const gain = { gain: { setValueAtTime() {}, linearRampToValueAtTime: (value: number) => value && notes.push({ hertz: 0, loudness: value }) }, connect: (next: unknown) => next };
+      const gain = {
+        gain: {
+          setValueAtTime() {},
+          linearRampToValueAtTime: (value: number) =>
+            value && notes.push({ hertz: 0, loudness: value }),
+        },
+        connect: (next: unknown) => next,
+      };
       return gain;
     }
   }
   const listeners: Record<string, () => void> = {};
   vi.stubGlobal('window', { AudioContext: FakeAudio });
-  vi.stubGlobal('addEventListener', (type: string, listener: () => void) => void (listeners[type] = listener));
+  vi.stubGlobal(
+    'addEventListener',
+    (type: string, listener: () => void) => void (listeners[type] = listener)
+  );
   vi.stubGlobal('localStorage', { getItem: () => null, setItem() {} });
   unlockSoundOnPress();
   listeners.pointerup();
@@ -81,22 +108,47 @@ it('plays a nudge as three sharp square pings and a pop as one small sine note',
     destination = {};
     resume() {}
     createOscillator() {
-      const tone = { type: '', frequency: { value: 0 }, connect: (next: unknown) => next, start: (at: number) => made.push({ type: tone.type, hertz: tone.frequency.value, start: at, loudness: loud[made.length] }), stop() {} };
+      const tone = {
+        type: '',
+        frequency: { value: 0 },
+        connect: (next: unknown) => next,
+        start: (at: number) =>
+          made.push({
+            type: tone.type,
+            hertz: tone.frequency.value,
+            start: at,
+            loudness: loud[made.length],
+          }),
+        stop() {},
+      };
       return tone;
     }
     createGain() {
-      return { gain: { setValueAtTime() {}, linearRampToValueAtTime: (value: number) => value && loud.push(value) }, connect: (next: unknown) => next };
+      return {
+        gain: {
+          setValueAtTime() {},
+          linearRampToValueAtTime: (value: number) => value && loud.push(value),
+        },
+        connect: (next: unknown) => next,
+      };
     }
   }
   const listeners: Record<string, () => void> = {};
   vi.stubGlobal('window', { AudioContext: FakeAudio });
-  vi.stubGlobal('addEventListener', (type: string, listener: () => void) => void (listeners[type] = listener));
+  vi.stubGlobal(
+    'addEventListener',
+    (type: string, listener: () => void) => void (listeners[type] = listener)
+  );
   vi.stubGlobal('localStorage', { getItem: () => null, setItem() {} });
   sound.unlockSoundOnPress();
   listeners.pointerup();
 
   sound.playNudge();
-  expect(made.map((note) => [note.type, note.hertz, note.loudness])).toEqual([['square', 1200, 0.15], ['square', 1200, 0.15], ['square', 1200, 0.15]]);
+  expect(made.map((note) => [note.type, note.hertz, note.loudness])).toEqual([
+    ['square', 1200, 0.15],
+    ['square', 1200, 0.15],
+    ['square', 1200, 0.15],
+  ]);
   expect(made.map((note) => Math.round(note.start * 1000))).toEqual([0, 90, 180]);
   made.length = 0;
   loud.length = 0;

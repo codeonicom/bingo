@@ -1,7 +1,12 @@
 // Which screen an address is. Room codes live only under /r/ and are six characters, so the
 // short pages (/me, /u/HANDLE) can never be a room, and a room can never be one of them.
 
-export type Screen = { kind: 'home' } | { kind: 'room'; code: string } | { kind: 'solo' } | { kind: 'me' } | { kind: 'player'; handle: string };
+export type Screen =
+  | { kind: 'home' }
+  | { kind: 'room'; code: string }
+  | { kind: 'solo' }
+  | { kind: 'me' }
+  | { kind: 'player'; handle: string };
 
 const HANDLE = /^[a-z0-9_]{3,20}$/i;
 
@@ -11,7 +16,8 @@ export function screenFor(pathname: string): Screen {
   const room = pathname.match(/^\/r\/([a-z0-9]{6})\/?$/i);
   if (room) return { kind: 'room', code: room[1]!.toLowerCase() };
   const player = pathname.match(/^\/u\/([^/]+)\/?$/);
-  if (player && HANDLE.test(player[1]!)) return { kind: 'player', handle: player[1]!.toLowerCase() };
+  if (player && HANDLE.test(player[1]!))
+    return { kind: 'player', handle: player[1]!.toLowerCase() };
   return { kind: 'home' };
 }
 

@@ -13,7 +13,13 @@ function describe(row: Row) {
   if (row.phase === 'waiting' || row.opponent === null) return 'Waiting for a friend';
   if (row.phase === 'placing') return 'Placing the boards';
   if (row.paused) return 'Paused';
-  return row.yourTurn ? 'Your turn' : <><bdi>{row.opponent}</bdi>'s turn</>;
+  return row.yourTurn ? (
+    'Your turn'
+  ) : (
+    <>
+      <bdi>{row.opponent}</bdi>'s turn
+    </>
+  );
 }
 
 export function GamesInProgress({ onOpen }: { onOpen: (code: string) => void }) {
@@ -27,7 +33,10 @@ export function GamesInProgress({ onOpen }: { onOpen: (code: string) => void }) 
 
     async function ask(code: string, secret: string) {
       try {
-        const response = await fetch('/api/rooms/' + code + '/status', { method: 'POST', body: JSON.stringify({ secret }) });
+        const response = await fetch('/api/rooms/' + code + '/status', {
+          method: 'POST',
+          body: JSON.stringify({ secret }),
+        });
         if (response.status === 404) return forgetGame(code);
         if (!response.ok) return; // keep what was last known
         const status = (await response.json()) as RoomStatus;
@@ -46,7 +55,12 @@ export function GamesInProgress({ onOpen }: { onOpen: (code: string) => void }) 
       const secret = mySecret();
       await Promise.all(codes.map((code) => ask(code, secret)));
       asking = false;
-      if (!stopped) setRows(myGames().flatMap((code) => (lastKnown.has(code) ? [{ code, ...lastKnown.get(code)! }] : [])));
+      if (!stopped)
+        setRows(
+          myGames().flatMap((code) =>
+            lastKnown.has(code) ? [{ code, ...lastKnown.get(code)! }] : []
+          )
+        );
     }
 
     const looked = () => {

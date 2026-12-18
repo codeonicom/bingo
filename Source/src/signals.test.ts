@@ -2,10 +2,30 @@ import { expect, it } from 'vitest';
 import type { PlayerState, RoomState } from '../shared/messages';
 import { canReact, heard, nudgeButton, reactionLine } from './signals';
 
-const player = (name: string, connected = true): PlayerState => ({ name, connected, score: 0, placed: true, wantsRematch: false, pauseUsed: false, missed: 0, account: null });
+const player = (name: string, connected = true): PlayerState => ({
+  name,
+  connected,
+  score: 0,
+  placed: true,
+  wantsRematch: false,
+  pauseUsed: false,
+  missed: 0,
+  account: null,
+});
 // Ann is seat 0 and this screen's player. It is Bob's turn, which began at 100 seconds, on the room's clock, with a 30-second clock.
 const state = (change: Partial<RoomState> = {}): RoomState =>
-  ({ phase: 'playing', you: 0, turn: 1, players: [player('Ann'), player('Bob')], called: [7, 12], calledBy: [0, 1], turnSeconds: 30, turnStartedAt: 100_000, pause: null, ...change }) as RoomState;
+  ({
+    phase: 'playing',
+    you: 0,
+    turn: 1,
+    players: [player('Ann'), player('Bob')],
+    called: [7, 12],
+    calledBy: [0, 1],
+    turnSeconds: 30,
+    turnStartedAt: 100_000,
+    pause: null,
+    ...change,
+  }) as RoomState;
 
 it('offers the nudge 15 seconds into their turn, and not before', () => {
   expect(nudgeButton(state(), 114_900, null)).toBe('none');
@@ -30,8 +50,12 @@ it('offers nothing on my turn, when paused, when not playing, or when the start 
 });
 
 it('says they are away instead of offering the button', () => {
-  expect(nudgeButton(state({ players: [player('Ann'), player('Bob', false)] }), 120_000, null)).toBe('away');
-  expect(nudgeButton(state({ players: [player('Ann'), player('Bob', false)] }), 110_000, null)).toBe('none');
+  expect(
+    nudgeButton(state({ players: [player('Ann'), player('Bob', false)] }), 120_000, null)
+  ).toBe('away');
+  expect(
+    nudgeButton(state({ players: [player('Ann'), player('Bob', false)] }), 110_000, null)
+  ).toBe('none');
 });
 
 it('rests after my nudge until the room allows the next, in this turn only', () => {

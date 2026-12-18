@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { allLines, completedLines, isValidBoard, oneAway, outcome, randomBoard, score } from './rules';
+import {
+  allLines,
+  completedLines,
+  isValidBoard,
+  oneAway,
+  outcome,
+  randomBoard,
+  score,
+} from './rules';
 
 /** 1 to N×N in reading order, so row r is r*n+1 .. r*n+n. */
 const inOrder = (n: number) => Array.from({ length: n * n }, (_, index) => index + 1);
@@ -25,11 +33,14 @@ describe('a board', () => {
 });
 
 describe('lines', () => {
-  it.each([4, 5, 8])('a board of size %i has a line for each row and column and two diagonals', (n) => {
-    const lines = allLines(n);
-    expect(lines).toHaveLength(2 * n + 2);
-    expect(lines.every((line) => line.length === n)).toBe(true);
-  });
+  it.each([4, 5, 8])(
+    'a board of size %i has a line for each row and column and two diagonals',
+    (n) => {
+      const lines = allLines(n);
+      expect(lines).toHaveLength(2 * n + 2);
+      expect(lines.every((line) => line.length === n)).toBe(true);
+    }
+  );
 
   it('counts nothing before a line is complete', () => {
     expect(score(inOrder(5), [1, 2, 3, 4], 5)).toBe(0);
@@ -57,7 +68,9 @@ describe('lines', () => {
     const reversed = inOrder(5).reverse();
     expect(score(inOrder(5), called, 5)).toBe(1);
     expect(score(reversed, called, 5)).toBe(1); // its bottom row
-    const scattered = [1, 7, 13, 19, 25, 2, 8, 14, 20, 21, 3, 9, 15, 16, 22, 4, 10, 11, 17, 23, 5, 6, 12, 18, 24];
+    const scattered = [
+      1, 7, 13, 19, 25, 2, 8, 14, 20, 21, 3, 9, 15, 16, 22, 4, 10, 11, 17, 23, 5, 6, 12, 18, 24,
+    ];
     expect(score(scattered, called, 5)).toBe(1); // 1..5 are its first column
     expect(score(scattered, [1, 7, 13, 19], 5)).toBe(0);
   });
@@ -90,7 +103,9 @@ describe('the numbers that were all you needed', () => {
   });
 
   it('names every such number, in board order', () => {
-    expect(oneAway(inOrder(4), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 4)).toEqual([13, 14, 15, 16]);
+    expect(oneAway(inOrder(4), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 4)).toEqual([
+      13, 14, 15, 16,
+    ]);
   });
 
   it('is empty when no single number would have finished the word', () => {

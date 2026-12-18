@@ -19,7 +19,9 @@ const ARRIVE = 800;
 type Phase = 'play' | 'leave' | 'arrive';
 
 function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [reduced, setReduced] = useState(
+    () => matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
   useEffect(() => {
     const query = matchMedia('(prefers-reduced-motion: reduce)');
     const change = () => setReduced(query.matches);
@@ -42,7 +44,9 @@ function useTabInFront(): boolean {
 function useOnScreen(ref: RefObject<Element | null>): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    const observer = new IntersectionObserver((entries) => setOn(entries[entries.length - 1].isIntersecting));
+    const observer = new IntersectionObserver((entries) =>
+      setOn(entries[entries.length - 1].isIntersecting)
+    );
     observer.observe(ref.current!);
     return () => observer.disconnect();
   }, [ref]);
@@ -87,7 +91,17 @@ export function useExample() {
   }, [running, step, phase, start, total]);
 
   const shown = still ? total : step;
-  return { show, still, start, shown, phase, paused, setPaused, you: linesAfter(demoGame.you, shown), them: linesAfter(demoGame.them, shown) };
+  return {
+    show,
+    still,
+    start,
+    shown,
+    phase,
+    paused,
+    setPaused,
+    you: linesAfter(demoGame.you, shown),
+    them: linesAfter(demoGame.them, shown),
+  };
 }
 
 /** What the caption says about the call just made. */
@@ -99,12 +113,20 @@ function caption(example: ReturnType<typeof useExample>): string {
   const mine = (shown - 1) % 2 === 0;
   const number = demoGame.calls[shown - 1];
   const caller = mine ? 'You call' : DEMO_OPPONENT + ' calls';
-  if (mine && you > linesAfter(demoGame.you, shown - 1)) return `You call ${number}. A full line, so ${DEMO_WORD[you - 1]} is crossed out.`;
-  if (them > linesAfter(demoGame.them, shown - 1)) return `${caller} ${number}, and it gives ${DEMO_OPPONENT} a line.`;
+  if (mine && you > linesAfter(demoGame.you, shown - 1))
+    return `You call ${number}. A full line, so ${DEMO_WORD[you - 1]} is crossed out.`;
+  if (them > linesAfter(demoGame.them, shown - 1))
+    return `${caller} ${number}, and it gives ${DEMO_OPPONENT} a line.`;
   return `${caller} ${number}. It is marked on both boards.`;
 }
 
-export function Demo({ example, onPlay }: { example: ReturnType<typeof useExample>; onPlay: () => void }) {
+export function Demo({
+  example,
+  onPlay,
+}: {
+  example: ReturnType<typeof useExample>;
+  onPlay: () => void;
+}) {
   const { show, still, shown, phase, paused, setPaused, you, them } = example;
   const youBoard = useRef<HTMLDivElement>(null);
   const themBoard = useRef<HTMLDivElement>(null);
@@ -117,11 +139,16 @@ export function Demo({ example, onPlay }: { example: ReturnType<typeof useExampl
     if (still || shown !== before + 1) return;
     const number = demoGame.calls[shown - 1];
     const mine = (shown - 1) % 2 === 0;
-    const pens = [movePen(youBoard.current!, DEMO_N, demoGame.you.indexOf(number), mine), movePen(themBoard.current!, DEMO_N, demoGame.them.indexOf(number), mine)];
+    const pens = [
+      movePen(youBoard.current!, DEMO_N, demoGame.you.indexOf(number), mine),
+      movePen(themBoard.current!, DEMO_N, demoGame.them.indexOf(number), mine),
+    ];
     return () => pens.forEach((pen) => pen.cancel());
   }, [shown, still]);
 
-  const calls: Call[] = demoGame.calls.slice(0, shown).map((number, index) => ({ number, mine: index % 2 === 0 }));
+  const calls: Call[] = demoGame.calls
+    .slice(0, shown)
+    .map((number, index) => ({ number, mine: index % 2 === 0 }));
   const freshNumber = calls.length ? calls[calls.length - 1].number : undefined;
   const boards = (
     <>
@@ -131,7 +158,15 @@ export function Demo({ example, onPlay }: { example: ReturnType<typeof useExampl
           <span className="theirs-name">{DEMO_OPPONENT}</span>
         </p>
         <div className="ink-board" ref={themBoard}>
-          <Board n={DEMO_N} board={demoGame.them} calls={calls} onCall={onPlay} fresh={freshNumber} theirs pointerOnly />
+          <Board
+            n={DEMO_N}
+            board={demoGame.them}
+            calls={calls}
+            onCall={onPlay}
+            fresh={freshNumber}
+            theirs
+            pointerOnly
+          />
           <Pens n={DEMO_N} />
         </div>
       </div>
@@ -141,7 +176,14 @@ export function Demo({ example, onPlay }: { example: ReturnType<typeof useExampl
           <Word word={DEMO_WORD} crossed={you} live={!still} />
         </p>
         <div className="ink-board" ref={youBoard}>
-          <Board n={DEMO_N} board={demoGame.you} calls={calls} onCall={onPlay} fresh={freshNumber} pointerOnly />
+          <Board
+            n={DEMO_N}
+            board={demoGame.you}
+            calls={calls}
+            onCall={onPlay}
+            fresh={freshNumber}
+            pointerOnly
+          />
           <Pens n={DEMO_N} />
         </div>
       </div>
@@ -150,20 +192,35 @@ export function Demo({ example, onPlay }: { example: ReturnType<typeof useExampl
 
   return (
     <div className="stage">
-      <div className={'show' + (still ? '' : phase === 'leave' ? ' turnpage' : phase === 'arrive' ? ' arrive' : '')} ref={show} aria-hidden="true">
+      <div
+        className={
+          'show' +
+          (still ? '' : phase === 'leave' ? ' turnpage' : phase === 'arrive' ? ' arrive' : '')
+        }
+        ref={show}
+        aria-hidden="true"
+      >
         {boards}
       </div>
       <div className="caption">
         <span aria-hidden="true">{caption(example)}</span>
         {!still && (
-          <button className="icon" type="button" onClick={() => setPaused(!paused)} aria-label={paused ? 'Play the example game' : 'Pause the example game'}>
+          <button
+            className="icon"
+            type="button"
+            onClick={() => setPaused(!paused)}
+            aria-label={paused ? 'Play the example game' : 'Pause the example game'}
+          >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               {paused ? <path d="M8 5l11 7-11 7z" /> : <path d="M9 6v12M15 6v12" />}
             </svg>
           </button>
         )}
       </div>
-      <p className="sr">An example game plays here: two players take turns, each call is marked on both boards, and finished lines cross out the word.</p>
+      <p className="sr">
+        An example game plays here: two players take turns, each call is marked on both boards, and
+        finished lines cross out the word.
+      </p>
     </div>
   );
 }

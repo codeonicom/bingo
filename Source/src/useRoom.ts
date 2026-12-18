@@ -88,12 +88,20 @@ export function useRoom(code: string, name: string) {
           setProblem(message.message);
           // A nudge that came a moment early is not worth a message that stays: the next state or a few seconds clear it.
           clearTimeout(refusal);
-          if (Date.now() - nudgedAt.current < NUDGE_REFUSAL_MS) refusal = setTimeout(() => setProblem(''), NUDGE_REFUSAL_MS);
+          if (Date.now() - nudgedAt.current < NUDGE_REFUSAL_MS)
+            refusal = setTimeout(() => setProblem(''), NUDGE_REFUSAL_MS);
         } else if (message.type === 'nudge' && typeof message.nextAt === 'number') {
-          setNudge({ id: ++counted.current, from: message.from, nextAt: message.nextAt, at: Date.now() + aheadRef.current });
+          setNudge({
+            id: ++counted.current,
+            from: message.from,
+            nextAt: message.nextAt,
+            at: Date.now() + aheadRef.current,
+          });
         } else if (message.type === 'reaction' && isReaction(message.id)) {
           const latest = { id: ++counted.current, from: message.from, reaction: message.id };
-          setReactions(([first, second]) => (latest.from === 0 ? [latest, second] : [first, latest]));
+          setReactions(([first, second]) =>
+            latest.from === 0 ? [latest, second] : [first, latest]
+          );
         } // anything else is from a newer room than this page knows, and is ignored
       };
 
@@ -126,5 +134,15 @@ export function useRoom(code: string, name: string) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
   }, []);
 
-  return { state, connection, problem, clockAhead, send, nudge, reactions, banned, recordingExpected: true };
+  return {
+    state,
+    connection,
+    problem,
+    clockAhead,
+    send,
+    nudge,
+    reactions,
+    banned,
+    recordingExpected: true,
+  };
 }

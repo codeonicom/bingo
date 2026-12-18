@@ -3,8 +3,24 @@
 import type { ReactNode } from 'react';
 
 /** Whether the app should take this click itself. */
-export function staysInApp(event: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; defaultPrevented: boolean; target: string }): boolean {
-  return !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && (event.target === '' || event.target === '_self');
+export function staysInApp(event: {
+  button: number;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  defaultPrevented: boolean;
+  target: string;
+}): boolean {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey &&
+    (event.target === '' || event.target === '_self')
+  );
 }
 
 export function Link({ href, children }: { href: string; children: ReactNode }) {

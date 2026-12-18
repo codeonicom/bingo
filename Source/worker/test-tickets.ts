@@ -11,16 +11,33 @@ export interface TestClaims {
   merged_from?: string;
 }
 
-const encodeText = (value: unknown) => base64UrlEncode(new TextEncoder().encode(JSON.stringify(value)));
+const encodeText = (value: unknown) =>
+  base64UrlEncode(new TextEncoder().encode(JSON.stringify(value)));
 
-export async function signTicket(claims: TestClaims, options: { aud?: string; expiresIn?: number; issuedAt?: number } = {}): Promise<string> {
-  const key = await crypto.subtle.importKey('jwk', devKey.privateKey, { name: 'Ed25519' }, false, ['sign']);
+export async function signTicket(
+  claims: TestClaims,
+  options: { aud?: string; expiresIn?: number; issuedAt?: number } = {}
+): Promise<string> {
+  const key = await crypto.subtle.importKey('jwk', devKey.privateKey, { name: 'Ed25519' }, false, [
+    'sign',
+  ]);
   const iat = options.issuedAt ?? Math.floor(Date.now() / 1000);
   const payload: Record<string, unknown> = {
-    iss: TICKET_ISSUER, aud: options.aud ?? 'bingo', sub: claims.sub, kind: claims.kind, name: claims.name, handle: claims.handle ?? null, iat, exp: iat + (options.expiresIn ?? 600)
+    iss: TICKET_ISSUER,
+    aud: options.aud ?? 'bingo',
+    sub: claims.sub,
+    kind: claims.kind,
+    name: claims.name,
+    handle: claims.handle ?? null,
+    iat,
+    exp: iat + (options.expiresIn ?? 600),
   };
   if (claims.merged_from !== undefined) payload.merged_from = claims.merged_from;
   const signed = encodeText({ alg: 'EdDSA', typ: 'JWT' }) + '.' + encodeText(payload);
-  const signature = await crypto.subtle.sign({ name: 'Ed25519' }, key, new TextEncoder().encode(signed));
+  const signature = await crypto.subtle.sign(
+    { name: 'Ed25519' },
+    key,
+    new TextEncoder().encode(signed)
+  );
   return signed + '.' + base64UrlEncode(new Uint8Array(signature));
 }

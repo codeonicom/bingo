@@ -22,5 +22,5 @@ export default tseslint.config(
   {
     files: ['worker/**/*.ts', 'tests/**/*.mjs'],
     languageOptions: { globals: { ...globals.node, ...globals.serviceworker } },
-  },
+  }
 );

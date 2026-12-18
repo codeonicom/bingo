@@ -5,7 +5,19 @@
 // difference. Nothing is kept after the page closes; when a game ends it is reported once so it counts in the player's stats.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { computerPick } from '../shared/computer';
-import { type Game, call, giveUp, join, moreTime, newGame, pause, rematch, resume, stateFor, turnTimedOut } from '../shared/game';
+import {
+  type Game,
+  call,
+  giveUp,
+  join,
+  moreTime,
+  newGame,
+  pause,
+  rematch,
+  resume,
+  stateFor,
+  turnTimedOut,
+} from '../shared/game';
 import type { ClientMessage, RoomState } from '../shared/messages';
 import { computerReportFor, newGameId, reportComputerGame } from './report';
 import { NO_REACTIONS, type NudgeEvent } from './signals';
@@ -18,7 +30,12 @@ const THINKING = [700, 1300];
 
 function start(name: string): Game {
   // 30 seconds, always: the timer below would fire again and again with no deadline.
-  const game = newGame('solo', { word: 'BINGO', fill: 'random', starts: 'random', turnSeconds: 30 });
+  const game = newGame('solo', {
+    word: 'BINGO',
+    fill: 'random',
+    starts: 'random',
+    turnSeconds: 30,
+  });
   game.solo = true; // before the players join: the first turn has no 15-second limit
   join(game, 'me', name, Date.now());
   join(game, 'computer', 'Computer', Date.now());
@@ -33,7 +50,10 @@ export function useSoloRoom(name: string) {
   // Each round is reported once (the flag keeps a re-render from sending twice) under an id made when it is reported.
   const round = useRef({ startedAt: Date.now(), reported: false });
 
-  const view = useCallback((): RoomState => structuredClone(stateFor(game, ME, [true, true], Date.now())), [game]);
+  const view = useCallback(
+    (): RoomState => structuredClone(stateFor(game, ME, [true, true], Date.now())),
+    [game]
+  );
   const [state, setState] = useState(view);
   const [problem, setProblem] = useState('');
 
@@ -41,9 +61,17 @@ export function useSoloRoom(name: string) {
   useEffect(() => {
     if (state.phase !== 'playing') return;
     const computersTurn = state.turn === COMPUTER && !state.pause; // the computer waits out a pause
-    const wait = computersTurn ? THINKING[0] + Math.random() * (THINKING[1] - THINKING[0]) : state.deadline! - Date.now();
+    const wait = computersTurn
+      ? THINKING[0] + Math.random() * (THINKING[1] - THINKING[0])
+      : state.deadline! - Date.now();
     const timer = setTimeout(() => {
-      if (computersTurn) call(game, COMPUTER, computerPick(game.players[COMPUTER]!.board!, game.called, game.n), Date.now());
+      if (computersTurn)
+        call(
+          game,
+          COMPUTER,
+          computerPick(game.players[COMPUTER]!.board!, game.called, game.n),
+          Date.now()
+        );
       else turnTimedOut(game, Date.now());
       setState(view());
     }, wait);
@@ -76,5 +104,15 @@ export function useSoloRoom(name: string) {
     [game, view]
   );
 
-  return { state, connection: 'open' as Connection, problem, clockAhead: 0, send, nudge: null as NudgeEvent | null, reactions: NO_REACTIONS, banned: false, recordingExpected: false };
+  return {
+    state,
+    connection: 'open' as Connection,
+    problem,
+    clockAhead: 0,
+    send,
+    nudge: null as NudgeEvent | null,
+    reactions: NO_REACTIONS,
+    banned: false,
+    recordingExpected: false,
+  };
 }

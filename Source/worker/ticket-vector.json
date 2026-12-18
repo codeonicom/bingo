@@ -1,8 +1,6 @@
 {
   "publicKey": {
-    "key_ops": [
-      "verify"
-    ],
+    "key_ops": ["verify"],
     "ext": true,
     "alg": "Ed25519",
     "kty": "OKP",

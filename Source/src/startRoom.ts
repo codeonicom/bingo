@@ -4,7 +4,11 @@ import type { Fill, Starts, TurnSeconds } from '../shared/game';
 const FALLBACK = 'Could not start a game. Please try again.';
 
 /** The code of a new room. Throws an Error whose message is fit to show: the server's own, or a plain one. */
-export async function startRoom(settings: { fill: Fill; starts: Starts; turnSeconds: TurnSeconds }): Promise<string> {
+export async function startRoom(settings: {
+  fill: Fill;
+  starts: Starts;
+  turnSeconds: TurnSeconds;
+}): Promise<string> {
   let response: Response;
   let reply: { code?: string; error?: string };
   try {

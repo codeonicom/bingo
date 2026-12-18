@@ -4,13 +4,26 @@
 // sign-out links all carry this page's address, so the player lands back where they were.
 import { useEffect, useState } from 'react';
 import { Link } from './Link';
-import { type Known, accountLink, accountsAddress, getTicket, isBanned, nextKnown, onAccountChange } from './account';
+import {
+  type Known,
+  accountLink,
+  accountsAddress,
+  getTicket,
+  isBanned,
+  nextKnown,
+  onAccountChange,
+} from './account';
 
 /** What is known about the player, and whether the first look has finished. */
 export function useAccount(): { known: Known; looked: boolean } {
-  const [state, setState] = useState<{ known: Known; looked: boolean }>({ known: null, looked: false });
+  const [state, setState] = useState<{ known: Known; looked: boolean }>({
+    known: null,
+    looked: false,
+  });
   useEffect(() => {
-    const stop = onAccountChange((known) => setState((before) => ({ known: nextKnown(before.known, known), looked: true })));
+    const stop = onAccountChange((known) =>
+      setState((before) => ({ known: nextKnown(before.known, known), looked: true }))
+    );
     void getTicket(false);
     return stop;
   }, []);
@@ -22,7 +35,9 @@ export function WhoAmI() {
   const accounts = accountsAddress(location.hostname);
   if (!accounts || !looked || known === null) return null;
 
-  const link = (page: 'sign-in' | 'account' | 'sign-out', text: string) => <a href={accountLink(accounts, page, location.href)}>{text}</a>;
+  const link = (page: 'sign-in' | 'account' | 'sign-out', text: string) => (
+    <a href={accountLink(accounts, page, location.href)}>{text}</a>
+  );
 
   if (isBanned(known)) {
     return <nav className="who-am-i">{link('sign-out', 'Sign out')}</nav>;

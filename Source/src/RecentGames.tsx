@@ -24,7 +24,13 @@ export function useRecentGames(known: Known): HistoryGame[] | 'loading' | null {
     if (!who || !ticket) return;
     let current = true;
     void fetchGames(ticket, null).then((page) => {
-      if (current) setRecent({ owner: who, games: page ? page.games.filter((game) => game.outcome !== 'abandoned').slice(0, TEN) : [] });
+      if (current)
+        setRecent({
+          owner: who,
+          games: page
+            ? page.games.filter((game) => game.outcome !== 'abandoned').slice(0, TEN)
+            : [],
+        });
     });
     return () => {
       current = false;
@@ -41,21 +47,39 @@ export function RecentGames({ games }: { games: HistoryGame[] }) {
   const won = games.filter((game) => game.outcome === 'win').length;
   const lost = games.filter((game) => game.outcome === 'loss').length;
   const drawn = games.length - won - lost;
-  const counts = [won && `${won} won`, lost && `${lost} lost`, drawn && `${drawn} drawn`].filter(Boolean).join(', ');
+  const counts = [won && `${won} won`, lost && `${lost} lost`, drawn && `${drawn} drawn`]
+    .filter(Boolean)
+    .join(', ');
   return (
     <div className="tally">
       <span>
         Your last {games.length === 1 ? 'game' : `${games.length} games`}: {counts}
       </span>
-      <svg viewBox="0 0 320 30" role="img" aria-label="Newest first. A cross is a game you won, a loop is a game they won, and both is a draw.">
+      <svg
+        viewBox="0 0 320 30"
+        role="img"
+        aria-label="Newest first. A cross is a game you won, a loop is a game they won, and both is a draw."
+      >
         {games.map((game, index) => {
           const left = index * 32;
           const cross = (
-            <path className="mine" strokeWidth={game.outcome === 'win' ? 4 : 3} d={game.outcome === 'win' ? stroke(left + 6, 5, left + 25, 25, index + 1) + stroke(left + 25, 5, left + 6, 25, index + 60) : stroke(left + 10, 9, left + 22, 21, index + 1, 3) + stroke(left + 22, 9, left + 10, 21, index + 60, 3)} />
+            <path
+              className="mine"
+              strokeWidth={game.outcome === 'win' ? 4 : 3}
+              d={
+                game.outcome === 'win'
+                  ? stroke(left + 6, 5, left + 25, 25, index + 1) +
+                    stroke(left + 25, 5, left + 6, 25, index + 60)
+                  : stroke(left + 10, 9, left + 22, 21, index + 1, 3) +
+                    stroke(left + 22, 9, left + 10, 21, index + 60, 3)
+              }
+            />
           );
           return (
             <g key={index}>
-              {game.outcome !== 'win' && <path className="theirs" strokeWidth="3.5" d={loop(left + 16, 15, 11, index + 3)} />}
+              {game.outcome !== 'win' && (
+                <path className="theirs" strokeWidth="3.5" d={loop(left + 16, 15, 11, index + 3)} />
+              )}
               {game.outcome !== 'loss' && cross}
             </g>
           );

@@ -50,19 +50,22 @@ function roomFor(env: Env, code: string) {
 
 async function createRoom(request: Request, env: Env): Promise<Response> {
   const settings = readSettings(await request.json().catch(() => null));
-  if (!settings) return Response.json({ error: 'Those game settings are not valid.' }, { status: 400 });
+  if (!settings)
+    return Response.json({ error: 'Those game settings are not valid.' }, { status: 400 });
 
   // A code that is already in use is refused by its room, so try another.
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = randomCode();
-    if (await roomFor(env, code).create(code, settings, new URL(request.url).origin)) return Response.json({ code });
+    if (await roomFor(env, code).create(code, settings, new URL(request.url).origin))
+      return Response.json({ code });
   }
   return Response.json({ error: 'Could not make a room. Please try again.' }, { status: 503 });
 }
 
 // The one browser that holds a seat is told how its game stands; anyone else, and a code with no room, gets a 404.
 async function roomStatus(request: Request, env: Env, code: string): Promise<Response> {
-  const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+  const reply = (body: unknown, status = 200) =>
+    Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
   const text = await boundedText(request, MAX_STATUS_BYTES);
   let body: { secret?: unknown } | null = null;
   try {
@@ -71,7 +74,8 @@ async function roomStatus(request: Request, env: Env, code: string): Promise<Res
     // not JSON
   }
   const secret = body?.secret;
-  if (typeof secret !== 'string' || secret.length < 16 || secret.length > 200) return reply({ error: 'That request could not be read.' }, 400);
+  if (typeof secret !== 'string' || secret.length < 16 || secret.length > 200)
+    return reply({ error: 'That request could not be read.' }, 400);
   const found = await roomFor(env, code).status(secret);
   return found ? reply(found) : reply({ error: 'There is no game for you with that code.' }, 404);
 }
@@ -82,13 +86,21 @@ export default {
 
     // Every address under /r/ reaches the Worker. It is the app's page; a room code also gets an invite's tags, and never wakes the room.
     if (pathname.startsWith('/r/')) {
-      const invite = /^\/r\/[a-z0-9]{6}\/?$/i.test(pathname) && (request.method === 'GET' || request.method === 'HEAD');
+      const invite =
+        /^\/r\/[a-z0-9]{6}\/?$/i.test(pathname) &&
+        (request.method === 'GET' || request.method === 'HEAD');
       const page = await env.ASSETS.fetch(request);
       return invite ? invitePage(page) : page;
     }
 
-    if (pathname.startsWith('/api/') && !originAllowed(request.headers.get('Origin'), request.url)) {
-      return Response.json({ error: 'This address is not allowed to use the game.' }, { status: 403 });
+    if (
+      pathname.startsWith('/api/') &&
+      !originAllowed(request.headers.get('Origin'), request.url)
+    ) {
+      return Response.json(
+        { error: 'This address is not allowed to use the game.' },
+        { status: 403 }
+      );
     }
 
     const history = await apiRoute(request, env);
@@ -98,11 +110,15 @@ export default {
 
     const failing = pathname.match(/^\/api\/rooms\/([a-z0-9]{6})\/fail-next-record$/);
     if (failing && request.method === 'POST') {
-      if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(request.url).hostname)) return Response.json({ error: 'Not found.' }, { status: 404 });
+      if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(request.url).hostname))
+        return Response.json({ error: 'Not found.' }, { status: 404 });
       const body = (await request.json().catch(() => null)) as { mode?: unknown } | null;
-      if (body?.mode !== 'before' && body?.mode !== 'after') return Response.json({ error: 'The mode is before or after.' }, { status: 400 });
+      if (body?.mode !== 'before' && body?.mode !== 'after')
+        return Response.json({ error: 'The mode is before or after.' }, { status: 400 });
       const stored = await roomFor(env, failing[1]).failNextRecord(body.mode);
-      return stored ? Response.json({ ok: true }) : Response.json({ error: 'There is no game with that code.' }, { status: 404 });
+      return stored
+        ? Response.json({ ok: true })
+        : Response.json({ error: 'There is no game with that code.' }, { status: 404 });
     }
 
     const status = pathname.match(/^\/api\/rooms\/([a-z0-9]{6})\/status$/);
@@ -112,5 +128,5 @@ export default {
     if (socket && request.method === 'GET') return roomFor(env, socket[1]).fetch(request);
 
     return Response.json({ error: 'Not found.' }, { status: 404 });
-  }
+  },
 } satisfies ExportedHandler<Env>;

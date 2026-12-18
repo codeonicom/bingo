@@ -45,7 +45,9 @@ const keyCache = new Map<string, Promise<CryptoKey>>();
 function importPublicKey(jwkText: string): Promise<CryptoKey> {
   let key = keyCache.get(jwkText);
   if (!key) {
-    key = crypto.subtle.importKey('jwk', JSON.parse(jwkText), { name: 'Ed25519' }, false, ['verify']);
+    key = crypto.subtle.importKey('jwk', JSON.parse(jwkText), { name: 'Ed25519' }, false, [
+      'verify',
+    ]);
     keyCache.set(jwkText, key);
     // A key that failed to import must not stay cached as a failure forever.
     key.catch(() => keyCache.delete(jwkText));
@@ -58,7 +60,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** The ticket's claims if it is genuine, meant for `audience` and current at `now` (milliseconds); otherwise null. Never throws. */
-export async function verifyTicket(ticket: unknown, publicKeyJwk: string | undefined, audience: string, now: number): Promise<TicketClaims | null> {
+export async function verifyTicket(
+  ticket: unknown,
+  publicKeyJwk: string | undefined,
+  audience: string,
+  now: number
+): Promise<TicketClaims | null> {
   try {
     if (typeof ticket !== 'string' || ticket.length > MAX_TICKET_LENGTH) return null;
     if (typeof publicKeyJwk !== 'string' || publicKeyJwk === '') return null;
@@ -73,7 +80,8 @@ export async function verifyTicket(ticket: unknown, publicKeyJwk: string | undef
     if (signature.length !== 64) return null;
     const key = await importPublicKey(publicKeyJwk);
     const signedBytes = new TextEncoder().encode(`${headerText}.${payloadText}`);
-    if (!(await crypto.subtle.verify({ name: 'Ed25519' }, key, signature, signedBytes))) return null;
+    if (!(await crypto.subtle.verify({ name: 'Ed25519' }, key, signature, signedBytes)))
+      return null;
 
     // Only after the signature holds do we trust the payload enough to read it.
     const c = JSON.parse(new TextDecoder().decode(base64UrlDecode(payloadText)));
@@ -82,11 +90,26 @@ export async function verifyTicket(ticket: unknown, publicKeyJwk: string | undef
     if (typeof c.sub !== 'string' || c.sub === '' || typeof c.name !== 'string') return null;
     if (c.kind !== 'guest' && c.kind !== 'full') return null;
     if (c.handle !== null && typeof c.handle !== 'string') return null;
-    if (typeof c.iat !== 'number' || typeof c.exp !== 'number' || !Number.isFinite(c.iat) || !Number.isFinite(c.exp)) return null;
+    if (
+      typeof c.iat !== 'number' ||
+      typeof c.exp !== 'number' ||
+      !Number.isFinite(c.iat) ||
+      !Number.isFinite(c.exp)
+    )
+      return null;
     if (c.merged_from !== undefined && typeof c.merged_from !== 'string') return null;
     if (!(c.exp * 1000 > now) || !(c.iat * 1000 <= now + CLOCK_SKEW_MS)) return null;
 
-    const claims: TicketClaims = { iss: c.iss, aud: c.aud, sub: c.sub, kind: c.kind, name: c.name, handle: c.handle, iat: c.iat, exp: c.exp };
+    const claims: TicketClaims = {
+      iss: c.iss,
+      aud: c.aud,
+      sub: c.sub,
+      kind: c.kind,
+      name: c.name,
+      handle: c.handle,
+      iat: c.iat,
+      exp: c.exp,
+    };
     if (c.merged_from !== undefined) claims.merged_from = c.merged_from;
     return claims;
   } catch {

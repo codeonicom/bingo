@@ -15,7 +15,7 @@ export function reportVisit(host = window.location.hostname): void {
     method: 'POST',
     mode: 'no-cors',
     keepalive: true,
-    body: JSON.stringify({ name: 'tool:bingo:visits' })
+    body: JSON.stringify({ name: 'tool:bingo:visits' }),
   }).catch(() => {});
 }
 
@@ -33,7 +33,7 @@ export async function reportComputerGame(report: ComputerReport, name: string): 
       method: 'POST',
       keepalive: true,
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + known.ticket },
-      body: JSON.stringify(report)
+      body: JSON.stringify(report),
     });
   } catch {
     // never reported, never shown
@@ -44,7 +44,9 @@ export async function reportComputerGame(report: ComputerReport, name: string): 
  * A random version 4 id. `randomUUID` only exists on secure pages, so a phone testing over plain
  * http gets one built from `getRandomValues`, which works everywhere; the server accepts either.
  */
-export function newGameId(source: { randomUUID?: () => string; getRandomValues: (bytes: Uint8Array) => Uint8Array } = crypto): string {
+export function newGameId(
+  source: { randomUUID?: () => string; getRandomValues: (bytes: Uint8Array) => Uint8Array } = crypto
+): string {
   if (source.randomUUID) return source.randomUUID();
   const bytes = source.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6]! & 0x0f) | 0x40;

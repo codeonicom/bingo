@@ -61,7 +61,9 @@ export function score(board: Board, called: readonly number[], n: number): numbe
  */
 export function oneAway(board: Board, called: readonly number[], n: number): number[] {
   const isCalled = new Set(called);
-  return board.filter((number) => !isCalled.has(number) && score(board, [...called, number], n) >= n);
+  return board.filter(
+    (number) => !isCalled.has(number) && score(board, [...called, number], n) >= n
+  );
 }
 
 export type Outcome = { winner: 0 | 1 | null; reason: 'win' | 'draw' } | null;

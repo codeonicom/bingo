@@ -4,5 +4,12 @@ import type { Game } from './game';
 import type { ComputerReport } from './messages';
 
 export function computerReportFor(game: Game, id: string, startedAt: number): ComputerReport {
-  return { id, startedAt, word: game.word, boards: [game.players[0]!.board!, game.players[1]!.board!], called: game.called, result: game.result! };
+  return {
+    id,
+    startedAt,
+    word: game.word,
+    boards: [game.players[0]!.board!, game.players[1]!.board!],
+    called: game.called,
+    result: game.result!,
+  };
 }

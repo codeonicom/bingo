@@ -3,15 +3,26 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GamesPage, HistoryGame, MeReply } from '../shared/history';
 import { accountLink, accountsAddress, getTicket, isBanned } from './account';
-import { fetchGames, fetchMine, howItEnded, opponentLabel, outcomeWord, whoIsSignedIn } from './history';
+import {
+  fetchGames,
+  fetchMine,
+  howItEnded,
+  opponentLabel,
+  outcomeWord,
+  whoIsSignedIn,
+} from './history';
 import { Link } from './Link';
 import { Board } from './Board';
 import { StatsBlocks } from './StatsBlocks';
 import { useAccount } from './WhoAmI';
 
-type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; owner: string; me: MeReply; games: HistoryGame[]; next: number | null };
+type Load =
+  | { state: 'loading' }
+  | { state: 'failed' }
+  | { state: 'ready'; owner: string; me: MeReply; games: HistoryGame[]; next: number | null };
 
-const date = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const date = (ms: number) =>
+  new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 function Boards({ game }: { game: HistoryGame }) {
   if (!game.board) return <p className="muted">The boards were not kept for this game.</p>;
@@ -21,14 +32,23 @@ function Boards({ game }: { game: HistoryGame }) {
       <div className="boards">
         <figure>
           <figcaption>Your board</figcaption>
-          <Board n={n} board={game.board} calls={game.called.map((number) => ({ number, mine: true }))} />
+          <Board
+            n={n}
+            board={game.board}
+            calls={game.called.map((number) => ({ number, mine: true }))}
+          />
         </figure>
         {game.opponentBoard && (
           <figure>
             <figcaption>
               <bdi>{opponentLabel(game.opponent)}</bdi>
             </figcaption>
-            <Board n={n} board={game.opponentBoard} calls={game.called.map((number) => ({ number, mine: false }))} theirs />
+            <Board
+              n={n}
+              board={game.opponentBoard}
+              calls={game.called.map((number) => ({ number, mine: false }))}
+              theirs
+            />
           </figure>
         )}
       </div>
@@ -45,9 +65,11 @@ function Game({ game }: { game: HistoryGame }) {
     <li>
       <details onToggle={(event) => setOpen(event.currentTarget.open)}>
         <summary>
-          <span className={'outcome ' + game.outcome}>{outcomeWord(game.outcome)}</span> <span className="against">against {label}</span>
+          <span className={'outcome ' + game.outcome}>{outcomeWord(game.outcome)}</span>{' '}
+          <span className="against">against {label}</span>
           <span className="detail">
-            {date(game.finishedAt)} · {game.mode === 'computer' ? 'Computer' : 'Link game'} · {howItEnded(game.reason)} · {game.calls} calls
+            {date(game.finishedAt)} · {game.mode === 'computer' ? 'Computer' : 'Link game'} ·{' '}
+            {howItEnded(game.reason)} · {game.calls} calls
           </span>
         </summary>
         {open && <Boards game={game} />}
@@ -73,7 +95,8 @@ export function MyGames() {
   latest.current = ticket;
   const who = whoIsSignedIn(known);
   // A list loaded for another player is never shown, not even for the moment before the new one starts loading.
-  const load: Load = loaded.state === 'ready' && loaded.owner !== who ? { state: 'loading' } : loaded;
+  const load: Load =
+    loaded.state === 'ready' && loaded.owner !== who ? { state: 'loading' } : loaded;
 
   useEffect(() => {
     const ticket = latest.current;
@@ -82,7 +105,12 @@ export function MyGames() {
     if (!who || !ticket) return;
     let current = true;
     void Promise.all([fetchMine(ticket), fetchGames(ticket, null)]).then(([me, page]) => {
-      if (current) setLoad(me && page ? { state: 'ready', owner: who, me, games: page.games, next: page.next } : { state: 'failed' });
+      if (current)
+        setLoad(
+          me && page
+            ? { state: 'ready', owner: who, me, games: page.games, next: page.next }
+            : { state: 'failed' }
+        );
     });
     return () => {
       current = false;
@@ -93,9 +121,14 @@ export function MyGames() {
     setMore('busy');
     // A ticket lasts minutes; a long read may need a fresh one.
     const fresh = await getTicket(false);
-    const page: GamesPage | null = fresh && !isBanned(fresh) && fresh.ticket ? await fetchGames(fresh.ticket, before) : null;
+    const page: GamesPage | null =
+      fresh && !isBanned(fresh) && fresh.ticket ? await fetchGames(fresh.ticket, before) : null;
     if (!page) return setMore('failed');
-    setLoad((was) => (was.state === 'ready' && was.owner === who ? { ...was, games: [...was.games, ...page.games], next: page.next } : was));
+    setLoad((was) =>
+      was.state === 'ready' && was.owner === who
+        ? { ...was, games: [...was.games, ...page.games], next: page.next }
+        : was
+    );
     setMore('idle');
   }
 
@@ -106,7 +139,12 @@ export function MyGames() {
   } else if (known === null && accounts === null) {
     body = <p className="status">Game history is not kept on this copy of the game.</p>;
   } else if (known === null) {
-    body = <p className="status">Your account could not be reached just now, so your games cannot be shown. Please try again in a moment.</p>;
+    body = (
+      <p className="status">
+        Your account could not be reached just now, so your games cannot be shown. Please try again
+        in a moment.
+      </p>
+    );
   } else if (isBanned(known)) {
     body = <p className="status">This account cannot use the game.</p>;
   } else if (!known.account || !known.ticket) {
@@ -151,7 +189,11 @@ export function MyGames() {
           )}
           {load.next !== null && (
             <div className="actions">
-              <button className="button" disabled={more === 'busy'} onClick={() => void showMore(load.next!)}>
+              <button
+                className="button"
+                disabled={more === 'busy'}
+                onClick={() => void showMore(load.next!)}
+              >
                 {more === 'busy' ? 'Loading…' : 'Show more'}
               </button>
               {more === 'failed' && (

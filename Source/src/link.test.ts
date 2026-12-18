@@ -1,7 +1,15 @@
 import { expect, it } from 'vitest';
 import { staysInApp } from './Link';
 
-const click = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, defaultPrevented: false, target: '' };
+const click = {
+  button: 0,
+  metaKey: false,
+  ctrlKey: false,
+  shiftKey: false,
+  altKey: false,
+  defaultPrevented: false,
+  target: '',
+};
 
 it('handles a plain click itself and leaves every other kind to the browser', () => {
   expect(staysInApp(click)).toBe(true);

@@ -7,13 +7,16 @@ import { GONE_PREFIX } from './records-db';
 
 // Where an id goes today: through `merged` if it is there, otherwise itself. In SQL, so a
 // merge or deletion that lands between two statements of one batch cannot be missed.
-const target = (n: number) => `(CASE WHEN EXISTS (SELECT 1 FROM merged WHERE from_id = ?${n}) THEN (SELECT to_id FROM merged WHERE from_id = ?${n}) ELSE ?${n} END)`;
+const target = (n: number) =>
+  `(CASE WHEN EXISTS (SELECT 1 FROM merged WHERE from_id = ?${n}) THEN (SELECT to_id FROM merged WHERE from_id = ?${n}) ELSE ?${n} END)`;
 
 /** Moves everything of guest `fromId` to `toId` (or wherever `toId` went), and remembers it for games still to be recorded. */
 export async function mergeAccount(db: D1Database, fromId: string, toId: string): Promise<void> {
   // Every ticket carries `merged_from` for months, so the common case is "already done": one read, no writes.
   const known = await db
-    .prepare('SELECT (SELECT to_id FROM merged WHERE from_id = ?1) AS existing, (SELECT to_id FROM merged WHERE from_id = ?2) AS onward')
+    .prepare(
+      'SELECT (SELECT to_id FROM merged WHERE from_id = ?1) AS existing, (SELECT to_id FROM merged WHERE from_id = ?2) AS onward'
+    )
     .bind(fromId, toId)
     .first<{ existing: string | null; onward: string | null }>();
   const destination = known?.onward ?? toId;
@@ -26,13 +29,19 @@ export async function mergeAccount(db: D1Database, fromId: string, toId: string)
   const to = target(2);
   const real = `${to} != ?1`;
   await db.batch([
-    db.prepare(`INSERT OR IGNORE INTO merged (from_id, to_id) SELECT ?1, ${to} WHERE ${real}`).bind(fromId, toId),
     db
-      .prepare(`UPDATE game_players SET account_id = ${to}, name = CASE WHEN substr(${to}, 1, ?3) = ?4 THEN NULL ELSE name END WHERE account_id = ?1 AND ${real}`)
+      .prepare(`INSERT OR IGNORE INTO merged (from_id, to_id) SELECT ?1, ${to} WHERE ${real}`)
+      .bind(fromId, toId),
+    db
+      .prepare(
+        `UPDATE game_players SET account_id = ${to}, name = CASE WHEN substr(${to}, 1, ?3) = ?4 THEN NULL ELSE name END WHERE account_id = ?1 AND ${real}`
+      )
       .bind(fromId, toId, GONE_PREFIX.length, GONE_PREFIX),
-    db.prepare(`UPDATE game_players SET opponent_id = ${to} WHERE opponent_id = ?1 AND ${real}`).bind(fromId, toId),
+    db
+      .prepare(`UPDATE game_players SET opponent_id = ${to} WHERE opponent_id = ?1 AND ${real}`)
+      .bind(fromId, toId),
     db.prepare(`UPDATE merged SET to_id = ${to} WHERE to_id = ?1 AND ${real}`).bind(fromId, toId),
-    db.prepare(`DELETE FROM players WHERE account_id = ?1 AND ${real}`).bind(fromId, toId)
+    db.prepare(`DELETE FROM players WHERE account_id = ?1 AND ${real}`).bind(fromId, toId),
   ]);
 }
 
@@ -44,12 +53,16 @@ export async function forgetAccount(db: D1Database, id: string): Promise<void> {
   const gone = '(SELECT to_id FROM merged WHERE from_id = ?1)';
   await db.batch([
     db
-      .prepare(`INSERT OR REPLACE INTO merged (from_id, to_id) VALUES (?1, COALESCE((SELECT to_id FROM merged WHERE from_id = ?1 AND substr(to_id, 1, ?2) = ?3), ?3 || ?4))`)
+      .prepare(
+        `INSERT OR REPLACE INTO merged (from_id, to_id) VALUES (?1, COALESCE((SELECT to_id FROM merged WHERE from_id = ?1 AND substr(to_id, 1, ?2) = ?3), ?3 || ?4))`
+      )
       .bind(id, GONE_PREFIX.length, GONE_PREFIX, crypto.randomUUID()),
-    db.prepare(`UPDATE game_players SET account_id = ${gone}, name = NULL WHERE account_id = ?1`).bind(id),
+    db
+      .prepare(`UPDATE game_players SET account_id = ${gone}, name = NULL WHERE account_id = ?1`)
+      .bind(id),
     db.prepare(`UPDATE game_players SET opponent_id = ${gone} WHERE opponent_id = ?1`).bind(id),
     db.prepare(`UPDATE merged SET to_id = ${gone} WHERE to_id = ?1 AND from_id != ?1`).bind(id),
-    db.prepare('DELETE FROM players WHERE account_id = ?1').bind(id)
+    db.prepare('DELETE FROM players WHERE account_id = ?1').bind(id),
   ]);
 }
 
@@ -108,6 +121,6 @@ export async function exportGames(db: D1Database, accountId: string): Promise<Ex
     called: JSON.parse(row.called) as number[],
     board: row.board ? (JSON.parse(row.board) as Board) : null,
     opponentBoard: row.opponent_board ? (JSON.parse(row.opponent_board) as Board) : null,
-    opponent: row.mode === 'computer' ? 'computer' : 'player'
+    opponent: row.mode === 'computer' ? 'computer' : 'player',
   }));
 }

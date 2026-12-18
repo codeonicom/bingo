@@ -50,7 +50,10 @@ export function nextKnown(previous: Known, incoming: Known): Known {
  * Which notice a game shows. None when no recording is expected (a game against the computer). A game is unrecorded when the player's own seat holds no account,
  * whatever the latest lookup said. None where no CodeOni Passport exists (a preview).
  */
-export function noticeKind(room: { expected: boolean; seatAccount: object | null; banned: boolean }, accounts: string | null): 'none' | 'unreached' | 'banned' {
+export function noticeKind(
+  room: { expected: boolean; seatAccount: object | null; banned: boolean },
+  accounts: string | null
+): 'none' | 'unreached' | 'banned' {
   if (!room.expected || room.seatAccount !== null || accounts === null) return 'none';
   return room.banned ? 'banned' : 'unreached';
 }
@@ -76,10 +79,16 @@ export function accountsAddress(host: string): string | null {
 
 /** A ticket is reused until a minute before it runs out. */
 export function ticketStillGood(reply: TicketReply | null, now: number): boolean {
-  return reply !== null && reply.ticket !== null && reply.expires !== null && reply.expires - SPARE > now;
+  return (
+    reply !== null && reply.ticket !== null && reply.expires !== null && reply.expires - SPARE > now
+  );
 }
 
-export function accountLink(accounts: string, page: 'sign-in' | 'account' | 'sign-out', returnTo: string): string {
+export function accountLink(
+  accounts: string,
+  page: 'sign-in' | 'account' | 'sign-out',
+  returnTo: string
+): string {
   return `${accounts}/${page}?return=${encodeURIComponent(returnTo)}`;
 }
 
@@ -121,11 +130,20 @@ function reusable(create: boolean, name: string | undefined, now: number): Known
   if (known.ticket === null) return create ? undefined : known;
   if (!ticketStillGood(known, now)) return undefined;
   // A guest takes the name of its latest game, so a new name needs a new ask.
-  if (known.account?.kind === 'guest' && name !== undefined && known.account.name !== cleanName(name)) return undefined;
+  if (
+    known.account?.kind === 'guest' &&
+    name !== undefined &&
+    known.account.name !== cleanName(name)
+  )
+    return undefined;
   return known;
 }
 
-async function ask(create: boolean, name: string | undefined, deps: Deps & { address: string }): Promise<Known> {
+async function ask(
+  create: boolean,
+  name: string | undefined,
+  deps: Deps & { address: string }
+): Promise<Known> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), deps.timeoutMs);
   try {
@@ -143,8 +161,23 @@ async function ask(create: boolean, name: string | undefined, deps: Deps & { add
     const { ticket, expires, account } = body;
     if (ticket !== null && typeof ticket !== 'string') return null;
     if (expires !== null && typeof expires !== 'number') return null;
-    if (account !== null && (typeof account !== 'object' || typeof account.name !== 'string' || (account.kind !== 'guest' && account.kind !== 'full'))) return null;
-    return { ticket, expires, account: account && { id: account.id, kind: account.kind, name: account.name, handle: account.handle ?? null } };
+    if (
+      account !== null &&
+      (typeof account !== 'object' ||
+        typeof account.name !== 'string' ||
+        (account.kind !== 'guest' && account.kind !== 'full'))
+    )
+      return null;
+    return {
+      ticket,
+      expires,
+      account: account && {
+        id: account.id,
+        kind: account.kind,
+        name: account.name,
+        handle: account.handle ?? null,
+      },
+    };
   } catch {
     // Unreachable, blocked, timed out or not JSON: the game goes ahead unrecorded.
     return null;
@@ -157,7 +190,11 @@ async function ask(create: boolean, name: string | undefined, deps: Deps & { add
  * Asks who this browser is. With `create`, a guest is made if there is no one yet (a game is
  * starting); without it, only looks. Null means no CodeOni Passport here or it could not be reached.
  */
-export async function getTicket(create: boolean, name?: string, overrides: Partial<Deps> = {}): Promise<Known> {
+export async function getTicket(
+  create: boolean,
+  name?: string,
+  overrides: Partial<Deps> = {}
+): Promise<Known> {
   const deps = { ...liveDeps(), ...overrides };
   // One question at a time: two callers at once must not make two guests.
   while (inFlight) await inFlight.catch(() => undefined);

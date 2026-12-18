@@ -35,7 +35,13 @@ export function Bubble({ event, name }: { event: ReactionEvent; name?: ReactNode
  * It rests for 2 seconds after a send, and is off when `enabled` is not true. It keeps its focus when off: it is
  * aria-disabled, not disabled.
  */
-export function Reactions({ enabled, onSend }: { enabled: boolean; onSend: (id: ReactionId) => void }) {
+export function Reactions({
+  enabled,
+  onSend,
+}: {
+  enabled: boolean;
+  onSend: (id: ReactionId) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [resting, setResting] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -75,14 +81,27 @@ export function Reactions({ enabled, onSend }: { enabled: boolean; onSend: (id: 
 
   const group = (kind: 'emoticon' | 'taunt') =>
     REACTIONS.filter((reaction) => reaction.kind === kind).map((reaction) => (
-      <button key={reaction.id} className="react" aria-label={reaction.label} aria-disabled={!ready} onClick={() => choose(reaction.id)}>
+      <button
+        key={reaction.id}
+        className="react"
+        aria-label={reaction.label}
+        aria-disabled={!ready}
+        onClick={() => choose(reaction.id)}
+      >
         {reaction.text}
       </button>
     ));
 
   return (
     <>
-      <button ref={button} className="button" aria-expanded={open} aria-controls="tray" aria-disabled={!ready} onClick={() => ready && setOpen(!open)}>
+      <button
+        ref={button}
+        className="button"
+        aria-expanded={open}
+        aria-controls="tray"
+        aria-disabled={!ready}
+        onClick={() => ready && setOpen(!open)}
+      >
         React
       </button>
       {open && (
@@ -96,7 +115,15 @@ export function Reactions({ enabled, onSend }: { enabled: boolean; onSend: (id: 
 }
 
 /** "Mute Bob" and "Unmute Bob": the name is cut short in the button, since it can be 200 characters long. */
-export function MuteButton({ name, muted, onToggle }: { name: ReactNode; muted: boolean; onToggle: () => void }) {
+export function MuteButton({
+  name,
+  muted,
+  onToggle,
+}: {
+  name: ReactNode;
+  muted: boolean;
+  onToggle: () => void;
+}) {
   return (
     <button className="button" onClick={onToggle}>
       {muted ? 'Unmute' : 'Mute'} <bdi>{name}</bdi>
