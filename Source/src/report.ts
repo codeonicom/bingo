@@ -3,15 +3,14 @@
 // a copy running anywhere else sends nothing. (Finished games are counted by
 // the room itself, see worker/room.ts; a game against the computer is reported below.)
 import type { ComputerReport } from '../shared/messages';
+import { COUNTS_ADDRESS, LIVE_HOST } from '../shared/site';
 import { getTicket, isBanned } from './account';
 
 export { computerReportFor } from '../shared/computer-report';
 
-const LIVE_HOST = 'bingo.codeoni.com';
-
 export function reportVisit(host = window.location.hostname): void {
   if (host !== LIVE_HOST) return;
-  void fetch('https://codeoni.com/api/counts', {
+  void fetch(COUNTS_ADDRESS, {
     method: 'POST',
     mode: 'no-cors',
     keepalive: true,

@@ -4,7 +4,7 @@
 // after every change (see shared/messages.ts). This screen only draws that
 // state and sends the player's actions.
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { NAME_MAX_LENGTH, type Seat } from '../shared/game';
+import { NAME_MAX_LENGTH, otherSeat, type Seat } from '../shared/game';
 import { Board, type Call } from './Board';
 import { accountsAddress, fullAccount, noticeKind } from './account';
 import { useAttention } from './attention';
@@ -155,7 +155,7 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
     recordingExpected,
   } = room;
   const you: Seat = state?.you ?? 0;
-  const other: Seat = you === 0 ? 1 : 0;
+  const other = otherSeat(you);
   // Muting is per game and per browser (mute.ts); there is nobody to mute against the computer.
   const [muted, setMutedState] = useState(() => isMuted(code));
   const mute: Mute = { muted, toggle: () => (setMuted(code, !muted), setMutedState(!muted)) };
@@ -190,7 +190,7 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
   }
   if (!state) return <p className="status">Connecting…</p>;
 
-  const them = state.players[state.you === 0 ? 1 : 0];
+  const them = state.players[otherSeat(state.you)];
   const theirName = them?.name ?? 'the other player';
   const latest = newest(bubbles);
   const notice = noticeKind(

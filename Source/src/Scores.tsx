@@ -1,6 +1,7 @@
 // The two players at the top of the room: each one's name and the word, with a letter crossed out for each line they
 // have. Also what each player has just said (their reaction bubble), since the scores are where it is drawn.
 import type { CSSProperties, ReactNode } from 'react';
+import { otherSeat } from '../shared/game';
 import type { RoomState } from '../shared/messages';
 import { playerLabel } from './labels';
 import { Bubble } from './Reactions';
@@ -25,7 +26,7 @@ interface ScoresProps {
 /** The two players, each with the word and a letter crossed out for each line they have. `before` is what the scores were before the call that was just made. */
 export function Scores({ state, before, bubbles }: ScoresProps) {
   const me = state.players[state.you]!;
-  const them = state.players[state.you === 0 ? 1 : 0];
+  const them = state.players[otherSeat(state.you)];
   const live = state.phase === 'playing' && !state.pause && state.turn !== null;
   return (
     <div className="scores" style={{ '--len': state.word.length } as CSSProperties}>

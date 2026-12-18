@@ -17,7 +17,7 @@
 // players reach by the room's code, wherever they are.
 import { readSettings } from '../shared/game';
 import { apiRoute, boundedText } from './api';
-import { originAllowed } from './origins';
+import { LOCAL_HOSTS, originAllowed } from './origins';
 import { invitePage } from './preview';
 import type { Room } from './room';
 
@@ -110,7 +110,7 @@ export default {
 
     const failing = pathname.match(/^\/api\/rooms\/([a-z0-9]{6})\/fail-next-record$/);
     if (failing && request.method === 'POST') {
-      if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(request.url).hostname))
+      if (!LOCAL_HOSTS.has(new URL(request.url).hostname))
         return Response.json({ error: 'Not found.' }, { status: 404 });
       const body = (await request.json().catch(() => null)) as { mode?: unknown } | null;
       if (body?.mode !== 'before' && body?.mode !== 'after')

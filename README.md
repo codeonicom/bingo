@@ -93,7 +93,7 @@ The live test records games, so a local copy needs `npm run migrate:local` (from
 npx wrangler deploy
 ```
 
-Run it from the top folder, not `Source/`: the build step it starts reinstalls `Source/`. This builds the app and publishes the Worker. Change the address under `routes` in `wrangler.jsonc` to your own first.
+Run it from the top folder, not `Source/`: the build step it starts reinstalls `Source/`. This builds the app and publishes the Worker. Change the address under `routes` in `wrangler.jsonc` to your own first, and the same address in `Source/shared/site.ts`, which says where the live copy runs and reports its visits and finished games (a copy on any other address reports nothing).
 
 The live site at bingo.codeoni.com is deployed by Cloudflare Workers Builds when a change is merged to `main`. Workers Builds does not apply database migrations, so a change that adds one needs `npx wrangler d1 migrations apply bingo --remote` run (from the top folder) before it is merged. For a copy of your own, create the database once with `npx wrangler d1 create bingo` and put the id it prints in `wrangler.jsonc`, set `TICKET_PUBLIC_KEY` there to your CodeOni Passport's public key, and publish with `npx wrangler deploy`. Local database state is kept per database id, so apply the local migrations again if the id changes.
 

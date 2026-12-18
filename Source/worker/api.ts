@@ -11,6 +11,7 @@ import { type TicketClaims, verifyTicket } from './ticket-verify';
 
 const MAX_BEARER_LENGTH = 2000;
 const MAX_REPORT_BYTES = 4096;
+const HOUR_MS = 3_600_000;
 const HANDLE = /^[a-z0-9_]{3,20}$/i;
 
 // Replies that depend on a ticket must never be kept by a shared cache.
@@ -89,7 +90,7 @@ async function computerGame(request: Request, env: Env, db: D1Database): Promise
       `SELECT COUNT(*) AS n FROM game_players p JOIN games g ON g.id = p.game_id
        WHERE p.account_id = COALESCE((SELECT to_id FROM merged WHERE from_id = ?1), ?1) AND p.finished_at > ?2 AND g.mode = 'computer'`
     )
-    .bind(claims.sub, now - 3_600_000)
+    .bind(claims.sub, now - HOUR_MS)
     .first<{ n: number }>();
   if ((recent?.n ?? 0) >= COMPUTER_GAMES_PER_HOUR)
     return reply({ error: 'Too many games reported. Try again later.' }, 429);

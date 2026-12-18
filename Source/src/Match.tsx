@@ -3,6 +3,7 @@
 // It also draws what the last call did, once: the caller's pen moving to the number and a drop of ink to each letter a
 // finished line crosses out, and holds the board for a moment after the call that ends the game so that it is seen.
 import { useEffect, useRef, useState } from 'react';
+import { otherSeat } from '../shared/game';
 import type { ClientMessage, RoomState } from '../shared/messages';
 import { Board, type Call } from './Board';
 import { Calls } from './Calls';
@@ -34,7 +35,7 @@ interface News {
 function useNews(state: RoomState): News | null {
   const scores = (): [number, number] => [
     state.players[state.you]!.score,
-    state.players[state.you === 0 ? 1 : 0]?.score ?? 0,
+    state.players[otherSeat(state.you)]?.score ?? 0,
   ];
   const [seen, setSeen] = useState<{
     round: number;
@@ -82,7 +83,7 @@ function drawCall(root: HTMLElement, state: RoomState, news: News): () => void {
   const at = board.indexOf(news.number);
   const mine = state.calledBy[state.called.length - 1] === state.you;
   const square = ink.querySelectorAll('.sq')[at];
-  const now = [state.players[state.you]!.score, state.players[state.you === 0 ? 1 : 0]?.score ?? 0];
+  const now = [state.players[state.you]!.score, state.players[otherSeat(state.you)]?.score ?? 0];
   const running = [movePen(ink, state.n, at, mine)];
   (['me', 'them'] as const).forEach((who, index) => {
     const letters = root.querySelectorAll('.score[data-who="' + who + '"] .word svg');

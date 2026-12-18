@@ -6,6 +6,7 @@
 // that finished the word for both of you, with both marks on it. A game that ended on the clock,
 // by giving up or by being called off gets today's plain words, with nothing circled.
 import type { CSSProperties, ReactNode } from 'react';
+import { otherSeat } from '../shared/game';
 import { oneAway } from '../shared/rules';
 import type { RoomState } from '../shared/messages';
 import { Board, type Call } from './Board';
@@ -47,7 +48,7 @@ export function Result({
   const look = useDrawing();
   const result = state.result!;
   const me = state.players[state.you]!;
-  const them = state.players[state.you === 0 ? 1 : 0];
+  const them = state.players[otherSeat(state.you)];
   const theirName = <bdi>{them?.name ?? 'The other player'}</bdi>;
   const won = result.winner === state.you;
   const draw = result.reason === 'draw';

@@ -4,7 +4,14 @@
 // the latest state the room sent. If the connection drops it tries again; the
 // room recognises the player by their secret and gives them their seat back.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ClientMessage, RoomState, ServerMessage } from '../shared/messages';
+import {
+  CLOSE_EXPIRED,
+  CLOSE_FULL,
+  CLOSE_REPLACED,
+  type ClientMessage,
+  type RoomState,
+  type ServerMessage,
+} from '../shared/messages';
 import { isReaction } from '../shared/reactions';
 import { getTicket, isBanned, joinMessage } from './account';
 import { mySecret } from './me';
@@ -15,11 +22,6 @@ export type Connection = 'connecting' | 'open' | 'lost' | 'full' | 'replaced' | 
 
 /** A refusal of a nudge goes from the screen by itself after this long, if no state has cleared it first. */
 const NUDGE_REFUSAL_MS = 4000;
-
-// Close codes the room uses (see worker/room.ts).
-const REPLACED = 4000;
-const FULL = 4001;
-const EXPIRED = 4002;
 
 export function useRoom(code: string, name: string) {
   const [state, setState] = useState<RoomState | null>(null);
@@ -107,9 +109,9 @@ export function useRoom(code: string, name: string) {
 
       socket.onclose = (event) => {
         if (stopped) return;
-        if (event.code === FULL) return closed('full');
-        if (event.code === REPLACED) return setConnection('replaced');
-        if (event.code === EXPIRED) return closed('gone');
+        if (event.code === CLOSE_FULL) return closed('full');
+        if (event.code === CLOSE_REPLACED) return setConnection('replaced');
+        if (event.code === CLOSE_EXPIRED) return closed('gone');
         failures += 1;
         // A room that never answered does not exist, or no longer does. Its code is kept: it may only have been
         // the network, and the front page finds out for itself.

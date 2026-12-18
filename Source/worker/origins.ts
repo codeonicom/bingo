@@ -4,7 +4,8 @@
 //
 // Allowed: no Origin at all (not a browser, which could forge the header anyway),
 // the game's own address, or a local page talking to a local server while developing.
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+/** The host names of a local run. Also what keeps the development signing key and the test-only routes off the live game. */
+export const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 export function originAllowed(origin: string | null, requestUrl: string): boolean {
   if (origin === null) return true;
