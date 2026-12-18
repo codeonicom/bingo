@@ -11,7 +11,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Result, Seat } from '../shared/game';
 import type { PlayerState, RoomState } from '../shared/messages';
 import type { Theme } from './look';
-import { Controls, Invite, Match, Room, Scores, Turn } from './RoomScreen';
+import { Controls } from './Controls';
+import { Invite } from './Invite';
+import { Match } from './Match';
+import { Room } from './RoomScreen';
+import { Scores } from './Scores';
+import { Turn } from './Turn';
 import type { ReactionEvent } from './signals';
 
 // Server rendering has no browser to ask which theme is in use, so the test says.
