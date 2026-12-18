@@ -69,3 +69,55 @@ it('knows every theme the picker offers, and gives each a way to be played', () 
   for (const id of THEME_IDS) expect(THEMES[id].modes.length).toBeGreaterThan(0);
   expect(MODES satisfies readonly Mode[]).toEqual(['device', 'light', 'dark']);
 });
+
+// The page's own copy of the look and what other tabs keep.
+async function freshPage(kept: Record<string, string>) {
+  vi.resetModules();
+  const handlers: Record<string, (event: unknown) => void> = {};
+  const html = { dataset: {} as Record<string, string> };
+  vi.stubGlobal('localStorage', { getItem: (name: string) => kept[name] ?? null, setItem: (name: string, value: string) => void (kept[name] = value) });
+  vi.stubGlobal('document', { documentElement: html });
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: (type: string, handler: () => void) => (handlers[type] = handler) }));
+  vi.stubGlobal('addEventListener', (type: string, handler: (event: unknown) => void) => (handlers[type] = handler));
+  const look = await import('./look');
+  return { look, kept, handlers, html };
+}
+
+it('follows another tab, and tells those who ask', async () => {
+  const { look, kept, handlers, html } = await freshPage({});
+  look.startLook();
+  const before = look.getLook();
+  const heard = vi.fn();
+  const stop = look.subscribeLook(heard);
+  kept['bingo-look'] = '{"theme":"hall","mode":"light"}';
+  handlers.storage({ key: 'bingo-look' });
+  expect(look.getLook()).toEqual({ theme: 'hall', mode: 'light' });
+  expect(look.getLook()).not.toBe(before);
+  expect(html.dataset).toEqual({ theme: 'hall', mode: 'light' });
+  expect(heard).toHaveBeenCalledTimes(1);
+  handlers.storage({ key: 'something-else' });
+  expect(heard).toHaveBeenCalledTimes(1);
+  stop();
+});
+
+it('never writes back a theme another tab has changed', async () => {
+  const { look, kept } = await freshPage({ 'bingo-look': '{"theme":"paper","mode":"device"}' });
+  look.startLook();
+  expect(look.getLook().theme).toBe('paper');
+  kept['bingo-look'] = '{"theme":"chalk","mode":"device"}'; // another tab, and this page has not heard yet
+  look.setLook({ mode: 'dark' });
+  expect(JSON.parse(kept['bingo-look'])).toEqual({ theme: 'chalk', mode: 'dark' });
+  expect(look.getLook()).toEqual({ theme: 'chalk', mode: 'dark' });
+});
+
+it('tells those who ask when the device changes between light and dark', async () => {
+  const { look, handlers } = await freshPage({});
+  look.startLook();
+  const before = look.getLook();
+  const heard = vi.fn();
+  look.subscribeLook(heard);
+  handlers.change({});
+  expect(heard).toHaveBeenCalledTimes(1);
+  expect(look.getLook()).not.toBe(before);
+  expect(look.getLook()).toEqual(before);
+});

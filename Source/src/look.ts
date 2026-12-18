@@ -55,11 +55,12 @@ export const deviceDark = () => {
   }
 };
 
-function read(): Look {
+/** What is kept in this browser now, or null where nothing can be kept. */
+function stored(): Look | null {
   try {
     return parseLook(localStorage.getItem(KEY));
   } catch {
-    return DEFAULT;
+    return null;
   }
 }
 
@@ -67,7 +68,14 @@ let current: Look | null = null;
 const listeners = new Set<() => void>();
 
 export function getLook(): Look {
-  return (current ??= read());
+  return (current ??= stored() ?? DEFAULT);
+}
+
+/** Tells everyone using the look. A new object, because what they compare is which one it is. */
+function announce(next: Look): void {
+  current = { ...next };
+  applyLook(current);
+  listeners.forEach((listener) => listener());
 }
 
 /** Sets data-theme and data-mode on <html>. */
@@ -79,29 +87,32 @@ export function applyLook(look: Look = getLook()): void {
 
 /** Changes the look at once, everywhere on this page, and keeps it for next time. */
 export function setLook(change: Partial<Look>): void {
-  current = { ...getLook(), ...change };
+  // Another tab may have changed the other part since this page last looked, so it is read again and not written back stale.
+  const next = { ...(stored() ?? getLook()), ...change };
   try {
-    localStorage.setItem(KEY, JSON.stringify(current));
+    localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     // nowhere to keep it: it lasts until the page is closed
   }
-  applyLook(current);
-  listeners.forEach((listener) => listener());
+  announce(next);
 }
 
-/** Applies the look when the page starts, and again when the device changes between light and dark. */
+/** Applies the look when the page starts, and again when the device changes between light and dark or another tab changes the look. */
 export function startLook(): void {
   applyLook();
   try {
-    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyLook());
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => announce(getLook()));
   } catch {
     // no media queries: the look stays as it was
   }
+  addEventListener('storage', (event) => {
+    if (event.key === KEY || event.key === null) announce(stored() ?? getLook());
+  });
 }
 
-const subscribe = (listener: () => void) => {
+export const subscribeLook = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 };
 
-export const useLook = () => useSyncExternalStore(subscribe, getLook);
+export const useLook = () => useSyncExternalStore(subscribeLook, getLook);
