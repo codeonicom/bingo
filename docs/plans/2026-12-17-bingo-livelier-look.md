@@ -42,7 +42,7 @@ Each player has room for a reaction bubble in all three. The header has a sound 
 
 - A new `Source/src/look.ts` keeps `{ theme, mode, layout }` in this browser's `localStorage` under `bingo-look`. Nothing goes to the room, so the other player never sees your choice. An unknown or missing value means Paper, matching the device.
 - It sets `data-theme` and `data-mode` on `<html>`. A few lines in `index.html` do the same before the first paint, so the page does not flash.
-- `styles.css` already draws everything from variables. Each theme sets the same list of names (`--desk`, `--face`, `--ink`, `--mine`, `--mine-text` and so on) in `Source/src/themes/themes.css`. `--mine` is for marks and fills; `--mine-text` is the darker or lighter version for words, because today's orange is too pale for small text on paper.
+- `styles.css` already draws everything from variables. Each theme sets the same list of names (`--paper`, `--card`, `--ink`, `--mine`, `--mine-text` and so on) in `Source/src/themes/themes.css`. `--mine` is for marks and fills; `--mine-text` is the darker or lighter version for words, because today's orange is too pale for small text on paper.
 - `Board.tsx` keeps its buttons, sizes and rules. What it draws comes from a theme object with five small functions: `grid`, `number`, `mark`, `line`, `tool`. Paper's are today's `stroke` code moved out.
 - No new packages, no pictures. Chalk, linen and wood grain are small SVG filters or gradients. Patrick Hand (24 KB) is already there; other lettering is drawn or a system font.
 - Only transforms, opacity and the drawing of strokes are animated. With reduced motion every mark is simply there and the example game is a finished picture.

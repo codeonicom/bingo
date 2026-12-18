@@ -19,6 +19,7 @@ Play it at [bingo.codeoni.com](https://bingo.codeoni.com). More about it on [cod
 - **Nudge:** when the other player has taken 15 seconds of their turn (7 of a first move), a Nudge button appears in the turn bar. They hear three sharp pings, the board shakes once and the bar says who is waiting. Nudges are 10 seconds apart for the first three in a turn, then once a minute. It is refused while they are away or the game is paused, and there is none against the computer.
 - **Reactions:** a React button opens sixteen fixed ones, eight emoticons and eight taunts such as "Tick tock...". They show in a bubble by the sender's name for 4 seconds, with a small pop for the other player, and can be sent every 2 seconds while the other player is there, from the placing of boards to after the result. Nothing is typed. "Mute Bob" hides their reactions and nudges in your browser; they are not told.
 - The front page lists your games that are still going, with whose turn it is and a way back.
+- **What you play on:** the button in the header of every page, and a row of tiles on the front page, choose Paper, Chalkboard or Bingo hall. Paper can be light or dark (or follow your device); Chalkboard is always dark and Bingo hall always light. The choice changes your own screen only. It is kept in your browser, and never sent to the room, so the other player plays on the one they picked.
 
 The game itself is not tied to 5: the board is as wide as the word is long, from 4 to 8 letters. The app only offers BINGO for now.
 
