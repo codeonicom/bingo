@@ -45,15 +45,18 @@ function start(name: string): Game {
 export function useSoloRoom(name: string) {
   const gameRef = useRef<Game | null>(null);
   gameRef.current ??= start(name);
+  // eslint-disable-next-line react-hooks/refs -- the game is created once, on first render, and kept in a ref for the life of the hook
   const game = gameRef.current;
 
   // Each round is reported once (the flag keeps a re-render from sending twice) under an id made when it is reported.
+  // eslint-disable-next-line react-hooks/purity -- the round start time is read once, on first render, when the ref is created
   const round = useRef({ startedAt: Date.now(), reported: false });
 
   const view = useCallback(
     (): RoomState => structuredClone(stateFor(game, ME, [true, true], Date.now())),
     [game]
   );
+  // eslint-disable-next-line react-hooks/refs -- the initial state is built once from the game that was just created; the callback only reads the game
   const [state, setState] = useState(view);
   const [problem, setProblem] = useState('');
 
@@ -76,6 +79,7 @@ export function useSoloRoom(name: string) {
       setState(view());
     }, wait);
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/refs -- the timer is re-armed on every state change as intended; the game held in the ref never changes after the first render
   }, [state, game, view]);
 
   useEffect(() => {

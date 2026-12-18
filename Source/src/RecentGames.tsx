@@ -16,6 +16,7 @@ export function useRecentGames(known: Known): HistoryGame[] | 'loading' | null {
   const ticket = known && !isBanned(known) ? known.ticket : null;
   // A renewed ticket for the same player must not load the list again, so the load reads the latest one from here.
   const latest = useRef(ticket);
+  // eslint-disable-next-line react-hooks/refs -- the latest ticket is kept in a ref on purpose so a renewed ticket does not load the list again
   latest.current = ticket;
   const who = whoIsSignedIn(known);
 

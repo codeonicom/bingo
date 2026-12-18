@@ -49,6 +49,7 @@ export function Reactions({
   const ready = enabled && !resting;
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the tray must close at once when reactions get disabled, and the effect runs only then
     if (!enabled) setOpen(false);
   }, [enabled]);
 
