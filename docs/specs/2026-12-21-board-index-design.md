@@ -2,31 +2,31 @@
 
 Status: accepted for the launch build, partly built. Built: release step 1, the rank, shape and pattern modules (`Source/shared/rank.ts`, `shape.ts`, `patterns.ts`, pull requests #24 and #25). The rest is not built.
 
-Written on 21 December 2026 and revised the same day with the owner's answers, an independent review, the owner's rule for abandoned games, and the lead's decisions on the last open calls, made on the owner's behalf while away and waiting for the owner to confirm them. Decisions marked *(owner)* are the owner's. Decisions marked *(lead's proposal)* are the lead's and wait for the owner to confirm them. The "Decisions" list at the end separates the two. Everything else describes the code as it is on `main` today.
+Written on 21 December 2026 and revised the same day with the owner's answers, an independent review, the owner's rule for abandoned games, and the lead's decisions on the last open calls, made on the owner's behalf while away and waiting for the owner to confirm them. Decisions marked _(owner)_ are the owner's. Decisions marked _(lead's proposal)_ are the lead's and wait for the owner to confirm them. The "Decisions" list at the end separates the two. Everything else describes the code as it is on `main` today.
 
 ## Intent and why
 
-Every Bingo board is an arrangement of the numbers 1 to 25 on a 5 by 5 grid. There are 25! of them: 15,511,210,043,330,985,984,000,000. The owner wants an index of every board the game ever deals or accepts, keyed by the board's own number, shown on a dashboard that takes the job seriously while knowing it can never be finished. *(owner)*
+Every Bingo board is an arrangement of the numbers 1 to 25 on a 5 by 5 grid. There are 25! of them: 15,511,210,043,330,985,984,000,000. The owner wants an index of every board the game ever deals or accepts, keyed by the board's own number, shown on a dashboard that takes the job seriously while knowing it can never be finished. _(owner)_
 
 - **It is a joke.** "It's a good joke and a good math problem." Seeing every board would take far longer than the universe has existed. The dashboard says so, with true numbers.
 - **It teaches something.** The key is the board's permutation rank (its Lehmer code, a number from 0 to 25!-1). Working with it teaches the factorial number system, big integers, symmetry and the birthday problem. It is the material for an article on the main site.
 - **It is the start of real data.** The owner wants, one day, to analyse games with a machine learning tool or have an engine play millions of games, to learn the best strategy and publish it. That is not built now, but every counted game recorded from the reset on must be good enough to replay exactly.
 - **Players get a better way to make a board.** Jumble it until they like it, start from a named pattern, or swap cells by hand. Patterns are fun, and a famous pattern is also a real weakness in this game, which makes them part of the research.
-- **Abandoned games stop counting.** "Do not count abandoned games. Just add a counter for each player for their abandon count for the last 30 days." "If a game gets abandoned because someone went without responding, it's that player's abandon, not the other's." *(owner)*
+- **Abandoned games stop counting.** "Do not count abandoned games. Just add a counter for each player for their abandon count for the last 30 days." "If a game gets abandoned because someone went without responding, it's that player's abandon, not the other's." _(owner)_
 
-All of it is in place before 1 January 2027, the day the owner announces the site publicly. When the owner says so, the stats collected so far are captured for a blog post and every stat in the system is reset. *(owner)* See "Launch and reset".
+All of it is in place before 1 January 2027, the day the owner announces the site publicly. When the owner says so, the stats collected so far are captured for a blog post and every stat in the system is reset. _(owner)_ See "Launch and reset".
 
 ## Goals
 
 1. Every board the server deals or accepts in a room is recorded once, under its permutation rank, with when, how it was made, and whether it went on to be played in a counted game. This includes boards of games that never start, abandoned games, rematch boards, every jumble and every pattern, and boards from games with no account in either seat.
 2. Boards from games against the computer are recorded too, marked as dealt in the browser, whenever the game is reported (which needs a ticket, see below). No figure about the server's own dealing mixes the two.
 3. A game with no account in either seat still leaves no game record, as today. The board index still counts its boards.
-4. An abandoned game is not a game: no game record, no replay record, nothing in either player's played, won, lost or drawn figures. *(owner)* The one player who stopped responding gets one abandon on a count of the last 30 days; the player left waiting gets nothing. *(owner)*
+4. An abandoned game is not a game: no game record, no replay record, nothing in either player's played, won, lost or drawn figures. _(owner)_ The one player who stopped responding gets one abandon on a count of the last 30 days; the player left waiting gets nothing. _(owner)_
 5. The rank is computed by small pure modules with tests (built): board to rank, rank to board, and the board's "shape" (its smallest rank under the 32 rearrangements that keep every line a line).
-6. Every player who builds a board, in a room or against the computer, can jumble it, start from one of nine named patterns, swap two cells by tapping them, or place it from empty. In rooms the server still deals, checks, labels and records every board. *(owner: "Everything" is in the launch)*
+6. Every player who builds a board, in a room or against the computer, can jumble it, start from one of nine named patterns, swap two cells by tapping them, or place it from empty. In rooms the server still deals, checks, labels and records every board. _(owner: "Everything" is in the launch)_
 7. A public dashboard at `/boards` shows the index, honestly, from one cheap read-only endpoint.
 8. Every counted game recorded from the reset on can be replayed exactly: both boards and the boards each player went through first, each call, who made it, whether the clock made it, how long the turn ran, who started, the settings and why it ended.
-9. Each pull request leaves the live game working, because each one goes live as it merges. *(owner: "Live as it merges")*
+9. Each pull request leaves the live game working, because each one goes live as it merges. _(owner: "Live as it merges")_
 
 ## Not in this work
 
@@ -34,7 +34,7 @@ All of it is in place before 1 January 2027, the day the owner announces the sit
 - **The strategy research:** a self-play simulator, an engine, any machine learning. They depend on the replay data, the anonymised export (after launch) and the pure rules in `Source/shared/`, which already allow a headless simulator.
 - **Boards other than 5 by 5 in the app.** The key works for 4 to 8 so nothing breaks if a size is added.
 - **Any link from the public index to an account, a name or a game.**
-- **Framing or embedding Bingo in another site.** Bingo stays at its own address. *(owner)* A separate small change gives Bingo a shared "Playground / Bingo" top bar; it is not part of this document.
+- **Framing or embedding Bingo in another site.** Bingo stays at its own address. _(owner)_ A separate small change gives Bingo a shared "Playground / Bingo" top bar; it is not part of this document.
 - **The dashboard on the main site.** The main site's pages may only fetch from their own host (see Constraints).
 - **The Passport's account page and its Bingo tab.** Bingo supplies the numbers through `/api/me`; the page is the Passport's work.
 - **Resetting the Passport or the main site.** They need their own runbooks; this document only lists what they must cover.
@@ -55,24 +55,24 @@ All of it is in place before 1 January 2027, the day the owner announces the sit
 
 ## Constraints
 
-| Constraint | Where it is |
-|---|---|
-| The server is the referee; a browser cannot cheat. | `docs/design.md:13`; `docs/architecture.md:76-78` |
-| Stay within hobby-scale limits: 100,000 D1 rows written a day was the sizing assumption; the account is on the Workers Paid plan, where use beyond the allowance is billed. | `docs/design.md:67-69`; `docs/specs/2026-12-16-accounts-and-social-design.md:31`, `:48`, `:238-245` |
-| A record is written once, "unless already there", retried until stored, and never affects the game. | `docs/design.md:63`; `Source/worker/records-db.ts:1-3`; `Source/worker/room.ts:96-147` |
-| A room deletes itself a day after its last change, never while a record waits. | `Source/worker/saved.ts:95-98`; `Source/worker/room.ts:358-371` |
-| The room keeps its whole state under one storage key. | `Source/worker/room.ts:89-94` |
-| Every merge to `main` goes live through Workers Builds; migrations are not applied by it and must be applied to the live database before the merge that needs them. Previews have no database and no vars. | `README.md:98`; `wrangler.jsonc` (`previews`) |
-| No third-party analytics. | `docs/specs/2026-12-16-accounts-and-social-design.md:49`, `:138` |
-| A guest's stats are visible only to that guest. | `docs/specs/2026-12-16-accounts-and-social-design.md:119`; Passport `Source/worker/pages.ts:252` |
-| A computer game is reported only with a ticket, refused without one, and at most 60 an hour per account. | `Source/src/report.ts:27-31`; `Source/worker/api.ts:92-93`, `:106-114` |
-| A computer report is at most 4,096 bytes today. | `Source/worker/api.ts:21` |
-| Every route under `/api/` accepts only the game's own origin (or none). | `Source/worker/index.ts:96-104`; `Source/worker/origins.ts` |
-| Anyone can make rooms, with no limit. | `Source/worker/index.ts:51-63` |
-| The main site's pages may fetch only from their own host (`default-src 'self'`, no `connect-src`). | codeoni.com repo, `Source/worker/security-headers.js:7-8` |
-| Each tool lives in its own repo with its own address. | `README.md:5`; accounts spec `:145` |
-| The rules are pure functions; time and randomness are passed in. | `docs/design.md:57`; `Source/shared/game.ts:1-7`; `Source/shared/rules.ts:9-10` |
-| The board size is the word's length, 4 to 8, and the Worker already accepts any such word. | `Source/shared/rules.ts:12-13`; `Source/shared/game.ts:114-125` |
+| Constraint                                                                                                                                                                                                 | Where it is                                                                                         |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| The server is the referee; a browser cannot cheat.                                                                                                                                                         | `docs/design.md:13`; `docs/architecture.md:76-78`                                                   |
+| Stay within hobby-scale limits: 100,000 D1 rows written a day was the sizing assumption; the account is on the Workers Paid plan, where use beyond the allowance is billed.                                | `docs/design.md:67-69`; `docs/specs/2026-12-16-accounts-and-social-design.md:31`, `:48`, `:238-245` |
+| A record is written once, "unless already there", retried until stored, and never affects the game.                                                                                                        | `docs/design.md:63`; `Source/worker/records-db.ts:1-3`; `Source/worker/room.ts:96-147`              |
+| A room deletes itself a day after its last change, never while a record waits.                                                                                                                             | `Source/worker/saved.ts:95-98`; `Source/worker/room.ts:358-371`                                     |
+| The room keeps its whole state under one storage key.                                                                                                                                                      | `Source/worker/room.ts:89-94`                                                                       |
+| Every merge to `main` goes live through Workers Builds; migrations are not applied by it and must be applied to the live database before the merge that needs them. Previews have no database and no vars. | `README.md:98`; `wrangler.jsonc` (`previews`)                                                       |
+| No third-party analytics.                                                                                                                                                                                  | `docs/specs/2026-12-16-accounts-and-social-design.md:49`, `:138`                                    |
+| A guest's stats are visible only to that guest.                                                                                                                                                            | `docs/specs/2026-12-16-accounts-and-social-design.md:119`; Passport `Source/worker/pages.ts:252`    |
+| A computer game is reported only with a ticket, refused without one, and at most 60 an hour per account.                                                                                                   | `Source/src/report.ts:27-31`; `Source/worker/api.ts:92-93`, `:106-114`                              |
+| A computer report is at most 4,096 bytes today.                                                                                                                                                            | `Source/worker/api.ts:21`                                                                           |
+| Every route under `/api/` accepts only the game's own origin (or none).                                                                                                                                    | `Source/worker/index.ts:96-104`; `Source/worker/origins.ts`                                         |
+| Anyone can make rooms, with no limit.                                                                                                                                                                      | `Source/worker/index.ts:51-63`                                                                      |
+| The main site's pages may fetch only from their own host (`default-src 'self'`, no `connect-src`).                                                                                                         | codeoni.com repo, `Source/worker/security-headers.js:7-8`                                           |
+| Each tool lives in its own repo with its own address.                                                                                                                                                      | `README.md:5`; accounts spec `:145`                                                                 |
+| The rules are pure functions; time and randomness are passed in.                                                                                                                                           | `docs/design.md:57`; `Source/shared/game.ts:1-7`; `Source/shared/rules.ts:9-10`                     |
+| The board size is the word's length, 4 to 8, and the Worker already accepts any such word.                                                                                                                 | `Source/shared/rules.ts:12-13`; `Source/shared/game.ts:114-125`                                     |
 
 ## How things work today
 
@@ -80,17 +80,17 @@ All of it is in place before 1 January 2027, the day the owner announces the sit
 
 - Given a perfect random source, the shuffle is uniform: every one of the 25! boards has the same chance. `Math.floor(random() * (last + 1))` adds a bias smaller than one part in 2^50, which no test could see.
 - `Math.random` in V8 (both the Worker and the browser) is a fast generator with 128 bits of state (xorshift128+ in current versions). A board needs about 83.7 bits of choice (log2 25! = 83.68). So the generator has enough states that it could in principle reach every board, but nobody has proved that it does, and it is not designed to be unpredictable: someone who sees enough of its output can in principle predict what follows. In a rematch both boards are dealt one after the other from the same generator (`game.ts:459-464`).
-- *(lead's proposal)* The room passes a crypto-backed `Random` (built from `crypto.getRandomValues`, 53 bits per call), and so does the computer game in the browser. The rules stay pure. Then the article can say plainly: uniform, every board reachable, unpredictable.
+- _(lead's proposal)_ The room passes a crypto-backed `Random` (built from `crypto.getRandomValues`, 53 bits per call), and so does the computer game in the browser. The rules stay pure. Then the article can say plainly: uniform, every board reachable, unpredictable.
 
 **Where boards are made.**
 
-| Path | Where | Code |
-|---|---|---|
-| Room, "shuffled": a seat's board is dealt when the seat is first taken | server | `game.ts:290-297` |
-| Room, rematch: both boards dealt again ("shuffled") or cleared ("manual"); rounds have no limit | server | `game.ts:449-474` |
+| Path                                                                                                                                                 | Where                      | Code                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------------- |
+| Room, "shuffled": a seat's board is dealt when the seat is first taken                                                                               | server                     | `game.ts:290-297`                              |
+| Room, rematch: both boards dealt again ("shuffled") or cleared ("manual"); rounds have no limit                                                      | server                     | `game.ts:449-474`                              |
 | Room, "own numbers": tap cells to place 1, 2, 3 and so on, maybe "fill the rest at random" in the browser, then `place`; checked with `isValidBoard` | browser, checked by server | `Source/src/PlaceBoard.tsx`; `game.ts:303-319` |
-| Computer game: both boards dealt in the browser | browser | `Source/src/useSoloRoom.ts:31-43` |
-| The front page's animated example | browser, never played | `Source/src/demoGame.ts` |
+| Computer game: both boards dealt in the browser                                                                                                      | browser                    | `Source/src/useSoloRoom.ts:31-43`              |
+| The front page's animated example                                                                                                                    | browser, never played      | `Source/src/demoGame.ts`                       |
 
 **Fill.** The room's creator chooses once, for both players: `'random'` or `'manual'` (`game.ts:21`, `:41-46`, `:114-125`; `Source/src/Home.tsx:24`, `:130-150`). A game against a friend that starts from a computer game always uses `'random'` (`Source/src/RoomScreen.tsx:91`), and so does every computer game (`useSoloRoom.ts:33-38`). In a manual room the game waits in `placing` until both boards are in, with no clock (`game.ts:210-225`): a player who never places holds the game until the room clears itself a day later.
 
@@ -98,12 +98,12 @@ All of it is in place before 1 January 2027, the day the owner announces the sit
 
 **Abandoned games today.** `reason = 'abandoned'` (`game.ts:79`, `0001_history.sql:9`) comes from four places:
 
-| How | Code | Today |
-|---|---|---|
-| The first-move clock runs out against a person: the player to move never made their first move | `game.ts:428-431` | finished, recorded as abandoned for both seats |
-| A player gives up before both have moved ("Call this game off?") | `game.ts:406-415`; `Source/src/Controls.tsx:29-77` | finished, recorded as abandoned for both seats |
-| The room is cleared a day after its last change with a game in `placing` or `playing` | `room.ts:358-364`; `record.ts:42-43` | recorded as abandoned ("Not finished") |
-| A game against the computer called off | `useSoloRoom.ts:88` | not reported, not recorded |
+| How                                                                                            | Code                                               | Today                                          |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------- | ---------------------------------------------- |
+| The first-move clock runs out against a person: the player to move never made their first move | `game.ts:428-431`                                  | finished, recorded as abandoned for both seats |
+| A player gives up before both have moved ("Call this game off?")                               | `game.ts:406-415`; `Source/src/Controls.tsx:29-77` | finished, recorded as abandoned for both seats |
+| The room is cleared a day after its last change with a game in `placing` or `playing`          | `room.ts:358-364`; `record.ts:42-43`               | recorded as abandoned ("Not finished")         |
+| A game against the computer called off                                                         | `useSoloRoom.ts:88`                                | not reported, not recorded                     |
 
 A room with a clock can only reach the third case in `placing` (a manual room where someone never placed): in `playing` the alarm keeps the game moving until it finishes. With no turn limit a game in `playing` reaches it when nobody moves for a day.
 
@@ -125,7 +125,7 @@ Two misses in a round lose the game on the clock (`game.ts:432-436`, `reason = '
 - The number means something: the ascending board is 0, the descending board is 25!-1, and boards that start alike sit near each other. "Board no. X of 15,511,210,043,330,985,984,000,000" is literally true.
 - It costs big-integer arithmetic (JavaScript `BigInt`) and about 300 small steps per board, which is nothing.
 
-**The owner chose the rank** *(owner)*, because the number is meaningful and it teaches more.
+**The owner chose the rank** _(owner)_, because the number is meaningful and it teaches more.
 
 ## The design
 
@@ -135,21 +135,21 @@ Built in release step 1 as three pure modules in `Source/shared/`, for any n fro
 
 ```ts
 // rank.ts
-export function boardCount(n: number): bigint;                    // (N²)!, the number of boards
-export function rankOf(board: Board): bigint | null;              // null when it is not a valid board
-export function boardAt(rank: bigint, n: number): Board | null;   // null when the rank is out of range
-export function keyWidth(n: number): number;                      // digits of boardCount(n) - 1
-export function rankKey(rank: bigint, n: number): string | null;  // the rank as stored and sent, zero-padded
+export function boardCount(n: number): bigint; // (N²)!, the number of boards
+export function rankOf(board: Board): bigint | null; // null when it is not a valid board
+export function boardAt(rank: bigint, n: number): Board | null; // null when the rank is out of range
+export function keyWidth(n: number): number; // digits of boardCount(n) - 1
+export function rankKey(rank: bigint, n: number): string | null; // the rank as stored and sent, zero-padded
 export function rankFromKey(key: string): bigint | null;
 // shape.ts
 export type CellMap = number[];
-export function symmetries(n: number): CellMap[];                 // the cell rearrangements that keep every line a line
-export function shapeOf(board: Board): bigint | null;             // the smallest rank among the board's images
+export function symmetries(n: number): CellMap[]; // the cell rearrangements that keep every line a line
+export function shapeOf(board: Board): bigint | null; // the smallest rank among the board's images
 export function sameShape(a: Board, b: Board): boolean;
 // patterns.ts
-export const PATTERNS: readonly Pattern[];                        // { id, name, description }, in the order to show
-export function patternBoard(id: string, n: number): Board | null;   // null when not offered for this size
-export function patternOf(board: Board): string | null;           // which pattern this board is exactly, if any
+export const PATTERNS: readonly Pattern[]; // { id, name, description }, in the order to show
+export function patternBoard(id: string, n: number): Board | null; // null when not offered for this size
+export function patternOf(board: Board): string | null; // which pattern this board is exactly, if any
 ```
 
 The rest of this document uses these names.
@@ -176,9 +176,9 @@ The group of such rearrangements, for every n from 3 to 8:
 
 The permutations that commute with r pair up the indices {i, n-1-i}: they may permute the k = floor(n/2) pairs among themselves and swap within each pair, and must fix the middle index when n is odd. There are 2^k × k! of them. With the two optional steps the group has 2^(k+2) × k! elements, all different.
 
-| n | 3 | 4 | 5 | 6 | 7 | 8 |
-|---|---|---|---|---|---|---|
-| Group size | 8 | 32 | 32 | 192 | 192 | 1536 |
+| n          | 3   | 4   | 5   | 6   | 7   | 8    |
+| ---------- | --- | --- | --- | --- | --- | ---- |
+| Group size | 8   | 32  | 32  | 192 | 192 | 1536 |
 
 For 5 by 5, k = 2, so 2^2 × 2! = 8 permutations, times 2 times 2: **32**. A brute-force search over all cell rearrangements that keep the line set (pruned by how many lines each cell and each pair of cells share, then checking every line) finds exactly 8, 32, 32, 192, 192 and 1536 for n = 3 to 8, so there are no others: no rearrangement turns a row into a diagonal, even on 4 by 4. The test must repeat that search for n = 4 and 5 using `allLines` from `rules.ts`, and check that `symmetries(n)` equals its result as a set.
 
@@ -190,19 +190,19 @@ One more symmetry matters for research, not for the index: renaming the numbers 
 
 ### Patterns (`Source/shared/patterns.ts`)
 
-Each pattern is a pure function of n, returns a board, and says which sizes it is offered for. The table matches what is built; the builder offers a pattern only where `patternBoard` returns a board. Names *(lead's proposal)*:
+Each pattern is a pure function of n, returns a board, and says which sizes it is offered for. The table matches what is built; the builder offers a pattern only where `patternBoard` returns a board. Names _(lead's proposal)_:
 
-| Id | Name | Rule | 5 by 5 board, row by row | Rank | Sizes |
-|---|---|---|---|---|---|
-| `typewriter` | Typewriter | 1 to N², row by row, left to right | 1 2 3 4 5 / 6 7 8 9 10 / ... | 0 | 4 to 8 |
-| `countdown` | Countdown | N² down to 1, row by row | 25 24 23 22 21 / ... | 15511210043330985983999999 | 4 to 8 |
-| `snake` | Snake | even rows left to right, odd rows right to left | 1 2 3 4 5 / 10 9 8 7 6 / 11 ... | 506519820400175280 | 4 to 8 |
-| `rainfall` | Rainfall | 1 to N², column by column, top to bottom | 1 6 11 16 21 / 2 7 12 17 22 / ... | 113052112061209633320240 | 4 to 8 |
-| `whirlpool` | Whirlpool | spiral clockwise from the top left corner, inwards | 1 2 3 4 5 / 16 17 18 19 6 / 15 24 25 20 7 / 14 23 22 21 8 / 13 12 11 10 9 | 1284241621545912359 | 4 to 8 |
-| `big-bang` | Big Bang | Whirlpool counted backwards (N²+1 minus the Whirlpool number), so 1 is at the centre and the numbers spiral outward | 25 24 23 22 21 / 10 9 8 7 20 / 11 2 1 6 19 / 12 3 4 5 18 / 13 14 15 16 17 | 15511208759089364438087640 | 5 and 7 (odd sizes only) |
-| `staircase` | Staircase | cells in order of r + c, then r (diagonal stripes from the top left) | 1 2 4 7 11 / 3 5 8 12 16 / 6 9 13 17 20 / 10 14 18 21 23 / 15 19 22 24 25 | 1291871392644256710840 | 4 to 8 |
-| `abracadabra` | Abracadabra | a magic square: every row, column and main diagonal has the same sum, 65 on 5 by 5. Odd n: the Siamese method (1 in the top middle, step up and right, wrapping; when the cell is taken, step down) | 17 24 1 8 15 / 23 5 7 14 16 / 4 6 13 20 22 / 10 12 19 21 3 / 11 18 25 2 9 | 10496256746906371296914104 | 4, 5, 7, 8 (odd n by the Siamese method, 4 and 8 by the doubly even method; not 6) |
-| `gallop` | Gallop | a knight's tour: each number is a knight's move from the one before. Depth-first search from the top left corner, trying moves with the fewest onward moves first (Warnsdorff), ties in a fixed move order | 1 12 25 18 3 / 22 17 2 13 24 / 11 8 23 4 19 / 16 21 6 9 14 / 7 10 15 20 5 | 284019131819744448872793 | 5 to 8 (4 by 4 has no tour) |
+| Id            | Name        | Rule                                                                                                                                                                                                       | 5 by 5 board, row by row                                                  | Rank                       | Sizes                                                                              |
+| ------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------- |
+| `typewriter`  | Typewriter  | 1 to N², row by row, left to right                                                                                                                                                                         | 1 2 3 4 5 / 6 7 8 9 10 / ...                                              | 0                          | 4 to 8                                                                             |
+| `countdown`   | Countdown   | N² down to 1, row by row                                                                                                                                                                                   | 25 24 23 22 21 / ...                                                      | 15511210043330985983999999 | 4 to 8                                                                             |
+| `snake`       | Snake       | even rows left to right, odd rows right to left                                                                                                                                                            | 1 2 3 4 5 / 10 9 8 7 6 / 11 ...                                           | 506519820400175280         | 4 to 8                                                                             |
+| `rainfall`    | Rainfall    | 1 to N², column by column, top to bottom                                                                                                                                                                   | 1 6 11 16 21 / 2 7 12 17 22 / ...                                         | 113052112061209633320240   | 4 to 8                                                                             |
+| `whirlpool`   | Whirlpool   | spiral clockwise from the top left corner, inwards                                                                                                                                                         | 1 2 3 4 5 / 16 17 18 19 6 / 15 24 25 20 7 / 14 23 22 21 8 / 13 12 11 10 9 | 1284241621545912359        | 4 to 8                                                                             |
+| `big-bang`    | Big Bang    | Whirlpool counted backwards (N²+1 minus the Whirlpool number), so 1 is at the centre and the numbers spiral outward                                                                                        | 25 24 23 22 21 / 10 9 8 7 20 / 11 2 1 6 19 / 12 3 4 5 18 / 13 14 15 16 17 | 15511208759089364438087640 | 5 and 7 (odd sizes only)                                                           |
+| `staircase`   | Staircase   | cells in order of r + c, then r (diagonal stripes from the top left)                                                                                                                                       | 1 2 4 7 11 / 3 5 8 12 16 / 6 9 13 17 20 / 10 14 18 21 23 / 15 19 22 24 25 | 1291871392644256710840     | 4 to 8                                                                             |
+| `abracadabra` | Abracadabra | a magic square: every row, column and main diagonal has the same sum, 65 on 5 by 5. Odd n: the Siamese method (1 in the top middle, step up and right, wrapping; when the cell is taken, step down)        | 17 24 1 8 15 / 23 5 7 14 16 / 4 6 13 20 22 / 10 12 19 21 3 / 11 18 25 2 9 | 10496256746906371296914104 | 4, 5, 7, 8 (odd n by the Siamese method, 4 and 8 by the doubly even method; not 6) |
+| `gallop`      | Gallop      | a knight's tour: each number is a knight's move from the one before. Depth-first search from the top left corner, trying moves with the fewest onward moves first (Warnsdorff), ties in a fixed move order | 1 12 25 18 3 / 22 17 2 13 24 / 11 8 23 4 19 / 16 21 6 9 14 / 7 10 15 20 5 | 284019131819744448872793   | 5 to 8 (4 by 4 has no tour)                                                        |
 
 Tests: each pattern is a valid board for every size it claims; Snake, Whirlpool, Big Bang and Staircase match the rules cell by cell; Abracadabra's 2n + 2 lines all sum to n(n² + 1)/2; Gallop's consecutive numbers are a knight's move apart; the 5 by 5 boards and ranks equal the table (checked against the built modules).
 
@@ -212,31 +212,34 @@ Typewriter, Countdown and Rainfall are **the same shape** (shape 0): Countdown i
 
 #### The owner's rule
 
-An abandoned game is not a game. It leaves no game record and no replay record, and it is in nobody's played, won, lost or drawn figures. *(owner)* Each player has a count of the games they abandoned in the last 30 days. Only the player who stopped responding is charged; the player left waiting is never charged, and the game does not count against them either. *(owner)*
+An abandoned game is not a game. It leaves no game record and no replay record, and it is in nobody's played, won, lost or drawn figures. _(owner)_ Each player has a count of the games they abandoned in the last 30 days. Only the player who stopped responding is charged; the player left waiting is never charged, and the game does not count against them either. _(owner)_
 
 #### When a game is abandoned, and who is charged
 
-*(lead's proposal, from the game's own states)*
+_(lead's proposal, from the game's own states)_
 
 A game **has not started** while it is `waiting` or `placing`: not both boards are in. A game **has started** once it is `playing`. A started game ends one of four ways: a win or a draw, a resignation (giving up after both have moved), a forfeit (two missed turns in a round), or an abandon. Only an abandon is not counted.
 
-| Case | State | Abandoned? | Charged |
-|---|---|---|---|
-| Only one player ever came (`waiting`), room cleared | not started | not a game | nobody |
-| `placing`, one board in, the other player never placed, room cleared (a manual room today, or a Build room with no turn limit and so no setup clock) | not started | yes | the player who never placed |
-| `placing`, neither board in, room cleared | not started | not a game | nobody |
-| Build room, the setup clock runs out | not started | no: the clock plays the draft and the game starts | nobody |
-| The first-move clock runs out (against a person, with a clock) | started | yes | the player whose first move it was |
-| "Call this game off?" before both have moved, while the other player has not moved and it is their turn | started | yes | **the other player**: the caller was left waiting on them |
-| "Call this game off?" before both have moved, in any other case (the caller is the one to move, or the other player has moved) | started | yes | the caller: they walked away from a player who was there |
-| No turn limit, nobody moves for a day, room cleared | started | yes | the player whose turn it was |
-| Two missed turns in a round (`'forfeit'`) | started | no: a counted loss for the slow player, as today | nobody |
-| Giving up after both have moved (`'resign'`) | started | no: a counted loss, as today | nobody |
-| A game against the computer called off | started | not reported, as today | nobody |
+| Case                                                                                                                                                                                      | State       | Abandoned?                                        | Charged                                                                                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Only one player ever came (`waiting`), room cleared                                                                                                                                       | not started | not a game                                        | nobody                                                                                                                                                            |
+| `placing`, one board in, the other player never placed, room cleared (a manual room today, or a Build room with no turn limit and so no setup clock)                                      | not started | yes                                               | the player who never placed                                                                                                                                       |
+| `placing`, neither board in, room cleared                                                                                                                                                 | not started | not a game                                        | nobody                                                                                                                                                            |
+| Build room, the setup clock runs out                                                                                                                                                      | not started | no: the clock plays the draft and the game starts | nobody                                                                                                                                                            |
+| The first-move clock runs out (against a person, with a clock), and the player to move is the one whose action began the round (their join, their last board or their rematch acceptance) | started     | yes                                               | the player whose first move it was: they were there, and did not move                                                                                             |
+| The first-move clock runs out, and the player to move is the one who had been waiting when the round began (or the room was saved before this was kept)                                   | started     | yes                                               | **nobody**: the player who began the round was there; the one to move may never have seen the game start                                                          |
+| "Call this game off?" before both have moved, while the other seat has no open connection                                                                                                 | started     | yes                                               | **nobody**: the other player has left, and the caller is the one who stayed                                                                                       |
+| "Call this game off?" before both have moved, the other player is to move and has not moved, and their turn has run for less than the first-move time (15 seconds, pauses not counted)    | started     | yes                                               | **nobody**: pressing the button a second into a move must not charge a player who had no time (anyone, with or without an account, could otherwise charge anyone) |
+| "Call this game off?" before both have moved, the other player is to move, has not moved, is connected and their turn has run for at least the first-move time                            | started     | yes                                               | the other player: the caller was left waiting on them                                                                                                             |
+| "Call this game off?" before both have moved, in any other case (the caller is the one to move, or the other player has moved)                                                            | started     | yes                                               | the caller: they walked away from a player who was there                                                                                                          |
+| No turn limit, nobody moves for a day, room cleared                                                                                                                                       | started     | yes                                               | the player whose turn it was                                                                                                                                      |
+| Two missed turns in a round (`'forfeit'`)                                                                                                                                                 | started     | no: a counted loss for the slow player, as today  | nobody                                                                                                                                                            |
+| Giving up after both have moved (`'resign'`)                                                                                                                                              | started     | no: a counted loss, as today                      | nobody                                                                                                                                                            |
+| A game against the computer called off                                                                                                                                                    | started     | not reported, as today                            | nobody                                                                                                                                                            |
 
-**When both stop.** The game is always waiting on exactly one player: the one whose turn it is, or, while placing, the one not yet placed. That player is charged, even if the other has gone too. In `placing` with neither board in, nobody is charged, because no one was left waiting by someone else.
+**When both stop.** For a room cleared a day after its last change, the game is always waiting on exactly one player: the one whose turn it is, or, while placing, the one not yet placed. That player is charged, even if the other has gone too. In `placing` with neither board in, nobody is charged, because no one was left waiting by someone else.
 
-The rule needs one new fact: in "Call this game off?", the room checks whose turn it is and who has moved, both already in the game (`game.turn`, `calledBy`). Nothing in the clock changes.
+The rule needs new facts. In "Call this game off?" the room checks whose turn it is and who has moved (`game.turn`, `calledBy`), whether the other seat has an open connection, and how long the turn has really run (`turnRunMs`, pauses excluded). The game also keeps `startedBy`, the seat whose action began the round (an optional field, so a room saved earlier simply charges nobody on a first-move timeout). Nothing in the clock changes.
 
 #### What changes in the code
 
@@ -254,21 +257,22 @@ The rule needs one new fact: in "Call this game off?", the room checks whose tur
 CREATE TABLE abandons (
   game_id TEXT PRIMARY KEY,
   account_id TEXT NOT NULL,
+  opponent_id TEXT,        -- the other seat's account; a game whose two seats are one account after a merge is not counted
   at INTEGER NOT NULL
 ) WITHOUT ROWID;
 CREATE INDEX abandons_account ON abandons(account_id, at);
 ```
 
 - **Write once:** `INSERT OR IGNORE` keyed by the game id, with the account mapped through `merged` in SQL as `records-db.ts:11-12` does, and the epoch guard. About 2 rows written per abandon, where an abandoned game's record cost about 14 before.
-- **Read:** `SELECT COUNT(*) FROM abandons WHERE account_id = ? AND at > ?` with now minus 30 days: an index range, a handful of rows.
+- **Read:** `SELECT COUNT(*) FROM abandons WHERE account_id = ? AND at > ? AND opponent_id IS NOT account_id` with now minus 30 days: an index range, a handful of rows.
 - **Clean-up:** a daily scheduled run of the Worker (a cron trigger in `wrangler.jsonc`, a `scheduled` handler in `index.ts`) deletes rows older than 30 days. The read filters by date anyway, so a missed run changes no number.
 - **Merge:** `mergeAccount` (`accounts-db.ts`) moves the rows to the new account. **Forget:** `forgetAccount` deletes them; a gone account has no count. **Export:** `exportAccount` adds the dates of the account's own abandons in the last 30 days.
-- **Where it shows:** in `/api/me` and on the player's own Bingo numbers in My games ("Games you abandoned in the last 30 days: N"), for guests and full accounts, and on a full account's public profile (`/api/players/HANDLE` and `/u/HANDLE`), since its point is to tell an opponent what to expect. *(lead's decision on the owner's behalf, to be confirmed)* A guest's count is seen only by that guest.
+- **Where it shows:** in `/api/me` and on the player's own Bingo numbers in My games ("Games you abandoned in the last 30 days: N"), for guests and full accounts, and on a full account's public profile (`/api/players/HANDLE` and `/u/HANDLE`), since its point is to tell an opponent what to expect. _(lead's decision on the owner's behalf, to be confirmed)_ A guest's count is seen only by that guest.
 - **For the Passport's account page:** the read method `accountStats(id)` on Bingo's `Games` entrypoint returns `{ people, computer, abandonedLast30Days }`, where `abandonedLast30Days` is this count. The method and field are specified in the Passport repository's `docs/specs/2026-12-21-site-sign-in-and-account-design.md` (section 6.3); it only reads.
 
 #### Boards in abandoned games
 
-*(lead's proposal)* Boards dealt in a game that is then abandoned still go in the public index, because the owner asked to index "all game boards that's ever generated by this server", and the index is about boards, not games. Their "played" flag is false: in the index, "played" means "the board of a counted game".
+_(lead's proposal)_ Boards dealt in a game that is then abandoned still go in the public index, because the owner asked to index "all game boards that's ever generated by this server", and the index is about boards, not games. Their "played" flag is false: in the index, "played" means "the board of a counted game".
 
 #### Research
 
@@ -281,7 +285,7 @@ An abandoned game leaves no record, so its moves are lost for replay. Only its b
 The pure game logs boards; the room moves the log to D1. In `Source/shared/game.ts`:
 
 ```ts
-export type BoardHow = 'dealt' | 'jumbled' | 'pattern' | 'edited' | 'placed';
+export type BoardHow = "dealt" | "jumbled" | "pattern" | "edited" | "placed";
 export interface BoardLogEntry {
   seat: Seat;
   round: number;
@@ -289,7 +293,7 @@ export interface BoardLogEntry {
   how: BoardHow;
   pattern: string | null; // set for 'pattern', and for 'edited' when the base was a pattern
   at: number;
-  played: boolean;        // set when the round ends counted: this was the seat's board in a counted game
+  played: boolean; // set when the round ends counted: this was the seat's board in a counted game
 }
 // Game gains: boardLog?: BoardLogEntry[]   (optional so a room saved earlier still reads)
 ```
@@ -298,11 +302,11 @@ export interface BoardLogEntry {
 - **A board is logged once per seat per round.** When a seat's board is equal to one already logged for that seat in this round (a pattern chosen twice, a `place` of the current draft, the setup clock playing the draft), the existing entry is reused and nothing new is logged. So a Build room never counts the same board twice, and a pattern pressed again and again costs nothing.
 - **Entries settle when the round ends:** when the game finishes, or when the room is cleared. If it ended counted (a win, a draw, a resignation or a forfeit), each seat's final board's entry is marked `played`; if abandoned or never started, none is.
 - At settling, the room works out each entry's key (`rankKey`), shape (`shapeOf`) and number-line bucket, and queues the entries in `Saved` as batches of at most 10, in the same storage write as the game. Queued entries hold the rank text, not the board, which keeps the stored value small.
-- Boards are logged for every room, including rooms with no account in either seat: the index is anonymous. *(lead's proposal)* With no database bound (a preview) nothing is queued, as with `keepRecord` (`saved.ts:105-109`).
+- Boards are logged for every room, including rooms with no account in either seat: the index is anonymous. _(lead's proposal)_ With no database bound (a preview) nothing is queued, as with `keepRecord` (`saved.ts:105-109`).
 
 #### Records and board batches do not wait for each other
 
-*(lead's proposal)* The flush loop (`room.ts:109-147`) writes game records and abandon notes first, then board batches, each with its own retry state in `Saved` (`retryAt`/`retries` for records as today; `boardRetryAt`/`boardRetries` for batches). A failing board batch never delays a record, and the reverse. The one alarm is set to the earliest of the turn, the record retry, the batch retry and the clean-up day (`saved.ts:88-93`).
+_(lead's proposal)_ The flush loop (`room.ts:109-147`) writes game records and abandon notes first, then board batches, each with its own retry state in `Saved` (`retryAt`/`retries` for records as today; `boardRetryAt`/`boardRetries` for batches). A failing board batch never delays a record, and the reverse. The one alarm is set to the earliest of the turn, the record retry, the batch retry and the clean-up day (`saved.ts:88-93`).
 
 Records keep today's rule: retried for as long as it takes. Board batches get a limit and a dead-letter path:
 
@@ -314,7 +318,7 @@ Records keep today's rule: retried for as long as it takes. Board batches get a 
 
 #### Computer games
 
-The computer game runs in the browser, so its boards, jumbles and patterns are dealt there, with `crypto.getRandomValues`. *(lead's proposal)* They are indexed with `dealt_in = 'browser'`:
+The computer game runs in the browser, so its boards, jumbles and patterns are dealt there, with `crypto.getRandomValues`. _(lead's proposal)_ They are indexed with `dealt_in = 'browser'`:
 
 - `useSoloRoom` keeps the same `boardLog` as a room (the same pure functions write it), for the player's seat and the computer's.
 - The report gains `boardLogs: [entries for seat 0, entries for seat 1]`, each entry `{ rank, how, pattern }` in order, at most 31 for the player's seat and 1 for the computer's (the caps below). The rank is text. The report also gains `firstSeat`, `moves` and `engine` (see Replay).
@@ -326,14 +330,14 @@ What this means, stated truthfully on the dashboard and in the privacy text: a c
 
 #### Data model (migration `Source/migrations/0002_boards.sql`)
 
-The key is stored as **decimal text, zero-padded to a fixed width per size** (26 digits for 5 by 5), beside the size n. *(lead's proposal)*
+The key is stored as **decimal text, zero-padded to a fixed width per size** (26 digits for 5 by 5), beside the size n. _(lead's proposal)_
 
 - Unique and indexable: the primary key is `(n, rank)`.
 - Sorts in true number order: within one width, SQLite's binary text order is number order, and the width depends only on n, the first key column.
 - Readable: the D1 console, the export, the JSON reply and the article all show the same number with no conversion. JSON has no big integers, so the endpoint sends text anyway.
 - The cost is 26 bytes against 11 for a big-endian BLOB, about 30 extra bytes per board with its index entry: nothing at this scale. A BLOB would sort just as well but is unreadable in the console and needs converting at every edge.
 
-Where a board was dealt is in every table, so no figure mixes the two. *(lead's proposal)*
+Where a board was dealt is in every table, so no figure mixes the two. _(lead's proposal)_
 
 ```sql
 -- One row per different board ever seen. rank: decimal, zero-padded to the width of (n*n)! - 1.
@@ -408,7 +412,7 @@ All statements go in one `db.batch`, which D1 runs as one transaction. Every sta
 
 Then, once per batch, add the batch's totals to `seen`, `played`, each `how:`, `pattern:` and `line:` count that changed, `INSERT OR IGNORE` the first board for the size and place, and insert the batch id.
 
-**The epoch guard.** Each room stores the `meta` epoch it was made under (the Worker reads it when it makes the room and passes it to `create`; a room saved before this reads as 1). Every statement a room writes, for a record, an abandon note or a batch, carries `AND (SELECT value FROM meta WHERE key = 'epoch') = ?`. After a reset adds 1 to the epoch, a room made before it still plays, and its writes succeed but change nothing, so they are not retried. This keeps games from before the reset out of the new numbers, with no date anywhere. *(lead's proposal)*
+**The epoch guard.** Each room stores the `meta` epoch it was made under (the Worker reads it when it makes the room and passes it to `create`; a room saved before this reads as 1). Every statement a room writes, for a record, an abandon note or a batch, carries `AND (SELECT value FROM meta WHERE key = 'epoch') = ?`. After a reset adds 1 to the epoch, a room made before it still plays, and its writes succeed but change nothing, so they are not retried. This keeps games from before the reset out of the new numbers, with no date anywhere. _(lead's proposal)_
 
 Tests (`boards-db.d1.test.ts`, against the local D1 like `records-db.d1.test.ts`): a batch written twice counts once; a board seen twice has a count of 2 and `distinct` 1; two boards of one shape give `shapes` 1; Typewriter, Countdown and Rainfall are one shape; server and browser totals never mix; a failed batch leaves nothing; a batch under an old epoch changes nothing and does not fail.
 
@@ -416,16 +420,16 @@ Tests (`boards-db.d1.test.ts`, against the local D1 like `records-db.d1.test.ts`
 
 Today a recorded game is **not** enough to replay it exactly. Missing:
 
-| Missing | Why it matters | Today |
-|---|---|---|
-| Who started | Turns strictly alternate (`game.ts:330-340`, a clock call too), so who started gives who made every call. | `game.firstTurn` exists but is not recorded. |
-| Which calls the clock made | A clock call is random, not a choice; it must not be learnt from. | Not kept anywhere, not even in the game. |
-| How long each turn ran | Thinking time, and whether a player plays faster when winning. | Not kept. `turnStartedAt` is not it: after a pause it is set to `deadline - turnMs` with at least 5 seconds left (`game.ts:363-366`), so it can be off by up to 5 seconds, and the alarm can fire late. |
-| Pauses | A paused turn's time means something else. | Not recorded. |
-| The settings: who starts, turn length | Play changes with the clock. | `starts` and `turnSeconds` not recorded; `fill` is. |
-| How each board was made, and the boards tried first | Patterns are predictable; what a player passes over shows preference. The anonymous `deals` table cannot be joined back to a game. | Only the room's `fill`. |
-| Which computer played, and where boards were dealt | To compare engines later. | One computer player (`Source/shared/computer.ts`), with no name. Computer-game boards are dealt in the browser. |
-| The rules version | Rules may change. | Not recorded. |
+| Missing                                             | Why it matters                                                                                                                     | Today                                                                                                                                                                                                   |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Who started                                         | Turns strictly alternate (`game.ts:330-340`, a clock call too), so who started gives who made every call.                          | `game.firstTurn` exists but is not recorded.                                                                                                                                                            |
+| Which calls the clock made                          | A clock call is random, not a choice; it must not be learnt from.                                                                  | Not kept anywhere, not even in the game.                                                                                                                                                                |
+| How long each turn ran                              | Thinking time, and whether a player plays faster when winning.                                                                     | Not kept. `turnStartedAt` is not it: after a pause it is set to `deadline - turnMs` with at least 5 seconds left (`game.ts:363-366`), so it can be off by up to 5 seconds, and the alarm can fire late. |
+| Pauses                                              | A paused turn's time means something else.                                                                                         | Not recorded.                                                                                                                                                                                           |
+| The settings: who starts, turn length               | Play changes with the clock.                                                                                                       | `starts` and `turnSeconds` not recorded; `fill` is.                                                                                                                                                     |
+| How each board was made, and the boards tried first | Patterns are predictable; what a player passes over shows preference. The anonymous `deals` table cannot be joined back to a game. | Only the room's `fill`.                                                                                                                                                                                 |
+| Which computer played, and where boards were dealt  | To compare engines later.                                                                                                          | One computer player (`Source/shared/computer.ts`), with no name. Computer-game boards are dealt in the browser.                                                                                         |
+| The rules version                                   | Rules may change.                                                                                                                  | Not recorded.                                                                                                                                                                                           |
 
 The smallest addition, with no extra rows written (only wider ones):
 
@@ -451,14 +455,14 @@ ALTER TABLE game_players ADD COLUMN edited INTEGER;  -- cells that differ from t
 
 `record.ts` copies `firstTurn`, `starts`, `turnSeconds`, `moves`, and each seat's provenance and path from the round's `boardLog`. The computer report carries the same (see Computer games), and `computer-report.ts` checks that `moves` matches `called` in length and alternates from `firstSeat`, and that times are not negative. A report without them is still accepted, with the new columns NULL.
 
-Only counted games are recorded: an abandoned game's moves are lost for replay (see Abandoned games). Games with no account in either seat still leave no record. *(lead's proposal: keep today's rule)* Nothing here changes what a history page shows.
+Only counted games are recorded: an abandoned game's moves are lost for replay (see Abandoned games). Games with no account in either seat still leave no record. _(lead's proposal: keep today's rule)_ Nothing here changes what a history page shows.
 
 #### The anonymised export (after launch)
 
 A script run by the owner, `Source/tools/export.mjs`, not a public route. It runs `npx wrangler d1 execute bingo --remote --json` with read-only `SELECT`s, paged by `finished_at`, and writes JSON Lines to a file the owner names:
 
 - One line per game: n, mode, rules, starts, turn_seconds, first_seat, both boards (as lists and ranks), each seat's provenance and path, called, moves, reason, winner seat, engine, dealt_in, and the finish date (day only). A running line number replaces the game id.
-- No account id, name, handle or opponent id. Each player gets a pseudonym instead: a made-up id that is the same for that player throughout one export, made fresh for each export so two exports cannot be joined by it. *(lead's decision on the owner's behalf, to be confirmed)*
+- No account id, name, handle or opponent id. Each player gets a pseudonym instead: a made-up id that is the same for that player throughout one export, made fresh for each export so two exports cannot be joined by it. _(lead's decision on the owner's behalf, to be confirmed)_
 - A second file with the `deals` rows (already anonymous), `at` reduced to the day.
 
 #### A self-play simulator, later
@@ -469,26 +473,26 @@ Nothing in the rules blocks one. `Source/shared/game.ts`, `rules.ts` and `comput
 
 #### The room's setting
 
-**The setting stays, with the same stored values.** *(lead's proposal)* The room's creator still chooses for both players:
+**The setting stays, with the same stored values.** _(lead's proposal)_ The room's creator still chooses for both players:
 
 - **Quick** (`'random'`, today's "Shuffled for you"): boards dealt, play starts the moment both are seated. No builder. Suits a fast game and the lobby's planned quick match (accounts spec `:90`).
 - **Build** (`'manual'`, today's "Each player places their own numbers"): each player gets the builder, starting from a dealt board.
 
-Why not per player: play starts only when both boards are in, so if either player builds, both wait anyway. Why keep the stored values: rooms saved before the merge, the `games.fill` CHECK and the lobby plan keep working with no data change. A game with a friend defaults to Quick; Build is one tap away in the settings. *(lead's decision on the owner's behalf, to be confirmed)*
+Why not per player: play starts only when both boards are in, so if either player builds, both wait anyway. Why keep the stored values: rooms saved before the merge, the `games.fill` CHECK and the lobby plan keep working with no data change. A game with a friend defaults to Quick; Build is one tap away in the settings. _(lead's decision on the owner's behalf, to be confirmed)_
 
-The computer game always opens with the builder (no one is waiting, so no clock), with a "Play" button. *(owner: the builder is in the computer game too)*
+The computer game always opens with the builder (no one is waiting, so no clock), with a "Play" button. _(owner: the builder is in the computer game too)_
 
 #### What the player can do
 
 The builder replaces `PlaceBoard.tsx`. The player always holds a complete board, so "Use this board" always works.
 
-| Tool | Where it runs | Recorded as |
-|---|---|---|
-| **Jumble**: a new board is dealt | the server (rooms) or the browser (computer game) | `jumbled` |
-| **Pattern**: pick one of the nine; it is made where the game runs | as above | `pattern`, with its id |
-| **Swap**: tap one cell, then another, and they change places | browser only, no message | `edited`, with the base it started from |
-| **Start empty**: clear and place 1, 2, 3 by tapping, then "fill the rest at random" if wanted (today's tool) | browser only | `placed` |
-| **Use this board** | sends `place` | |
+| Tool                                                                                                         | Where it runs                                     | Recorded as                             |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- | --------------------------------------- |
+| **Jumble**: a new board is dealt                                                                             | the server (rooms) or the browser (computer game) | `jumbled`                               |
+| **Pattern**: pick one of the nine; it is made where the game runs                                            | as above                                          | `pattern`, with its id                  |
+| **Swap**: tap one cell, then another, and they change places                                                 | browser only, no message                          | `edited`, with the base it started from |
+| **Start empty**: clear and place 1, 2, 3 by tapping, then "fill the rest at random" if wanted (today's tool) | browser only                                      | `placed`                                |
+| **Use this board**                                                                                           | sends `place`                                     |                                         |
 
 In a room the server decides the label, not the browser. It keeps each seat's last board it gave (`draft`). When `place` arrives: equal to the draft, the draft's entry is reused (it is already logged); equal to another board logged for that seat this round, that entry is reused; otherwise it is logged as `edited`, with `edited` = the number of cells that differ from the draft and the base's pattern kept, or as `placed` if the browser says it started empty. The browser can only make a label less special, never claim a deal or a pattern it did not get. Every board still passes `isValidBoard` (`game.ts:314`).
 
@@ -511,7 +515,7 @@ Rules, in `game.ts` (pure, tested like the rest):
 - `join` in a Build room deals the seat a draft and logs it. `rematch` does the same for both seats.
 - `jumble(game, seat, now, random)`: only in `waiting` or `placing`, only while the seat has no board, and within the caps below. It replaces the draft and logs it.
 - `pattern(game, seat, id, now)`: same conditions, an id for which `patternBoard(id, n)` is not null. A pattern already logged for the seat this round is reused, not logged again.
-- **A setup clock.** Once both seats are taken, a Build room gives 60 seconds *(lead's proposal)* to press "Use this board", using the existing deadline and alarm. When it runs out, a seat that has not placed plays its current draft, reusing its log entry, and the game starts; nobody is charged an abandon. With no turn limit (`turnSeconds` 0) there is no setup clock, as there is no turn clock. This also ends today's unlimited wait in a manual room. `turnTimedOut` gains this case; the 15-second first-move clock starts when play starts, as today.
+- **A setup clock.** Once both seats are taken, a Build room gives 60 seconds _(lead's proposal)_ to press "Use this board", using the existing deadline and alarm. When it runs out, a seat that has not placed plays its current draft, reusing its log entry, and the game starts; nobody is charged an abandon. With no turn limit (`turnSeconds` 0) there is no setup clock, as there is no turn clock. This also ends today's unlimited wait in a manual room. `turnTimedOut` gains this case; the 15-second first-move clock starts when play starts, as today.
 - The draft is part of the saved game, so a reconnect or refresh shows it. Swaps not yet sent are kept in the browser's session storage for that room.
 - A room saved before this merge, waiting in `placing` with a seat that has no draft, shows that seat the builder in "start empty" mode, and has no setup clock (its deadline is null). Nothing breaks.
 
@@ -519,17 +523,17 @@ The builder shows the board's number as the player works ("Board no. 9,842,... o
 
 #### Caps that bound the writes
 
-*(lead's proposal)*
+_(lead's proposal)_
 
-| Cap | Value | Refused with |
-|---|---|---|
-| Jumbles per seat per round | 20 | "No jumbles left. Swap cells or pick a pattern." |
-| Patterns per seat per round | 9 logged at most (each pattern logged once) | nothing: a repeat is allowed and costs nothing |
-| Boards logged per seat per round | at most 31 (1 dealt + 20 jumbles + 9 patterns + 1 final edit) | follows from the two above |
-| Boards logged per room, across all rounds | 300 | jumble, pattern and rematch are refused: "This game has dealt all its boards. Start a new game." |
-| Rematch while the database is behind | refused while 5 or more records or 200 or more board entries wait | "The last games are still being saved. Try again in a moment." |
-| Rooms made per network address | 30 a minute (new; none today) | 429 from `POST /api/rooms` |
-| Jumble, pattern and rematch per network address, across rooms | 60 a minute (new) | an `error` message |
+| Cap                                                           | Value                                                             | Refused with                                                                                     |
+| ------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Jumbles per seat per round                                    | 20                                                                | "No jumbles left. Swap cells or pick a pattern."                                                 |
+| Patterns per seat per round                                   | 9 logged at most (each pattern logged once)                       | nothing: a repeat is allowed and costs nothing                                                   |
+| Boards logged per seat per round                              | at most 31 (1 dealt + 20 jumbles + 9 patterns + 1 final edit)     | follows from the two above                                                                       |
+| Boards logged per room, across all rounds                     | 300                                                               | jumble, pattern and rematch are refused: "This game has dealt all its boards. Start a new game." |
+| Rematch while the database is behind                          | refused while 5 or more records or 200 or more board entries wait | "The last games are still being saved. Try again in a moment."                                   |
+| Rooms made per network address                                | 30 a minute (new; none today)                                     | 429 from `POST /api/rooms`                                                                       |
+| Jumble, pattern and rematch per network address, across rooms | 60 a minute (new)                                                 | an `error` message                                                                               |
 
 The per-room caps are what bound the cost; the per-address numbers only stop floods, and were raised from 5 rooms and 20 actions a minute because several people can share one address (a classroom, a household, a mobile network). The worst-case figures under "The numbers" were worked out with 5 and 20, so an address flat out is up to 6 times (rooms) and 3 times (actions) higher; it still fits the per-room bounds.
 
@@ -539,7 +543,7 @@ The two limits per address use Cloudflare's Workers rate limiting binding (`rate
 
 #### The address
 
-`/boards`, and `/boards/RANK` for one board (RANK in decimal, with or without leading zeros), so the article can link straight to a board. *(lead's proposal)* `screenFor` in `Source/src/screens.ts` adds `{ kind: 'boards'; rank: string | null }`. It does not clash: room codes live only under `/r/`, profiles under `/u/`, and `/me` and `/solo` are exact. The page is served by the single-page fallback (`wrangler.jsonc` `not_found_handling`), so the Worker needs no change for it. The header and footer link to it, and it links to the codeoni.com project page like the other pages.
+`/boards`, and `/boards/RANK` for one board (RANK in decimal, with or without leading zeros), so the article can link straight to a board. _(lead's proposal)_ `screenFor` in `Source/src/screens.ts` adds `{ kind: 'boards'; rank: string | null }`. It does not clash: room codes live only under `/r/`, profiles under `/u/`, and `/me` and `/solo` are exact. The page is served by the single-page fallback (`wrangler.jsonc` `not_found_handling`), so the Worker needs no change for it. The header and footer link to it, and it links to the codeoni.com project page like the other pages.
 
 #### The endpoint
 
@@ -551,18 +555,27 @@ The two limits per address use Cloudflare's Workers rate limiting binding (`rate
 
 ```ts
 interface PlaceTotals {
-  seen: number; distinct: number; shapes: number; played: number;
+  seen: number;
+  distinct: number;
+  shapes: number;
+  played: number;
   how: Record<BoardHow, number>;
   patterns: Record<string, number>;
-  line: number[];                         // 100 buckets from 0 to possible - 1, chance-made boards only
+  line: number[]; // 100 buckets from 0 to possible - 1, chance-made boards only
   first: { rank: string; at: number } | null;
 }
 interface BoardsReply {
   n: number;
-  possible: string;                       // boardCount(n)
+  possible: string; // boardCount(n)
   server: PlaceTotals;
   browser: PlaceTotals;
-  lookup?: { rank: string; serverTimes: number; browserTimes: number; firstDay: string | null; shapeSeen: number };
+  lookup?: {
+    rank: string;
+    serverTimes: number;
+    browserTimes: number;
+    firstDay: string | null;
+    shapeSeen: number;
+  };
 }
 ```
 
@@ -575,10 +588,10 @@ Every figure comes from these totals. Every rounded figure says "about". The hea
 3. **At this rate.** Shown once there is a full day of data. Rate = the server's different boards per day since its first board. Two honest figures:
    - "If no board ever came up twice": (25! - Y) / rate days, in years.
    - "Dealing at random, as the game does": seeing every board by chance takes about 25! × ln(25!) ≈ 58 × 25! deals (the coupon collector's problem), so about 58 times longer.
-   Each is set against the age of the universe (about 13.8 billion years) and the time the Sun has left (about 5 billion years). At 1,000 boards a day, the first is about 42 billion billion years.
+     Each is set against the age of the universe (about 13.8 billion years) and the time the Sun has left (about 5 billion years). At 1,000 boards a day, the first is about 42 billion billion years.
 4. **The number line** from 0 to 25!-1, 100 buckets, the server's boards made by chance (dealt and jumbled). They should spread evenly; the patterns, which sit at the ends and in clumps, are listed apart.
 5. **Your board.** "Your last board was no. X of 15,511,210,043,330,985,984,000,000." The browser keeps the last board it played under `bingo-last-board` and works out the number itself; nothing is sent.
-6. **Look up.** Type a number to see its board (drawn by `boardAt` in the browser), whether it has been seen, and the day it was first seen. *(lead's decision on the owner's behalf, to be confirmed)* Or make a board with the builder's tools to see its number.
+6. **Look up.** Type a number to see its board (drawn by `boardAt` in the browser), whether it has been seen, and the day it was first seen. _(lead's decision on the owner's behalf, to be confirmed)_ Or make a board with the builder's tools to see its number.
 7. **Repeats.** Exact repeats (seen minus different) and repeats once turned or mirrored (different minus shapes), with the honest note that random boards should never repeat: an even chance of one random repeat needs about 4.6 million million random boards (the birthday problem). Repeats come from patterns.
 8. **Most-used patterns**, with the note that Typewriter, Countdown and Rainfall are one shape.
 9. **The first board** since the reset: its number, its date, the board drawn.
@@ -616,12 +629,12 @@ Estimates from D1's rule that each row and each index entry changed counts as a 
 
 **The room's stored value.** The room keeps everything under one key (`room.ts:92`). The published limit for a stored value is 128 KiB for the key-value storage API (the SQLite-backed storage this game uses allows more; the design keeps to the smaller figure). The largest value during a long D1 outage, with the caps above:
 
-| Part | Most | Size |
-|---|---|---|
-| The game, including the unsettled log (2 seats × 31 entries with boards) | | about 12 KB |
-| Waiting records and abandon notes (the rematch refusal stops at 5, plus the round that just ended), each record with `moves` and two board paths | 6 | about 24 KB |
-| Waiting board entries, as rank text (the room cap stops at 300) | 300 | about 21 KB |
-| In all | | **about 57 KB**, under half the limit |
+| Part                                                                                                                                             | Most | Size                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | ---- | ------------------------------------- |
+| The game, including the unsettled log (2 seats × 31 entries with boards)                                                                         |      | about 12 KB                           |
+| Waiting records and abandon notes (the rematch refusal stops at 5, plus the round that just ended), each record with `moves` and two board paths | 6    | about 24 KB                           |
+| Waiting board entries, as rank text (the room cap stops at 300)                                                                                  | 300  | about 21 KB                           |
+| In all                                                                                                                                           |      | **about 57 KB**, under half the limit |
 
 A test builds this largest `Saved` and checks its serialised size stays under 100 KB.
 
@@ -629,23 +642,23 @@ A test builds this largest `Saved` and checks its serialised size stays under 10
 
 ## Release: live as it merges
 
-Every merge to `main` goes live at once through Workers Builds (`README.md:98`). *(owner: "Live as it merges")* So each merge below leaves the live game working on its own, and a migration is applied to the live database with `npx wrangler d1 migrations apply bingo --remote` before the merge that needs it. Every migration only adds tables and columns, so the code already live keeps working with it applied. Previews have no database and no vars, so each merge is checked with `wrangler dev` and the local database first, then on the live site right after it merges.
+Every merge to `main` goes live at once through Workers Builds (`README.md:98`). _(owner: "Live as it merges")_ So each merge below leaves the live game working on its own, and a migration is applied to the live database with `npx wrangler d1 migrations apply bingo --remote` before the merge that needs it. Every migration only adds tables and columns, so the code already live keeps working with it applied. Previews have no database and no vars, so each merge is checked with `wrangler dev` and the local database first, then on the live site right after it merges.
 
-| # | Merge | Migration first | What changes for a player |
-|---|---|---|---|
-| 1 | Rank, shape and pattern modules, with tests (`shared/` only). **Built** (#24, #25). | none | Nothing. |
-| 2 | Crypto randomness for the room's boards and clock calls | none | Nothing visible. |
-| 3 | Recording: the board log, board batches with their own retry and dead letter, the epoch, the replay fields (`moves` with `ran_ms`, `first_seat`, settings, board paths), the per-address limits on rooms. README and `docs/` privacy text in the same merge; the Passport's privacy page merged the same day in its repo. | `0002_boards.sql` | Nothing visible, except a refused room after 30 in a minute from one address. Boards start being counted. |
-| 4 | Abandoned games: no record, the charge rule, the `abandons` table, the daily clean-up, merge and forget, the count in `/api/me`, My games and (if the owner agrees) profiles; the "Abandoned" filter goes; the result screen says who it counts for | `0003_abandons.sql` | Abandoned games leave My games for new games; a player who stops responding sees "Games you abandoned in the last 30 days". |
-| 5 | `/api/boards` and `/boards` with items 1 to 6 and 9 | none | A new page, linked from the header. |
-| 6 | The builder in rooms: `jumble`, `pattern`, server labels, setup clock, caps, the builder screen, Quick and Build labels on the front page | none | Build rooms get the builder and a 60-second setup clock. Quick rooms are unchanged. |
-| 7 | The builder in the computer game, its log in the report, browser boards indexed in the same batch as the record, report size 8,192 | none | The computer game opens with the builder. |
-| 8 | Dashboard items 7, 8 and 10; `bingo-last-board` | none | The rest of the dashboard. |
-| After launch | The export script | none | Nothing. |
+| #            | Merge                                                                                                                                                                                                                                                                                                                     | Migration first     | What changes for a player                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| 1            | Rank, shape and pattern modules, with tests (`shared/` only). **Built** (#24, #25).                                                                                                                                                                                                                                       | none                | Nothing.                                                                                                                    |
+| 2            | Crypto randomness for the room's boards and clock calls                                                                                                                                                                                                                                                                   | none                | Nothing visible.                                                                                                            |
+| 3            | Recording: the board log, board batches with their own retry and dead letter, the epoch, the replay fields (`moves` with `ran_ms`, `first_seat`, settings, board paths), the per-address limits on rooms. README and `docs/` privacy text in the same merge; the Passport's privacy page merged the same day in its repo. | `0002_boards.sql`   | Nothing visible, except a refused room after 30 in a minute from one address. Boards start being counted.                   |
+| 4            | Abandoned games: no record, the charge rule, the `abandons` table, the daily clean-up, merge and forget, the count in `/api/me`, My games and (if the owner agrees) profiles; the "Abandoned" filter goes; the result screen says who it counts for                                                                       | `0003_abandons.sql` | Abandoned games leave My games for new games; a player who stops responding sees "Games you abandoned in the last 30 days". |
+| 5            | `/api/boards` and `/boards` with items 1 to 6 and 9                                                                                                                                                                                                                                                                       | none                | A new page, linked from the header.                                                                                         |
+| 6            | The builder in rooms: `jumble`, `pattern`, server labels, setup clock, caps, the builder screen, Quick and Build labels on the front page                                                                                                                                                                                 | none                | Build rooms get the builder and a 60-second setup clock. Quick rooms are unchanged.                                         |
+| 7            | The builder in the computer game, its log in the report, browser boards indexed in the same batch as the record, report size 8,192                                                                                                                                                                                        | none                | The computer game opens with the builder.                                                                                   |
+| 8            | Dashboard items 7, 8 and 10; `bingo-last-board`                                                                                                                                                                                                                                                                           | none                | The rest of the dashboard.                                                                                                  |
+| After launch | The export script                                                                                                                                                                                                                                                                                                         | none                | Nothing.                                                                                                                    |
 
 Planned days: merge 1 is done; merge 2 by 23 December, 3 and 4 by 25, 5 by 26, 6 by 28, 7 and 8 by 29, then the launch checks.
 
-**Fallback cut order.** The plan is all of it. *(owner: "Everything")* If a piece is not working well by 29 December, hold it back rather than ship it broken, in this order, smallest loss first:
+**Fallback cut order.** The plan is all of it. _(owner: "Everything")_ If a piece is not working well by 29 December, hold it back rather than ship it broken, in this order, smallest loss first:
 
 1. The export script (already after launch).
 2. Dashboard items 7, 8 and 10 (the totals behind them are still counted, so they can be shown later with true history).
@@ -659,23 +672,23 @@ Never held back: the replay data, the abandon rule, write-once batches, the epoc
 
 ### What the owner decided
 
-There is no fixed moment for the reset. "I will tell you when to do that. At that point, we will create a blog post to contain all the stats collected and then reset." *(owner)* Accounts are reset too: "Players, accounts, visitors, game counts, etc." *(owner)* So the reset is a runbook the owner starts by hand. Counting afterwards starts from empty tables, not from a date.
+There is no fixed moment for the reset. "I will tell you when to do that. At that point, we will create a blog post to contain all the stats collected and then reset." _(owner)_ Accounts are reset too: "Players, accounts, visitors, game counts, etc." _(owner)_ So the reset is a runbook the owner starts by hand. Counting afterwards starts from empty tables, not from a date.
 
 ### What Bingo keeps, and what happens to it
 
-| Where | What it holds | At the reset |
-|---|---|---|
-| D1 `games` | every recorded game | emptied |
-| D1 `game_players` | each seat: account id, kind, name, board, path, outcome | emptied |
-| D1 `players` | each account's name and username as last seen (a mirror of the Passport) | emptied |
-| D1 `merged` | signposts from old guest ids to the account they became, or to a `gone-` id | emptied (the accounts they point at are reset too) |
-| D1 `abandons` | the last 30 days of abandons per account | emptied |
-| D1 `boards`, `deals`, `board_counts`, `board_firsts`, `board_flushes`, `board_dead` | the index | emptied |
-| D1 `meta` | the epoch | 1 is added, first |
-| D1 `d1_migrations` | which migrations ran | kept |
-| Room storage (Durable Objects) | each open room's game and queues | left alone: rooms made before the reset carry the old epoch, so their writes change nothing; each room deletes itself a day after its last change |
-| Rate limits | computer reports: counted from `game_players` (`api.ts:106-114`), so emptied with it; nudges and reactions: in socket notes; the new per-address limits: in the rate limiting binding, gone within a minute | nothing to do |
-| The public totals on codeoni.com (`tool:bingo:visits`, `tool:bingo:games`) | kept by the main site | the main site's runbook |
+| Where                                                                               | What it holds                                                                                                                                                                                               | At the reset                                                                                                                                      |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1 `games`                                                                          | every recorded game                                                                                                                                                                                         | emptied                                                                                                                                           |
+| D1 `game_players`                                                                   | each seat: account id, kind, name, board, path, outcome                                                                                                                                                     | emptied                                                                                                                                           |
+| D1 `players`                                                                        | each account's name and username as last seen (a mirror of the Passport)                                                                                                                                    | emptied                                                                                                                                           |
+| D1 `merged`                                                                         | signposts from old guest ids to the account they became, or to a `gone-` id                                                                                                                                 | emptied (the accounts they point at are reset too)                                                                                                |
+| D1 `abandons`                                                                       | the last 30 days of abandons per account                                                                                                                                                                    | emptied                                                                                                                                           |
+| D1 `boards`, `deals`, `board_counts`, `board_firsts`, `board_flushes`, `board_dead` | the index                                                                                                                                                                                                   | emptied                                                                                                                                           |
+| D1 `meta`                                                                           | the epoch                                                                                                                                                                                                   | 1 is added, first                                                                                                                                 |
+| D1 `d1_migrations`                                                                  | which migrations ran                                                                                                                                                                                        | kept                                                                                                                                              |
+| Room storage (Durable Objects)                                                      | each open room's game and queues                                                                                                                                                                            | left alone: rooms made before the reset carry the old epoch, so their writes change nothing; each room deletes itself a day after its last change |
+| Rate limits                                                                         | computer reports: counted from `game_players` (`api.ts:106-114`), so emptied with it; nudges and reactions: in socket notes; the new per-address limits: in the rate limiting binding, gone within a minute | nothing to do                                                                                                                                     |
+| The public totals on codeoni.com (`tool:bingo:visits`, `tool:bingo:games`)          | kept by the main site                                                                                                                                                                                       | the main site's runbook                                                                                                                           |
 
 What the index needs before the reset: merges 3 and 4 live with their migrations, so that the epoch exists and every room carries it, and no seed rows in `board_counts` or `board_firsts` (every total is made by its first increment). Then counting starts at zero by itself, and "the first board ever dealt" is the first one after the reset.
 
@@ -683,22 +696,22 @@ What the index needs before the reset: merges 3 and 4 live with their migrations
 
 All read-only, run from the repository root with `npx wrangler d1 execute bingo --remote --json --command "..."`, each answer saved to one file kept outside the repo. Tables are read whole once here; that is fine for a one-off.
 
-| Number | Query |
-|---|---|
-| Games by type and how they ended | `SELECT mode, reason, COUNT(*) AS games FROM games GROUP BY mode, reason` |
-| First and last recorded game | `SELECT MIN(finished_at), MAX(finished_at) FROM games` |
-| Players seen, guests and full accounts | `SELECT kind, COUNT(*) FROM players GROUP BY kind` |
-| Players who finished at least one counted game | `SELECT COUNT(DISTINCT account_id) FROM game_players WHERE account_id IS NOT NULL AND account_id NOT LIKE 'gone-%' AND outcome <> 'abandoned'` |
-| Calls in a won game: shortest, average, longest | `SELECT MIN(calls), AVG(calls), MAX(calls) FROM games WHERE reason = 'win'` |
-| Boards shuffled or placed by hand | `SELECT fill, COUNT(*) FROM games WHERE reason <> 'abandoned' GROUP BY fill` |
-| Wins for whoever moved first (games recorded since merge 3) | `SELECT SUM(winner_seat = first_seat), SUM(winner_seat <> first_seat), COUNT(*) FROM games WHERE reason = 'win' AND first_seat IS NOT NULL` |
-| Wins by how the board was made | `SELECT board_how, board_pattern, COUNT(*), SUM(outcome = 'win') FROM game_players WHERE board_how IS NOT NULL GROUP BY board_how, board_pattern` |
-| Abandons in the last 30 days, and players charged | `SELECT COUNT(*), COUNT(DISTINCT account_id) FROM abandons` |
-| Every index total | `SELECT n, dealt_in, name, value FROM board_counts ORDER BY n, dealt_in, name` |
-| The first boards | `SELECT * FROM board_firsts` |
-| The most-seen boards | `SELECT rank, server_times, browser_times FROM boards ORDER BY server_times + browser_times DESC LIMIT 10` |
-| Batches never written | `SELECT COUNT(*) FROM board_dead` |
-| The dashboard as it stood | save the reply of `GET https://bingo.codeoni.com/api/boards?n=5` |
+| Number                                                      | Query                                                                                                                                             |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Games by type and how they ended                            | `SELECT mode, reason, COUNT(*) AS games FROM games GROUP BY mode, reason`                                                                         |
+| First and last recorded game                                | `SELECT MIN(finished_at), MAX(finished_at) FROM games`                                                                                            |
+| Players seen, guests and full accounts                      | `SELECT kind, COUNT(*) FROM players GROUP BY kind`                                                                                                |
+| Players who finished at least one counted game              | `SELECT COUNT(DISTINCT account_id) FROM game_players WHERE account_id IS NOT NULL AND account_id NOT LIKE 'gone-%' AND outcome <> 'abandoned'`    |
+| Calls in a won game: shortest, average, longest             | `SELECT MIN(calls), AVG(calls), MAX(calls) FROM games WHERE reason = 'win'`                                                                       |
+| Boards shuffled or placed by hand                           | `SELECT fill, COUNT(*) FROM games WHERE reason <> 'abandoned' GROUP BY fill`                                                                      |
+| Wins for whoever moved first (games recorded since merge 3) | `SELECT SUM(winner_seat = first_seat), SUM(winner_seat <> first_seat), COUNT(*) FROM games WHERE reason = 'win' AND first_seat IS NOT NULL`       |
+| Wins by how the board was made                              | `SELECT board_how, board_pattern, COUNT(*), SUM(outcome = 'win') FROM game_players WHERE board_how IS NOT NULL GROUP BY board_how, board_pattern` |
+| Abandons in the last 30 days, and players charged           | `SELECT COUNT(*), COUNT(DISTINCT account_id) FROM abandons`                                                                                       |
+| Every index total                                           | `SELECT n, dealt_in, name, value FROM board_counts ORDER BY n, dealt_in, name`                                                                    |
+| The first boards                                            | `SELECT * FROM board_firsts`                                                                                                                      |
+| The most-seen boards                                        | `SELECT rank, server_times, browser_times FROM boards ORDER BY server_times + browser_times DESC LIMIT 10`                                        |
+| Batches never written                                       | `SELECT COUNT(*) FROM board_dead`                                                                                                                 |
+| The dashboard as it stood                                   | save the reply of `GET https://bingo.codeoni.com/api/boards?n=5`                                                                                  |
 
 The main site's visit and tool counts and the Passport's account numbers come from their own runbooks.
 
@@ -733,15 +746,15 @@ Rooms open at the reset keep playing; their games are not recorded (their epoch 
 
 ### What survives outside the server
 
-| Where | What | Does the app cope? |
-|---|---|---|
-| Browser `bingo-name` | the typed name | Yes, it is only a default. |
-| Browser `bingo-secret` | the seat secret | Yes. It seats the player in new rooms as before. |
-| Browser `bingo-games` | up to 5 room codes in progress | Yes. A gone room answers 404 and is forgotten (`Source/src/GamesInProgress.tsx:44`); one still open shows until it finishes. |
-| Browser `bingo-look`, `bingo-sound`, mute (session) | preferences | Yes. |
-| Browser `bingo-last-board` | the last board played | Yes; its number is still true. |
-| Tickets | in memory only, about 10 minutes | Yes, given the 15-minute wait in step 3. |
-| The Passport's session cookie | a session the Passport no longer knows | The Passport must treat an unknown session as no session and make a new guest when a game asks (its runbook). Bingo then sees a new player with no games. |
+| Where                                               | What                                   | Does the app cope?                                                                                                                                        |
+| --------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser `bingo-name`                                | the typed name                         | Yes, it is only a default.                                                                                                                                |
+| Browser `bingo-secret`                              | the seat secret                        | Yes. It seats the player in new rooms as before.                                                                                                          |
+| Browser `bingo-games`                               | up to 5 room codes in progress         | Yes. A gone room answers 404 and is forgotten (`Source/src/GamesInProgress.tsx:44`); one still open shows until it finishes.                              |
+| Browser `bingo-look`, `bingo-sound`, mute (session) | preferences                            | Yes.                                                                                                                                                      |
+| Browser `bingo-last-board`                          | the last board played                  | Yes; its number is still true.                                                                                                                            |
+| Tickets                                             | in memory only, about 10 minutes       | Yes, given the 15-minute wait in step 3.                                                                                                                  |
+| The Passport's session cookie                       | a session the Passport no longer knows | The Passport must treat an unknown session as no session and make a new guest when a game asks (its runbook). Bingo then sees a new player with no games. |
 
 ### Outside this repo (confirm with the owner)
 
@@ -781,7 +794,7 @@ becomes, in substance: "Games keep a record of each finished game played with an
 
 **`docs/design.md`**: "History and stats" (`:30`) and the rules for the clock and giving up (`:32-46`) gain the abandon rule; a line on the index. `docs/architecture.md` gains the board log, the batches and their dead letter, the epoch, abandon notes, the daily clean-up, and `/api/boards`.
 
-The export of a player's own data (`Source/worker/accounts-db.ts`, `exportGames`) adds the new fields for the player's own seat and their abandons; for the opponent, only the board, as today. *(lead's proposal)*
+The export of a player's own data (`Source/worker/accounts-db.ts`, `exportGames`) adds the new fields for the player's own seat and their abandons; for the opponent, only the board, as today. _(lead's proposal)_
 
 ## What the article will need from the build
 

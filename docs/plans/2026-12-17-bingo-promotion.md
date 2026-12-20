@@ -25,10 +25,10 @@
 
 What a chat app shows:
 
-| Address | Title | Text | Picture |
-|---|---|---|---|
-| `/` | Bingo for two, played live | Share a link, take turns calling numbers, and cross out BINGO first. Free, and no sign-up needed. | `/preview.png` |
-| `/r/CODE` | You've been invited to a game of Bingo | Open the link to take your seat. Free, and no sign-up needed. | `/invite.png` |
+| Address   | Title                                  | Text                                                                                              | Picture        |
+| --------- | -------------------------------------- | ------------------------------------------------------------------------------------------------- | -------------- |
+| `/`       | Bingo for two, played live             | Share a link, take turns calling numbers, and cross out BINGO first. Free, and no sign-up needed. | `/preview.png` |
+| `/r/CODE` | You've been invited to a game of Bingo | Open the link to take your seat. Free, and no sign-up needed.                                     | `/invite.png`  |
 
 - [ ] Draw both pictures at 1200×630 in the game's own look: cream paper, a 5×5 board with one finished line, and the title in large type that can be read at thumbnail size. Keep each under 300 KB.
 - [ ] Put the front page's tags in `index.html`: `og:title`, `og:description`, `og:image`, `og:url`, `og:type`, `og:site_name` and `twitter:card` (`summary_large_image`). Picture addresses are complete ones, starting `https://bingo.codeoni.com`.

@@ -19,14 +19,14 @@ Two rules hold everywhere. Your mark and theirs differ in shape as well as colou
 
 ## The themes
 
-| Theme | Surface and numbers | Your call / their call | A finished line | Light or dark |
-|---|---|---|---|---|
-| Paper (today's, improved) | Taped sheet, handwriting | Cross / loop | One hard pen stroke | Both |
-| Chalkboard | Slate in a wooden frame, chalk figures | Chalk cross / double loop | The side of the stick, shedding dust | Dark only |
-| Cross-stitch | Linen on gingham, sewn figures | Two long stitches / a stitched box | A running stitch | Both |
-| Bingo hall | Printed ticket, slab figures | Round blot / flower blot | One long ring round the line | Light only |
-| Pegboard | Wood with holes, number beside each | Round peg / square peg | A string pulled tight, which twangs | Both |
-| Blueprint | Grid paper, ruled figures | Hatched square / compass circle | A centre line with arrows | Both |
+| Theme                     | Surface and numbers                    | Your call / their call             | A finished line                      | Light or dark |
+| ------------------------- | -------------------------------------- | ---------------------------------- | ------------------------------------ | ------------- |
+| Paper (today's, improved) | Taped sheet, handwriting               | Cross / loop                       | One hard pen stroke                  | Both          |
+| Chalkboard                | Slate in a wooden frame, chalk figures | Chalk cross / double loop          | The side of the stick, shedding dust | Dark only     |
+| Cross-stitch              | Linen on gingham, sewn figures         | Two long stitches / a stitched box | A running stitch                     | Both          |
+| Bingo hall                | Printed ticket, slab figures           | Round blot / flower blot           | One long ring round the line         | Light only    |
+| Pegboard                  | Wood with holes, number beside each    | Round peg / square peg             | A string pulled tight, which twangs  | Both          |
+| Blueprint                 | Grid paper, ruled figures              | Hatched square / compass circle    | A centre line with arrows            | Both          |
 
 ## The layouts
 
@@ -50,29 +50,35 @@ Each player has room for a reaction bubble in all three. The header has a sound 
 ## The work, in pull requests that can each go live alone
 
 **1. The new home page** (most noticeable)
+
 - [ ] Move the drawing out of `Board.tsx` into `themes/paper.tsx`; add loops for the other player and numbers on top of marks.
 - [ ] `Word.tsx`: the word with crossed-out letters, used by home and game. `Demo.tsx`: the scripted game with pause.
 - [ ] Rework `Home.tsx` and `styles.css`; last ten games from the existing `/api/me/games` for players with an account. Redraw `public/icon.svg` to match.
 - Check: existing tests; a test that the scripted game is legal and ends in a win; 375, 1280 and 2000 px; keyboard only; reduced motion; start, join and computer game still work.
 
 **2. The game comes alive**
+
 - [ ] `RoomScreen.tsx`: turn bar, player panels, the travelling tool (`Tool.tsx`), the ink drop. `Board.tsx`: arrow keys and one tab stop.
 - [ ] Keep the ticking clock out of the spoken status, so a screen reader hears turns and not every second.
 - Check: a full game in two browsers; click during an animation and see the call go through; refresh mid-game and see no old call replayed.
 
 **3. The three endings**
+
 - [ ] `Result.tsx` out of `RoomScreen.tsx`; `Fireworks.tsx` replaced by the drawn ones; a `oneAway` function in `shared/rules.ts` for the circled number.
 - Check: unit tests for `oneAway`; win, loss, draw and a loss on the clock (which shows the plain loss, with no circled number).
 
 **4. Theme picker, with Chalkboard and Bingo hall**
+
 - [ ] `look.ts`, the lines in `index.html`, `themes/themes.css`, `ThemePicker.tsx`, `themes/chalk.tsx`, `themes/hall.tsx`; tiles on the home page.
 - Check: unit tests for `look.ts` with missing and broken values; a test that works out the contrast of every theme's colours; two browsers with different themes in one game; `/me` boards follow the theme.
 
 **5. Cross-stitch, Pegboard and Blueprint**
+
 - [ ] One file each in `themes/`, plus their colours. Can be split further, one theme at a time.
 - Check: the contrast test; every screen at 375 and 1280 px; the chalk and wood filters stay smooth on an older phone.
 
 **6. Layouts for wide screens**
+
 - [ ] Grid areas in `styles.css`, a three-way switch in `RoomScreen.tsx`, the choice kept in `look.ts`. `.page` loses its 560 px limit on home and game only.
 - Check: 900, 1280 and 2000 px, and short windows; no sideways scroll; phones never see the switch.
 
