@@ -1,6 +1,7 @@
 // Placing your own numbers. Tap an empty square to put the next number there,
 // starting from 1. The rest can be filled at random at any point.
 import { type CSSProperties, useState } from 'react';
+import { randomBelow } from '../shared/random';
 import type { Board } from '../shared/rules';
 
 export function PlaceBoard({ n, onDone }: { n: number; onDone: (board: Board) => void }) {
@@ -22,7 +23,7 @@ export function PlaceBoard({ n, onDone }: { n: number; onDone: (board: Board) =>
   function fillTheRest() {
     const empty = cells.flatMap((value, index) => (value ? [] : [index]));
     for (let last = empty.length - 1; last > 0; last--) {
-      const other = Math.floor(Math.random() * (last + 1));
+      const other = randomBelow(last + 1);
       [empty[last], empty[other]] = [empty[other], empty[last]];
     }
     const filled = [...cells];

@@ -4,19 +4,21 @@
 // flat list read row by row, so the cell in row r and column c is at r * n + c.
 // A number that has been called is marked on both players' boards.
 
+import { below } from './random';
+
 export type Board = number[];
 
-/** A source of random numbers from 0 up to, not including, 1. Tests pass their own. */
+/** A source of random numbers from 0 up to, not including, 1. Tests pass their own; left out, the cryptographic generator is used. */
 export type Random = () => number;
 
 export const MIN_SIZE = 4;
 export const MAX_SIZE = 8;
 
 /** A board with the numbers in a random order. */
-export function randomBoard(n: number, random: Random = Math.random): Board {
+export function randomBoard(n: number, random?: Random): Board {
   const board = Array.from({ length: n * n }, (_, index) => index + 1);
   for (let last = board.length - 1; last > 0; last--) {
-    const other = Math.floor(random() * (last + 1));
+    const other = below(random, last + 1);
     [board[last], board[other]] = [board[other], board[last]];
   }
   return board;
