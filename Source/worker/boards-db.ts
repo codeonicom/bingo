@@ -2,7 +2,7 @@
 // statements of a batch go in one `db.batch`, which D1 runs as one transaction: it is all there or none of it.
 // Every statement that changes a total is guarded by "this batch id is not written yet" and by the epoch, and the
 // batch id is written last, so a retry after a lost reply finds the id and changes nothing. A failure rolls back.
-import type { BoardBatch, BoardDeal, DealtIn } from './board-batch';
+import { type BoardBatch, type BoardDeal, dayOf, type DealtIn } from './board-batch';
 import { epochMatches } from './epoch';
 
 // In the statements below ?1 is the batch id and ?2 the epoch; the rest are numbered afresh in each.
@@ -92,7 +92,7 @@ export async function writeBoardBatch(
       .prepare(
         `INSERT OR IGNORE INTO board_flushes (id, at) SELECT ?1, ?3 WHERE ${epochMatches(2)}`
       )
-      .bind(batch.id, epoch, batch.at)
+      .bind(batch.id, epoch, dayOf(batch.at))
   );
   await db.batch(statements);
 }
@@ -110,6 +110,13 @@ export async function writeDeadBatch(
     .prepare(
       `INSERT OR IGNORE INTO board_dead (id, at, tries, error, body) SELECT ?1, ?3, ?4, ?5, ?6 WHERE ${epochMatches(2)}`
     )
-    .bind(batch.id, epoch, now, tries, error, JSON.stringify(batch))
+    .bind(
+      batch.id,
+      epoch,
+      dayOf(now),
+      tries,
+      error,
+      JSON.stringify({ ...batch, at: dayOf(batch.at) })
+    )
     .run();
 }

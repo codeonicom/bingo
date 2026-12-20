@@ -6,6 +6,7 @@ import { batchesOf, type BoardBatch, type DealtIn } from './board-batch';
 import { writeBoardBatch, writeDeadBatch } from './boards-db';
 
 const db = env.DB!;
+const D = 86_400_000;
 const TABLES = ['boards', 'deals', 'board_counts', 'board_firsts', 'board_flushes', 'board_dead'];
 
 beforeEach(async () => {
@@ -39,7 +40,12 @@ const rows = async (table: string) =>
 const snapshot = async () =>
   JSON.stringify(
     await Promise.all(
-      TABLES.map((table) => db.prepare(`SELECT * FROM ${table} ORDER BY 1, 2`).all())
+      TABLES.map((table) =>
+        db
+          .prepare(`SELECT * FROM ${table} ORDER BY 1, 2`)
+          .all()
+          .then((all) => all.results)
+      )
     )
   );
 
@@ -116,24 +122,38 @@ describe('writing a batch of boards', () => {
     expect(await rows('board_firsts')).toBe(2);
   });
   it('keeps the first board of a size and place, and when it was first seen, whatever order batches arrive in', async () => {
-    await writeBoardBatch(db, batchOf([entry(inOrder(5), 'dealt', 5000)]), 1);
+    await writeBoardBatch(db, batchOf([entry(inOrder(5), 'dealt', 5 * D + 5000)]), 1);
     await writeBoardBatch(
       db,
-      batchOf([entry(patternBoard('snake', 5)!, 'dealt', 7000), entry(inOrder(5), 'dealt', 4000)]),
+      batchOf([
+        entry(patternBoard('snake', 5)!, 'dealt', 7 * D + 1),
+        entry(inOrder(5), 'dealt', 4 * D + 999),
+      ]),
       1
     );
     expect(
       await db.prepare("SELECT rank, at FROM board_firsts WHERE dealt_in = 'server'").first()
     ).toEqual({
       rank: '0'.repeat(26),
-      at: 5000,
+      at: 5 * D,
     });
     expect(
       await db
         .prepare('SELECT first_at FROM boards WHERE rank = ?')
         .bind('0'.repeat(26))
         .first<number>('first_at')
-    ).toBe(4000);
+    ).toBe(4 * D);
+  });
+  it('stores only the day in every time of the index, so no game can be found by when it ended', async () => {
+    const batch = batchOf([entry(inOrder(5), 'dealt', 9 * D + 123_456)]);
+    batch.at = 9 * D + 654_321;
+    await writeBoardBatch(db, batch, 1);
+    const times = await db
+      .prepare(
+        'SELECT (SELECT at FROM deals) d, (SELECT first_at FROM boards) b, (SELECT at FROM board_firsts) f, (SELECT at FROM board_flushes) l'
+      )
+      .first();
+    expect(times).toEqual({ d: 9 * D, b: 9 * D, f: 9 * D, l: 9 * D });
   });
   it('counts the number line only for boards made by chance', async () => {
     await writeBoardBatch(
@@ -170,11 +190,11 @@ describe('writing a batch of boards', () => {
 describe('setting a batch aside', () => {
   it('writes it once as one row with its body, and not under a past epoch', async () => {
     const batch = batchOf([entry(inOrder(5))]);
-    await writeDeadBatch(db, batch, 1, 12, 'not written after 12 tries', 77);
+    await writeDeadBatch(db, batch, 1, 12, 'not written after 12 tries', 3 * D + 77);
     await writeDeadBatch(db, batch, 1, 12, 'again', 78);
     expect(await db.prepare('SELECT id, at, tries, error FROM board_dead').first()).toEqual({
       id: batch.id,
-      at: 77,
+      at: 3 * D,
       tries: 12,
       error: 'not written after 12 tries',
     });

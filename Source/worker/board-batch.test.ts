@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { BoardLogEntry } from '../shared/game';
 import { boardCount, rankKey, rankOf } from '../shared/rank';
 import { patternBoard } from '../shared/patterns';
-import { BATCH_SIZE, batchesOf } from './board-batch';
+import { BATCH_SIZE, batchesOf, dayOf } from './board-batch';
+import { DAY } from './saved';
 
 const entry = (board: number[], how: BoardLogEntry['how'] = 'dealt', at = 5): BoardLogEntry => ({
   seat: 0,
@@ -23,7 +24,7 @@ describe('board batches', () => {
       rank: '15511210043330985983999999',
       shape: '00000000000000000000000000',
       line: 99,
-      at: 5,
+      at: 0,
       how: 'dealt',
       pattern: null,
       played: false,
@@ -60,4 +61,11 @@ describe('board batches', () => {
     expect(new Set(batches.map((batch) => batch.id)).size).toBe(3);
   });
   it('makes nothing from an empty log', () => expect(batchesOf([], 5, 1)).toEqual([]));
+  it('keeps the day a board was seen, not the moment, in every time of the batch', () => {
+    const moment = 20_000 * DAY + 12_345_678;
+    const [batch] = batchesOf([entry(inOrder, 'dealt', moment)], 5, moment + 5);
+    expect(batch!.deals[0]!.at).toBe(20_000 * DAY);
+    expect(dayOf(20_000 * DAY)).toBe(20_000 * DAY);
+    expect(dayOf(20_000 * DAY - 1)).toBe(19_999 * DAY);
+  });
 });

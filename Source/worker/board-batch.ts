@@ -4,10 +4,17 @@
 import type { BoardHow, BoardLogEntry } from '../shared/game';
 import { boardCount, rankKey, rankOf } from '../shared/rank';
 import { shapeOf } from '../shared/shape';
+import { DAY } from './saved';
 
 export const BATCH_SIZE = 10;
 /** The number line is shown in this many parts, from 0 to the number of boards there are. */
 export const LINE_BUCKETS = 100;
+
+/**
+ * Every time in the index is the start of its UTC day, in milliseconds. A sighting that carried the moment would
+ * match a board to the game that dealt it by the time of day; the day does not.
+ */
+export const dayOf = (at: number): number => at - (at % DAY);
 
 export type DealtIn = 'server' | 'browser';
 
@@ -16,6 +23,7 @@ export interface BoardDeal {
   shape: string;
   /** Which hundredth of the number line the rank falls in; null for a board not made by chance. */
   line: number | null;
+  /** The start of the UTC day it was seen. */
   at: number;
   how: BoardHow;
   pattern: string | null;
@@ -25,7 +33,7 @@ export interface BoardDeal {
 export interface BoardBatch {
   /** Random, and kept with the batch: a retry writes under the same id, so it counts once. */
   id: string;
-  /** When the batch was made, to know how old it is. */
+  /** When the batch was made, in milliseconds, to know how old it is; the index gets only its day. */
   at: number;
   n: number;
   dealtIn: DealtIn;
@@ -45,7 +53,7 @@ function dealOf(entry: BoardLogEntry, n: number): BoardDeal | null {
     rank: key,
     shape: shapeKey,
     line: byChance(entry.how) ? Number((rank * BigInt(LINE_BUCKETS)) / boardCount(n)) : null,
-    at: entry.at,
+    at: dayOf(entry.at),
     how: entry.how,
     pattern: entry.pattern,
     played: entry.played,
