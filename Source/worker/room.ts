@@ -279,7 +279,7 @@ export class Room extends DurableObject<Env> {
         await fingerprint(message.secret),
         claims ? claims.name : message.name,
         now,
-        Math.random,
+        undefined,
         account,
         claims?.merged_from ?? null
       );

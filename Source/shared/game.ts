@@ -6,6 +6,7 @@
 // players. Each function changes the game it is given and returns an error
 // message when the action is not allowed.
 import type { RoomState, RoomStatus } from './messages';
+import { below } from './random';
 import {
   type Board,
   isValidBoard,
@@ -207,7 +208,7 @@ export function nudgeAt(turnStartedAt: number, firstMoveClock: boolean): number 
 }
 
 /** Starts the round once both players are here and both boards are filled. */
-function startWhenReady(game: Game, now: number, random: Random): void {
+function startWhenReady(game: Game, now: number, random?: Random): void {
   const [first, second] = game.players;
   if (!first || !second) return;
   game.startedAt ??= now;
@@ -217,7 +218,7 @@ function startWhenReady(game: Game, now: number, random: Random): void {
   }
   if (game.round === 1) {
     game.firstTurn =
-      game.starts === 'creator' ? 0 : game.starts === 'opponent' ? 1 : random() < 0.5 ? 0 : 1;
+      game.starts === 'creator' ? 0 : game.starts === 'opponent' ? 1 : (below(random, 2) as Seat);
   }
   game.turn = game.firstTurn;
   game.phase = 'playing';
@@ -238,7 +239,7 @@ export function join(
   key: string,
   name: unknown,
   now: number,
-  random: Random = Math.random,
+  random?: Random,
   account: PlayerAccount | null = null,
   mergedFrom: string | null = null
 ): Seat | string {
@@ -305,7 +306,7 @@ export function place(
   seat: Seat,
   board: unknown,
   now: number,
-  random: Random = Math.random
+  random?: Random
 ): string | null {
   const player = game.players[seat];
   if (!player || game.fill !== 'manual') return 'This game fills the boards for you.';
@@ -419,7 +420,7 @@ export function giveUp(game: Game, seat: Seat, callOff = false): string | null {
  * called off. Otherwise a number is called at random for the player who was too slow, and on their
  * second miss of the round they lose the game. Returns false when the clock had not actually run out.
  */
-export function turnTimedOut(game: Game, now: number, random: Random = Math.random): boolean {
+export function turnTimedOut(game: Game, now: number, random?: Random): boolean {
   if (game.phase !== 'playing' || game.deadline === null || now < game.deadline) return false;
   if (game.pause) {
     endPause(game, now);
@@ -438,7 +439,7 @@ export function turnTimedOut(game: Game, now: number, random: Random = Math.rand
   const left = Array.from({ length: game.n * game.n }, (_, index) => index + 1).filter(
     (number) => !game.called.includes(number)
   );
-  markAndMoveOn(game, left[Math.floor(random() * left.length)], now);
+  markAndMoveOn(game, left[below(random, left.length)], now);
   return true;
 }
 
@@ -446,12 +447,7 @@ export function turnTimedOut(game: Game, now: number, random: Random = Math.rand
  * A player asks to play again. When both have asked, a new round starts with
  * the same settings and the first turn goes to the other player.
  */
-export function rematch(
-  game: Game,
-  seat: Seat,
-  now: number,
-  random: Random = Math.random
-): string | null {
+export function rematch(game: Game, seat: Seat, now: number, random?: Random): string | null {
   if (game.phase !== 'finished') return 'The game is not over yet.';
   game.players[seat]!.wantsRematch = true;
   if (!game.players.every((player) => player?.wantsRematch)) return null;
