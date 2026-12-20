@@ -8,6 +8,7 @@
 import { chargedForCallOff, chargedForClear, chargedForFirstMove, type Presence } from './abandon';
 import { type BoardLogEntry, logBoard, ROOM_BOARD_CAP } from './board-log';
 import {
+  ALREADY_STARTED,
   type Draft,
   dealDraft,
   draftOf,
@@ -356,7 +357,7 @@ export function place(
 ): string | null {
   const player = game.players[seat];
   if (!player || game.fill !== 'manual') return 'This game fills the boards for you.';
-  if (game.phase !== 'waiting' && game.phase !== 'placing') return 'The game has already started.';
+  if (game.phase !== 'waiting' && game.phase !== 'placing') return ALREADY_STARTED;
   if (player.board) return 'Your board is already set.';
   const problem = takeBoard(game, seat, board, fromEmpty, now);
   if (problem) return problem;

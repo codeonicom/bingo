@@ -25,6 +25,8 @@ export interface Draft {
   pattern: string | null;
 }
 
+/** What a board handed in after the round began is told. The screen does not show it as a problem on the match screen. */
+export const ALREADY_STARTED = 'The game has already started.';
 export const NO_JUMBLES = 'No jumbles left. Swap cells or pick a pattern.';
 export const ALL_DEALT = 'This game has dealt all its boards. Start a new game.';
 export const NOT_A_BUILD_ROOM = 'This game deals the boards for you.';
@@ -60,7 +62,7 @@ export function dealDraft(game: Game, seat: Seat, now: number, random?: Random):
 /** Why the seat cannot work on its board now, or null. Changes nothing. */
 function workRefusal(game: Game, seat: Seat): string | null {
   if (!game.players[seat] || game.fill !== 'manual') return NOT_A_BUILD_ROOM;
-  if (game.phase !== 'waiting' && game.phase !== 'placing') return 'The game has already started.';
+  if (game.phase !== 'waiting' && game.phase !== 'placing') return ALREADY_STARTED;
   if (game.players[seat]!.board) return 'Your board is already set.';
   return null;
 }
