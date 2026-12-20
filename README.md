@@ -80,10 +80,10 @@ In development mode the CodeOni Passport accepts any `http://` game origin on a 
 ```sh
 cd Source
 npm test                    # two suites: the rules and the game, then the database tests, which run against a local D1
-node tests/room.live.mjs    # two players against a running copy; takes about four minutes
+node tests/room.live.mjs    # two players against a running copy; takes about 90 seconds
 ```
 
-The live test records games, so a local copy needs `npm run migrate:local` (from `Source/`) once before the first run. A local copy keeps the limit of 5 rooms a minute from one address, so the live test waits it out and takes about four minutes.
+The live test records games, so a local copy needs `npm run migrate:local` (from `Source/`) once before the first run.
 
 `Source/tests/dev-ticket-key.json` is a development key that is public on purpose; it is only trusted on localhost and never by the live game.
 
@@ -127,7 +127,7 @@ The copy at bingo.codeoni.com adds one to two public totals on codeoni.com: one 
 
 For each game that has at least one account in it (a guest counts), Bingo keeps a record in its database: when it was played, the type (a link game or a game against the computer), how it ended, the numbers called in order, who started and the settings (who starts, the length of a turn, the version of the rules), who made each call, how long each turn ran and whether the clock made the call, both final boards, and, for each player, how their board was made and the boards they were given before it (each as its number), their account id, whether it was a guest or a full account, and the name they played under. A game with no account in either seat leaves no record, but its boards are counted (below). When someone with no account finishes a game against the computer, a guest account is made for them then, so that the game counts. A game left half-played is kept as "not finished" when its room is cleared a day later.
 
-Bingo also keeps an anonymous index of the boards it deals or accepts in a room: each board's number (its place among all the arrangements of 1 to 25), the number of its shape (the board's smallest number once turned, mirrored or with rows and columns swapped in ways that keep every line a line), when it was seen, how it was made, whether it went on to be played in a game that counted, and running totals. It is not linked to any account, name, room or game, and it counts the boards of every game against another person, whether or not anyone in it has an account. A board that could not be written leaves a gap, never a wrong number: a batch of boards that cannot be written after 12 tries is set aside whole in the database to be added later. Boards of a game against the computer are not yet counted. The network address a request comes from is used only to hold to the per-minute limits on making rooms and asking for rematches, by Cloudflare's rate limiting; the game never stores it.
+Bingo also keeps an anonymous index of the boards it deals or accepts in a room: each board's number (its place among all the arrangements of 1 to 25), the number of its shape (the board's smallest number once turned, mirrored or with rows and columns swapped in ways that keep every line a line), the day it was seen (never the time of day, so no board can be matched to a game by its time), how it was made, whether it went on to be played in a game that counted, and running totals. It is not linked to any account, name, room or game, and it counts the boards of every game against another person, whether or not anyone in it has an account. A board that could not be written leaves a gap, never a wrong number: a batch of boards that cannot be written after 12 tries is set aside whole in the database to be added later. Boards of a game against the computer are not yet counted. The network address a request comes from is used only to hold to the per-minute limits on making rooms and asking for rematches, by Cloudflare's rate limiting; the game never stores it.
 
 It also keeps each player's latest name and, for a full account, username, so that a profile can be found at `/u/USERNAME`. A profile shows overall numbers only; the list of games is visible only to the player.
 

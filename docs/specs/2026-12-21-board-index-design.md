@@ -342,7 +342,7 @@ CREATE TABLE boards (
   rank TEXT NOT NULL CHECK (rank NOT GLOB '*[^0-9]*' AND length(rank) =
     CASE n WHEN 4 THEN 14 WHEN 5 THEN 26 WHEN 6 THEN 42 WHEN 7 THEN 63 ELSE 90 END),
   shape TEXT NOT NULL,                -- the smallest rank among its 32 rearrangements, same width
-  first_at INTEGER NOT NULL,          -- ms since 1970, when it was first seen from either place
+  first_at INTEGER NOT NULL,          -- the start of the UTC day it was first seen from either place, ms since 1970
   server_times INTEGER NOT NULL,      -- how many times the server dealt or accepted it
   browser_times INTEGER NOT NULL,     -- how many times a computer game reported it
   PRIMARY KEY (n, rank)
@@ -356,7 +356,7 @@ CREATE TABLE deals (
   seq INTEGER NOT NULL,
   n INTEGER NOT NULL,
   rank TEXT NOT NULL,
-  at INTEGER NOT NULL,
+  at INTEGER NOT NULL,                -- the start of the UTC day, ms since 1970: no moment, so no game can be found by its time
   dealt_in TEXT NOT NULL CHECK (dealt_in IN ('server', 'browser')),
   how TEXT NOT NULL CHECK (how IN ('dealt', 'jumbled', 'pattern', 'edited', 'placed')),
   pattern TEXT,                       -- a pattern id, or NULL
@@ -380,7 +380,7 @@ CREATE TABLE board_firsts (
   n INTEGER NOT NULL,
   dealt_in TEXT NOT NULL,
   rank TEXT NOT NULL,
-  at INTEGER NOT NULL,
+  at INTEGER NOT NULL,                -- the start of its UTC day
   PRIMARY KEY (n, dealt_in)
 ) WITHOUT ROWID;
 
@@ -528,8 +528,10 @@ The builder shows the board's number as the player works ("Board no. 9,842,... o
 | Boards logged per seat per round | at most 31 (1 dealt + 20 jumbles + 9 patterns + 1 final edit) | follows from the two above |
 | Boards logged per room, across all rounds | 300 | jumble, pattern and rematch are refused: "This game has dealt all its boards. Start a new game." |
 | Rematch while the database is behind | refused while 5 or more records or 200 or more board entries wait | "The last games are still being saved. Try again in a moment." |
-| Rooms made per network address | 5 a minute (new; none today) | 429 from `POST /api/rooms` |
-| Jumble, pattern and rematch per network address, across rooms | 20 a minute (new) | an `error` message |
+| Rooms made per network address | 30 a minute (new; none today) | 429 from `POST /api/rooms` |
+| Jumble, pattern and rematch per network address, across rooms | 60 a minute (new) | an `error` message |
+
+The per-room caps are what bound the cost; the per-address numbers only stop floods, and were raised from 5 rooms and 20 actions a minute because several people can share one address (a classroom, a household, a mobile network). The worst-case figures under "The numbers" were worked out with 5 and 20, so an address flat out is up to 6 times (rooms) and 3 times (actions) higher; it still fits the per-room bounds.
 
 The two limits per address use Cloudflare's Workers rate limiting binding (`ratelimits` in `wrangler.jsonc`), which keeps its counts outside our storage and costs no writes. The room reads the address from the socket's upgrade request (`CF-Connecting-IP`) and keeps it only in the socket's note, never in storage or D1. The binding's counts are kept per Cloudflare location and are approximate, so the figures below are approximate ceilings, not exact ones.
 
@@ -600,7 +602,7 @@ Estimates from D1's rule that each row and each index entry changed counts as a 
 
 **The worst a room can cost:** at most 300 logged boards (about 1,050 rows) and, since every round logs at least 2 boards, at most 150 game records (about 2,100 rows): **about 3,200 rows per room**.
 
-**The worst one network address can cost in an hour**, with the new limits (5 rooms a minute; 20 jumbles, patterns or rematches a minute across rooms):
+**The worst one network address can cost in an hour**, with the first limits tried (5 rooms a minute; 20 jumbles, patterns or rematches a minute across rooms; the limits are now 30 and 60, see the Caps table):
 
 - 300 rooms an hour, both seats joined: 600 dealt boards, about 2,100 rows, and up to 300 abandons, about 600 rows.
 - 1,200 actions an hour. The dearest use is rematching after a counted game: two rematch requests start a round with two new boards and, if an account plays, a record: about 21 rows per 2 actions, about 12,600 rows.
@@ -633,7 +635,7 @@ Every merge to `main` goes live at once through Workers Builds (`README.md:98`).
 |---|---|---|---|
 | 1 | Rank, shape and pattern modules, with tests (`shared/` only). **Built** (#24, #25). | none | Nothing. |
 | 2 | Crypto randomness for the room's boards and clock calls | none | Nothing visible. |
-| 3 | Recording: the board log, board batches with their own retry and dead letter, the epoch, the replay fields (`moves` with `ran_ms`, `first_seat`, settings, board paths), the per-address limits on rooms. README and `docs/` privacy text in the same merge; the Passport's privacy page merged the same day in its repo. | `0002_boards.sql` | Nothing visible, except a refused room after 5 in a minute from one address. Boards start being counted. |
+| 3 | Recording: the board log, board batches with their own retry and dead letter, the epoch, the replay fields (`moves` with `ran_ms`, `first_seat`, settings, board paths), the per-address limits on rooms. README and `docs/` privacy text in the same merge; the Passport's privacy page merged the same day in its repo. | `0002_boards.sql` | Nothing visible, except a refused room after 30 in a minute from one address. Boards start being counted. |
 | 4 | Abandoned games: no record, the charge rule, the `abandons` table, the daily clean-up, merge and forget, the count in `/api/me`, My games and (if the owner agrees) profiles; the "Abandoned" filter goes; the result screen says who it counts for | `0003_abandons.sql` | Abandoned games leave My games for new games; a player who stops responding sees "Games you abandoned in the last 30 days". |
 | 5 | `/api/boards` and `/boards` with items 1 to 6 and 9 | none | A new page, linked from the header. |
 | 6 | The builder in rooms: `jumble`, `pattern`, server labels, setup clock, caps, the builder screen, Quick and Build labels on the front page | none | Build rooms get the builder and a 60-second setup clock. Quick rooms are unchanged. |
@@ -840,7 +842,7 @@ None are open. The last five were decided by the lead on the owner's behalf whil
 - Computer-game boards are indexed, marked as dealt in the browser, with every total, the distinct and shape counts and the number line kept apart by place; their log rides in the report and is written in the same batch as the record.
 - Each seat's board path (every board tried, in order, at most 31) is kept in its game record.
 - Records and board batches retry separately; batches have a 12-try limit, a dead-letter table and a 7-day last resort.
-- The caps: 20 jumbles and 9 logged patterns per seat per round, 300 logged boards per room, rematch refused while the database is behind, 5 rooms and 20 board actions a minute per network address.
+- The caps: 20 jumbles and 9 logged patterns per seat per round, 300 logged boards per room, rematch refused while the database is behind, 30 rooms and 60 board actions a minute per network address.
 - The epoch in `meta` keeps games from before the reset out of the new numbers, in place of any date.
 - `ran_ms` as real running time, not counting pauses, with a flag for clock calls.
 - The room setting stays as Quick or Build with the same stored values; a 60-second setup clock in Build rooms, none with no turn limit.
