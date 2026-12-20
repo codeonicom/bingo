@@ -6,6 +6,7 @@
 //   GET  /r/CODE                    the app's page with an invite's title and picture, for link previews (preview.ts)
 //   POST /api/rooms                 makes a room and replies with its code (30 a minute from one network address)
 //   GET  /api/rooms/CODE/socket     opens the live connection to that room
+//   GET  /api/boards?n=5[&rank=N]   the board index for the dashboard, and one board's number looked up (boards-route.ts)
 //   GET  /api/me                    the signed-in player's stats (api.ts)
 //   GET  /api/me/games?before=MS    their games, newest first, 20 at a time
 //   GET  /api/players/HANDLE        a full account's public profile
@@ -20,6 +21,7 @@
 import { readSettings } from '../shared/game';
 import { clearOldAbandons } from './abandons-db';
 import { apiRoute, boundedText } from './api';
+import { boardsRoute } from './boards-route';
 import { currentEpoch } from './epoch';
 import { LOCAL_HOSTS, originAllowed } from './origins';
 import { invitePage } from './preview';
@@ -128,6 +130,9 @@ export default {
         { status: 403 }
       );
     }
+
+    const index = await boardsRoute(request, env);
+    if (index) return index;
 
     const history = await apiRoute(request, env);
     if (history) return history;
