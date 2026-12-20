@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { nudgeAt, onFirstMoveClock, otherSeat } from '../shared/game';
 import type { RoomState } from '../shared/messages';
+import { abandonLine } from './abandon';
 import { gameStarted, otherJoined } from './joined';
 import { heard, type NudgeEvent, type ReactionEvent, reactionLine } from './signals';
 import { playJoined, playNudge, playPop, playReminder, playTurn } from './sound';
@@ -73,7 +74,7 @@ export function announcement(
   if (state.phase === 'finished' && state.result) {
     const { winner, reason } = state.result;
     const loser = winner === state.you ? them : 'You';
-    if (reason === 'abandoned') return 'Game called off.';
+    if (reason === 'abandoned') return 'Game called off. ' + abandonLine(state);
     if (reason === 'draw') return 'A draw.';
     const headline = winner === state.you ? 'You won.' : 'You lost.';
     return reason === 'resign'

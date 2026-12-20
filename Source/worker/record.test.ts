@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  call,
-  type Game,
-  join,
-  newGame,
-  type PlayerAccount,
-  rematch,
-  type Result,
-} from '../shared/game';
+import { call, type Game, join, newGame, type PlayerAccount, type Result } from '../shared/game';
 import { rankKey, rankOf } from '../shared/rank';
 import { gameRecord } from './record';
 
@@ -92,7 +84,7 @@ describe('a game record', () => {
     ]);
   });
 
-  it('records a given-up game as a resignation, and a game called off as abandoned for both, in a round of its own', () => {
+  it('records a given-up game as a resignation', () => {
     const resigned = gameRecord(
       finishedGame({ winner: 1, reason: 'resign' }, full, guest),
       'u',
@@ -101,76 +93,49 @@ describe('a game record', () => {
     expect([resigned.reason, resigned.winnerSeat, ...resigned.seats.map((s) => s.outcome)]).toEqual(
       ['resign', 1, 'loss', 'win']
     );
-
-    const game = finishedGame({ winner: null, reason: 'abandoned' }, full, guest);
-    const calledOff = gameRecord(game, 'u', 1)!;
-    expect([
-      calledOff.reason,
-      calledOff.winnerSeat,
-      ...calledOff.seats.map((s) => s.outcome),
-    ]).toEqual(['abandoned', null, 'abandoned', 'abandoned']);
-    expect(calledOff.id).toBe('u:1');
-
-    // The same round played again is a new game with a new record.
-    rematch(game, 0, 10);
-    rematch(game, 1, 11);
-    game.phase = 'finished';
-    game.result = { winner: null, reason: 'abandoned' };
-    expect(gameRecord(game, 'u', 20)!.id).toBe('u:2');
   });
 
-  it('records an unfinished game with both players as abandoned', () => {
+  it('records a forfeit as a counted loss for the slow player', () => {
+    const forfeited = gameRecord(
+      finishedGame({ winner: 1, reason: 'forfeit' }, full, guest),
+      'u',
+      1
+    )!;
+    expect([forfeited.reason, ...forfeited.seats.map((s) => s.outcome)]).toEqual([
+      'forfeit',
+      'loss',
+      'win',
+    ]);
+  });
+
+  it('records no game for a game called off: it is not a game', () => {
+    for (const by of [0, 1, null] as const)
+      expect(
+        gameRecord(finishedGame({ winner: null, reason: 'abandoned', by }, full, guest), 'u', 1)
+      ).toBeNull();
+  });
+
+  it('records no game for a round still being placed or played, or one that never started', () => {
     const game = newGame('abc234', {
       word: 'BINGO',
       fill: 'manual',
       starts: 'creator',
       turnSeconds: 30,
     });
+    expect(gameRecord(game, 'u', 9)).toBeNull();
     join(game, 'a', 'Ann', 1, Math.random, full);
     join(game, 'b', 'Bob', 2);
-    expect(gameRecord(game, 'u', 9)).toMatchObject({
-      reason: 'abandoned',
-      winnerSeat: null,
-      seats: [
-        { outcome: 'abandoned', board: null },
-        { outcome: 'abandoned', account: null },
-      ],
-    });
-  });
-
-  it('records an unfinished game that is being played as abandoned', () => {
-    const game = newGame('abc234', {
-      word: 'BINGO',
-      fill: 'random',
-      starts: 'creator',
-      turnSeconds: 30,
-    });
-    join(game, 'a', 'Ann', 1, Math.random, full);
-    join(game, 'b', 'Bob', 2);
-    call(game, game.turn, 7, 3);
-    expect(gameRecord(game, 'u', 9)).toMatchObject({
-      reason: 'abandoned',
-      winnerSeat: null,
-      called: [7],
-    });
-  });
-
-  it('records a game with no limit that was left behind as abandoned', () => {
-    const game = newGame('abc234', {
+    expect(gameRecord(game, 'u', 9)).toBeNull(); // placing
+    const playing = newGame('abc234', {
       word: 'BINGO',
       fill: 'random',
       starts: 'creator',
       turnSeconds: 0,
     });
-    join(game, 'a', 'Ann', 1, Math.random, full);
-    join(game, 'b', 'Bob', 2);
-    call(game, game.turn, 7, 3);
-    expect(game).toMatchObject({ phase: 'playing', deadline: null });
-    expect(gameRecord(game, 'u', 9)).toMatchObject({
-      reason: 'abandoned',
-      winnerSeat: null,
-      called: [7],
-    });
+    join(playing, 'a', 'Ann', 1, Math.random, full);
+    join(playing, 'b', 'Bob', 2);
+    call(playing, playing.turn, 7, 3);
+    expect(gameRecord(playing, 'u', 9)).toBeNull(); // playing, left behind
   });
 
   it('records nothing with one player, or with no account in either seat', () => {
@@ -223,6 +188,8 @@ describe('a game record', () => {
       join(game, 'b', 'Bob', 200, undefined, none);
       call(game, game.turn, 7, 300);
       call(game, game.turn, 9, 350);
+      game.phase = 'finished';
+      game.result = { winner: 0, reason: 'resign' };
       return game;
     };
     it('keeps who started, the settings, the rules version and one move per call', () => {
@@ -241,19 +208,10 @@ describe('a game record', () => {
       expect(first![0]).toBe(rankKey(rankOf(game.players[0]!.board!)!, 5));
       expect(record.seats[0]).toMatchObject({ boardHow: 'dealt', boardPattern: null, edited: 0 });
     });
-    it('leaves the moves out when the round began before they were kept, and has no first seat for a round never played', () => {
+    it('leaves the moves out when the round began before they were kept', () => {
       const old = played();
       old.moves = [[1, 100, 0]]; // one call kept of two
       expect(gameRecord(old, 'u', 1)!.moves).toBeNull();
-      const placing = newGame('abc234', {
-        word: 'BINGO',
-        fill: 'manual',
-        starts: 'creator',
-        turnSeconds: 30,
-      });
-      join(placing, 'a', 'Ann', 1, undefined, full);
-      join(placing, 'b', 'Bob', 2, undefined, none);
-      expect(gameRecord(placing, 'u', 3)).toMatchObject({ reason: 'abandoned', firstSeat: null });
     });
   });
 });

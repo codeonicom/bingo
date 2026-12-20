@@ -195,7 +195,10 @@ it('says how the game ended', () => {
   expect(announcement(state(), end({ winner: 1, reason: 'win' }))).toBe('You lost.');
   expect(announcement(state(), end({ winner: null, reason: 'draw' }))).toBe('A draw.');
   expect(announcement(state(), end({ winner: null, reason: 'abandoned' }))).toBe(
-    'Game called off.'
+    'Game called off. Nobody is charged for this game.'
+  );
+  expect(announcement(state(), end({ winner: null, reason: 'abandoned', by: 1 }))).toBe(
+    'Game called off. This does not count against you.'
   );
   expect(announcement(state(), end({ winner: 0, reason: 'resign' }))).toBe('You won. Bob gave up.');
   expect(announcement(state(), end({ winner: 1, reason: 'forfeit' }))).toBe(

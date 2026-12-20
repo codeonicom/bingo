@@ -4,6 +4,7 @@ import { realGame } from '../shared/computer.test-helpers';
 import { computerReportFor } from '../shared/computer-report';
 import type { GamesPage, MeReply, ProfileReply } from '../shared/history';
 import type { PlayerAccount } from '../shared/game';
+import { writeAbandon } from './abandons-db';
 import { forgetAccount, mergeAccount } from './accounts-db';
 import worker, { type Env } from './index';
 import type { GameRecord } from './record';
@@ -285,7 +286,8 @@ describe('filters and opponents', () => {
     expect((await pageOf('?result=win')).games.map((g) => g.outcome)).toEqual(['win', 'win']);
     expect((await pageOf('?result=loss')).games).toHaveLength(2);
     expect((await pageOf('?result=draw')).games).toHaveLength(1);
-    expect((await pageOf('?result=abandoned')).games).toHaveLength(1);
+    // "Abandoned" is no longer a filter: an old abandoned game shows only under all, so the word is ignored.
+    expect((await pageOf('?result=abandoned')).games).toHaveLength(6);
     expect((await pageOf('?type=people&result=win')).games).toHaveLength(1);
   });
 
@@ -336,16 +338,16 @@ describe('filters and opponents', () => {
     const text = await response.text();
     const reply = JSON.parse(text) as MeReply;
     expect(reply.opponents.map((o) => [o.name, o.kind, o.handle])).toEqual([
-      ['Quin', 'full', 'api_quin'],
       ['Pat', 'guest', null],
+      ['Quin', 'full', 'api_quin'],
     ]);
-    // Pat and Quin were played twice each; Quin was played last.
-    expect(reply.opponents[0]).toMatchObject({ played: 2, wins: 0, losses: 0, draws: 1 });
-    expect(reply.opponents[1]).toMatchObject({ played: 2, wins: 1, losses: 1, draws: 0 });
-    expect(reply.opponents[0]!.lastPlayed).toBe(base + 4);
+    // Pat was played twice and Quin once: the game with Quin that was recorded as abandoned is no game against them.
+    expect(reply.opponents[0]).toMatchObject({ played: 2, wins: 1, losses: 1, draws: 0 });
+    expect(reply.opponents[1]).toMatchObject({ played: 1, wins: 0, losses: 0, draws: 1 });
+    expect(reply.opponents[1]!.lastPlayed).toBe(base + 3);
     expect(reply.opponents.every((o) => /^[A-Za-z0-9_-]{16}$/.test(o.key))).toBe(true);
     for (const id of ['api-pat', 'api-quin', 'api-fil']) expect(text).not.toContain(id);
-    const games = await (await get('/api/me/games?vs=' + reply.opponents[0]!.key, t)).text();
+    const games = await (await get('/api/me/games?vs=' + reply.opponents[1]!.key, t)).text();
     for (const id of ['api-pat', 'api-quin']) expect(games).not.toContain(id);
   });
 
@@ -557,10 +559,10 @@ describe('seeing a player', () => {
       exp: 2,
     } as const;
     await seePlayer(spy, claims);
-    expect(batches).toEqual([5]);
+    expect(batches).toEqual([8]);
     await seePlayer(spy, claims);
     await seePlayer(spy, claims);
-    expect(batches).toEqual([5]);
+    expect(batches).toEqual([8]);
   });
 
   it('leaves out a game a player holds both seats of, once a guest is merged into the full account', async () => {
@@ -889,5 +891,56 @@ describe('a game against the computer, reported by the browser', () => {
         )
       ).status
     ).toBe(200);
+  });
+});
+
+describe('the count of abandoned games of the last 30 days', () => {
+  const abandon = (accountId: string, daysAgo: number) =>
+    writeAbandon(
+      db,
+      { gameId: 'api-ab-' + crypto.randomUUID(), accountId, at: Date.now() - daysAgo * 86_400_000 },
+      null
+    );
+
+  it("is on the player's own numbers, for a guest and for a full account, and counts nobody else's", async () => {
+    await abandon('api-ab-guest', 1);
+    await abandon('api-ab-guest', 29);
+    await abandon('api-ab-guest', 31); // outside the window
+    await abandon('api-ab-full', 2);
+    const guest = await signTicket({ sub: 'api-ab-guest', kind: 'guest', name: 'Gus' });
+    const full = await signTicket({
+      sub: 'api-ab-full',
+      kind: 'full',
+      name: 'Fay',
+      handle: 'api_ab_fay',
+    });
+    expect((await (await get('/api/me', guest)).json<MeReply>()).abandonedLast30Days).toBe(2);
+    expect((await (await get('/api/me', full)).json<MeReply>()).abandonedLast30Days).toBe(1);
+  });
+
+  it('is on the public profile of a full account, a plain number that names no game', async () => {
+    await seePlayer(db, {
+      sub: 'api-ab-pub',
+      kind: 'full',
+      name: 'Pub',
+      handle: 'api_ab_pub',
+      iss: '',
+      aud: '',
+      iat: 1,
+      exp: 2,
+    });
+    await abandon('api-ab-pub', 3);
+    await abandon('api-ab-pub', 4);
+    const profile = await (await get('/api/players/api_ab_pub')).json<ProfileReply>();
+    expect(profile.abandonedLast30Days).toBe(2);
+    expect(JSON.stringify(profile)).not.toMatch(/api-ab-/);
+  });
+
+  it('is in none of the games, wins or losses, and a game called off is no game in the list', async () => {
+    await abandon('api-ab-none', 1);
+    const ticket = await signTicket({ sub: 'api-ab-none', kind: 'guest', name: 'None' });
+    const me = await (await get('/api/me', ticket)).json<MeReply>();
+    expect([me.people.played, me.computer.played, me.abandonedLast30Days]).toEqual([0, 0, 1]);
+    expect((await (await get('/api/me/games', ticket)).json<GamesPage>()).games).toEqual([]);
   });
 });

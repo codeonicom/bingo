@@ -288,7 +288,7 @@ describe('first moves', () => {
     expect(turnTimedOut(game, NOW + FIRST)).toBe(true);
     expect(game).toMatchObject({
       phase: 'finished',
-      result: { winner: null, reason: 'abandoned' },
+      result: { winner: null, reason: 'abandoned', by: null }, // seat 1 started the round, seat 0 was waiting
       deadline: null,
       called: [],
     });
@@ -300,7 +300,7 @@ describe('first moves', () => {
     play(game, [1]);
     expect(turnTimedOut(game, NOW + FIRST - 1)).toBe(false);
     expect(turnTimedOut(game, NOW + FIRST)).toBe(true);
-    expect(game.result).toEqual({ winner: null, reason: 'abandoned' });
+    expect(game.result).toEqual({ winner: null, reason: 'abandoned', by: 1 });
     expect(game.called).toEqual([1]);
   });
 
@@ -524,11 +524,11 @@ describe('giving up', () => {
   it('calls the game off before that, whoever has moved', () => {
     const first = started();
     giveUp(first, 0);
-    expect(first.result).toEqual({ winner: null, reason: 'abandoned' });
+    expect(first.result).toEqual({ winner: null, reason: 'abandoned', by: 0 });
     const second = started();
     play(second, [1]);
-    giveUp(second, 0); // the one who moved
-    expect(second.result).toEqual({ winner: null, reason: 'abandoned' });
+    giveUp(second, 0); // the one who moved, with no word on whether the other is there or for how long
+    expect(second.result).toEqual({ winner: null, reason: 'abandoned', by: null });
   });
 
   it('does not turn "call it off" into a loss when the first moves have just been made', () => {
@@ -537,7 +537,7 @@ describe('giving up', () => {
     expect(late.phase).toBe('playing');
     const early = started();
     expect(giveUp(early, 0, true)).toBeNull();
-    expect(early.result).toEqual({ winner: null, reason: 'abandoned' });
+    expect(early.result).toEqual({ winner: null, reason: 'abandoned', by: 0 });
   });
 
   it('works during a pause, by either player', () => {
@@ -578,7 +578,7 @@ describe('giving up', () => {
     const before = solo();
     play(before, [1]); // only the computer has moved
     giveUp(before, 0);
-    expect(before.result).toEqual({ winner: null, reason: 'abandoned' });
+    expect(before.result).toEqual({ winner: null, reason: 'abandoned', by: null });
     const after = solo();
     play(after, [1, 2]);
     giveUp(after, 0);
@@ -613,7 +613,7 @@ describe('a game saved by the earlier rules', () => {
   it('is called off if its first move runs out, and forfeited at the next missed turn after both have moved', () => {
     const first = old();
     expect(turnTimedOut(first, NOW + TURN)).toBe(true);
-    expect(first.result).toEqual({ winner: null, reason: 'abandoned' });
+    expect(first.result).toEqual({ winner: null, reason: 'abandoned', by: null });
 
     const later = old();
     play(later, [1, 2]);
@@ -624,7 +624,7 @@ describe('a game saved by the earlier rules', () => {
   it('can be given up and rematched', () => {
     const game = old();
     expect(giveUp(game, 1)).toBeNull();
-    expect(game.result).toEqual({ winner: null, reason: 'abandoned' });
+    expect(game.result).toEqual({ winner: null, reason: 'abandoned', by: null }); // seat 0 was to move, and no word on the other
     rematch(game, 0, NOW);
     rematch(game, 1, NOW);
     expect(game.phase).toBe('placing');

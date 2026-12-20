@@ -35,7 +35,7 @@ const ENDED: Record<Reason, string> = {
   draw: 'Both complete',
   forfeit: 'On the clock',
   resign: 'Resigned',
-  abandoned: 'Not finished',
+  abandoned: 'Called off',
 };
 export const howItEnded = (reason: Reason): string => ENDED[reason];
 

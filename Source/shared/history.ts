@@ -60,6 +60,8 @@ export interface MeReply {
   player: { name: string; kind: 'guest' | 'full'; handle: string | null };
   people: StatsLine;
   computer: StatsLine;
+  /** Games this player abandoned in the last 30 days; an abandoned game is in no other figure. */
+  abandonedLast30Days: number;
   opponents: OpponentSummary[];
 }
 
@@ -82,5 +84,6 @@ export interface ProfileReply {
   player: { name: string; handle: string };
   people: StatsLine;
   computer: StatsLine;
+  abandonedLast30Days: number;
   headToHead: { wins: number; losses: number; draws: number } | null;
 }

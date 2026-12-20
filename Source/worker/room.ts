@@ -5,7 +5,8 @@
 //   - keeps the game (shared/game.ts) and saves it after every change,
 //   - holds a WebSocket to each player and tells both whenever something changes,
 //   - is the clock: an alarm goes off when a turn runs out,
-//   - saves a record of each finished game and writes it to the database (retrying until it has it),
+//   - saves a record of each finished game and writes it to the database (retrying until it has it); a game called
+//     off leaves no record, only an abandon for the one player charged, written the same way,
 //   - saves the boards dealt in each round and writes them too, apart from the records, with a limit on the retries,
 //   - deletes itself a day after the last thing happened, once no record is waiting.
 //
@@ -16,6 +17,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
   call,
+  clearRound,
   type Game,
   giveUp,
   join,
@@ -45,10 +47,10 @@ import { isReaction } from '../shared/reactions';
 import { COUNTS_ADDRESS, LIVE_ADDRESS } from '../shared/site';
 import type { Env } from './index';
 import { settleBoards } from './board-queue';
-import { withTimeout, writeWaitingBoards } from './board-flush';
-import { epochOf } from './epoch';
+import { writeWaitingBoards } from './board-flush';
+import { keepAbandon } from './abandon-queue';
+import { writeWaiting } from './record-flush';
 import { refuseRematch } from './rematch-guard';
-import { writeRecord } from './records-db';
 import {
   DAY,
   keepRecord,
@@ -56,22 +58,16 @@ import {
   newSaved,
   nextAlarmAt,
   readSaved,
-  recordFailed,
-  recordWritten,
   type Saved,
+  waiting,
 } from './saved';
 import { nudge, reaction, type SocketNote } from './signals';
+import { fingerprint } from './fingerprint';
 import { ticketKeyFor } from './ticket-key';
 import { verifyTicket } from './ticket-verify';
 
 /** A ticket is about 300 characters; anything far longer is not one, and is not worth checking. */
 const MAX_TICKET_LENGTH = 2000;
-
-/** The secret itself is never kept, only this fingerprint of it. */
-async function fingerprint(secret: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
 
 export class Room extends DurableObject<Env> {
   private saved: Saved | null | undefined;
@@ -103,7 +99,7 @@ export class Room extends DurableObject<Env> {
    */
   private async flushIfDue(saved: Saved, withBoards = true): Promise<void> {
     const now = Date.now();
-    const records = !!saved.pending?.length && now >= (saved.retryAt ?? 0);
+    const records = waiting(saved) && now >= (saved.retryAt ?? 0);
     const boards = withBoards && !!saved.boardBatches?.length && now >= (saved.boardRetryAt ?? 0);
     if (records || boards) await this.flush(saved, records, boards);
   }
@@ -123,7 +119,7 @@ export class Room extends DurableObject<Env> {
 
   /** The records go first, then the board batches, each with a retry state of its own. */
   private async writeWaiting(saved: Saved, records: boolean, boards: boolean): Promise<void> {
-    if (records) await this.writeRecords(saved);
+    if (records) await writeWaiting(this.env.DB, saved, Date.now, () => this.takeForced());
     if (boards && this.env.DB) await writeWaitingBoards(this.env.DB, saved, Date.now());
     // Not save(): that would count this as activity and push the clean-up day back.
     if (this.saved === saved) {
@@ -132,33 +128,22 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  private async writeRecords(saved: Saved): Promise<void> {
-    while (saved.pending?.length) {
-      const record = saved.pending[0]!;
-      try {
-        // For the live test's forced database failure; it is only ever set on a local copy.
-        const forced = await this.ctx.storage.get<'before' | 'after'>('fail-next-record');
-        if (forced) await this.ctx.storage.delete('fail-next-record');
-        if (forced === 'before') throw new Error('forced failure');
-        if (!this.env.DB) throw new Error('no database');
-        await withTimeout(writeRecord(this.env.DB, record, epochOf(saved)));
-        if (forced === 'after') throw new Error('forced failure');
-        recordWritten(saved, record.id);
-      } catch (error) {
-        recordFailed(saved, Date.now());
-        console.error('game record not written:', error instanceof Error ? error.name : 'unknown');
-        break;
-      }
-    }
+  /** For the live test's forced database failure; it is only ever set on a local copy. */
+  private async takeForced(): Promise<'before' | 'after' | undefined> {
+    const forced = await this.ctx.storage.get<'before' | 'after'>('fail-next-record');
+    if (forced) await this.ctx.storage.delete('fail-next-record');
+    return forced;
   }
 
   /**
-   * A round is over, finished or given up with the room: its record and its boards are kept in the one write
-   * that saves the game. The record is made first, from the round's log, which settling then empties.
+   * A round is over, finished or called off with the room: its record (or, for a game called off, the abandon of the
+   * one player charged) and its boards are kept in the one write that saves the game. The record is made first,
+   * from the round's log, which settling then empties.
    */
   private endRound(saved: Saved, now: number): void {
     const hasDatabase = !!this.env.DB;
     keepRecord(saved, now, hasDatabase);
+    keepAbandon(saved, now, hasDatabase);
     settleBoards(saved, now, hasDatabase);
   }
 
@@ -199,6 +184,13 @@ export class Room extends DurableObject<Env> {
   /** The network address the socket connected from, kept only in its note. */
   private addressOf(socket: WebSocket): string | undefined {
     return (socket.deserializeAttachment() as SocketNote | null)?.address;
+  }
+
+  /** Which seats have an open connection right now. */
+  private connectedSeats(): [boolean, boolean] {
+    const open = this.ctx.getWebSockets().filter((socket) => socket.readyState === WebSocket.OPEN);
+    const seats = open.map((socket) => this.seatOf(socket));
+    return [seats.includes(0), seats.includes(1)];
   }
 
   private seatOf(socket: WebSocket): Seat | null {
@@ -337,7 +329,11 @@ export class Room extends DurableObject<Env> {
       else if (message.type === 'pause') problem = pause(game, seat, now);
       else if (message.type === 'resume') problem = resume(game, seat, now);
       else if (message.type === 'more-time') problem = moreTime(game, seat, now);
-      else if (message.type === 'give-up') problem = giveUp(game, seat, message.callOff === true);
+      else if (message.type === 'give-up')
+        problem = giveUp(game, seat, message.callOff === true, {
+          connected: this.connectedSeats(),
+          now,
+        });
       else return;
     }
 
@@ -391,9 +387,13 @@ export class Room extends DurableObject<Env> {
     await this.flushIfDue(saved, saved.game.phase !== 'playing' || idle);
 
     if (idle) {
-      // A game left half-played is recorded as abandoned (a finished one already has its record).
+      // A game left half-played is called off, and its round ends there, in the same write (a finished one has
+      // already been kept). Not save(): that would count this as activity and push the clean-up day back.
       if (saved.game.phase !== 'finished') {
+        clearRound(saved.game);
         this.endRound(saved, now);
+        await this.ctx.storage.put('room', saved);
+        this.tellEveryone(saved.game);
         await this.flushIfDue(saved);
       }
       if (mayDelete(saved, Date.now())) {

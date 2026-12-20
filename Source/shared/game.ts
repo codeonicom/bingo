@@ -5,6 +5,7 @@
 // functions for each thing that happens, saves the result, and tells both
 // players. Each function changes the game it is given and returns an error
 // message when the action is not allowed.
+import { chargedForCallOff, chargedForClear, chargedForFirstMove, type Presence } from './abandon';
 import { type BoardLogEntry, logBoard, ROOM_BOARD_CAP } from './board-log';
 import type { RoomState, RoomStatus } from './messages';
 import { below } from './random';
@@ -84,6 +85,11 @@ export interface Result {
   /** Null for a draw, and for a game called off ('abandoned'). */
   winner: Seat | null;
   reason: 'win' | 'draw' | 'forfeit' | 'resign' | 'abandoned';
+  /**
+   * For a game called off: the one seat the abandon counts for (shared/abandon.ts), or null when nobody is charged.
+   * Missing in a result saved before this existed, which reads as nobody.
+   */
+  by?: Seat | null;
 }
 
 export interface Game {
@@ -105,6 +111,8 @@ export interface Game {
   deadline: number | null;
   result: Result | null;
   round: number;
+  /** The seat whose action began play this round: the join, the last board placed or the rematch that made it start. Optional so a room saved earlier still reads; then nobody can be shown to have been present. */
+  startedBy?: Seat;
   /** When both seats were first filled in this round, in milliseconds since 1970. Optional so a room saved earlier still reads. */
   startedAt?: number | null;
   /** Who paused the game, and how much of the turn was left then, in milliseconds. Optional so a room saved earlier still reads. */
@@ -225,7 +233,7 @@ export function nudgeAt(turnStartedAt: number, firstMoveClock: boolean): number 
 }
 
 /** Starts the round once both players are here and both boards are filled. */
-function startWhenReady(game: Game, now: number, random?: Random): void {
+function startWhenReady(game: Game, now: number, by: Seat, random?: Random): void {
   const [first, second] = game.players;
   if (!first || !second) return;
   game.startedAt ??= now;
@@ -239,6 +247,7 @@ function startWhenReady(game: Game, now: number, random?: Random): void {
   }
   game.turn = game.firstTurn;
   game.phase = 'playing';
+  game.startedBy = by;
   beginTurn(game, now);
 }
 
@@ -315,7 +324,7 @@ export function join(
   };
   const dealt = game.players[seat]!.board;
   if (dealt) logBoard(game, seat, dealt, 'dealt', null, now);
-  startWhenReady(game, now, random);
+  startWhenReady(game, now, seat, random);
   return seat;
 }
 
@@ -335,7 +344,7 @@ export function place(
     return 'A board needs every number from 1 to ' + game.n * game.n + ', each once.';
   player.board = board;
   logBoard(game, seat, board, 'placed', null, now);
-  startWhenReady(game, now, random);
+  startWhenReady(game, now, seat, random);
   return null;
 }
 
@@ -427,13 +436,20 @@ export function moreTime(game: Game, seat: Seat, now: number): string | null {
  * `callOff` is sent by a player who was asked whether to call the game off: if the other player's first
  * move got in just before, they are told so and do not lose a game they never agreed to lose.
  */
-export function giveUp(game: Game, seat: Seat, callOff = false): string | null {
+export function giveUp(
+  game: Game,
+  seat: Seat,
+  callOff = false,
+  presence?: Presence
+): string | null {
   if (game.phase !== 'playing') return 'The game is not being played right now.';
   const resigns = game.solo ? hasMoved(game, seat) : hasMoved(game, 0) && hasMoved(game, 1);
   if (resigns && callOff) return 'The game has just started, so it was not called off.';
   finish(
     game,
-    resigns ? { winner: otherSeat(seat), reason: 'resign' } : { winner: null, reason: 'abandoned' }
+    resigns
+      ? { winner: otherSeat(seat), reason: 'resign' }
+      : { winner: null, reason: 'abandoned', by: chargedForCallOff(game, seat, presence) }
   );
   return null;
 }
@@ -450,7 +466,7 @@ export function turnTimedOut(game: Game, now: number, random?: Random): boolean 
     return true;
   }
   if (!game.solo && !hasMoved(game, game.turn)) {
-    finish(game, { winner: null, reason: 'abandoned' });
+    finish(game, { winner: null, reason: 'abandoned', by: chargedForFirstMove(game) });
     return true;
   }
   const slow = game.players[game.turn]!;
@@ -464,6 +480,16 @@ export function turnTimedOut(game: Game, now: number, random?: Random): boolean 
   );
   markAndMoveOn(game, left[below(random, left.length)], now, true);
   return true;
+}
+
+/**
+ * The room is cleared with a round that has both players and is not over: the round ends there, called off, and
+ * the player it was waiting on is charged. Ending it here means nothing can finish it later, so the same game is
+ * never both abandoned and played. A room still waiting for its second player is left as it is: it is not a game.
+ */
+export function clearRound(game: Game): void {
+  if (game.phase !== 'placing' && game.phase !== 'playing') return;
+  finish(game, { winner: null, reason: 'abandoned', by: chargedForClear(game) });
 }
 
 /** Why a rematch cannot be asked for now, or null. Changes nothing, so a caller can ask before spending a limit. */
@@ -504,7 +530,7 @@ export function rematch(game: Game, seat: Seat, now: number, random?: Random): s
   }
   game.startedAt = null;
   game.firstTurn = otherSeat(game.firstTurn);
-  startWhenReady(game, now, random);
+  startWhenReady(game, now, seat, random);
   return null;
 }
 

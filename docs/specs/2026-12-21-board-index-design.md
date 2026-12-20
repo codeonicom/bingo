@@ -226,17 +226,20 @@ A game **has not started** while it is `waiting` or `placing`: not both boards a
 | `placing`, one board in, the other player never placed, room cleared (a manual room today, or a Build room with no turn limit and so no setup clock) | not started | yes | the player who never placed |
 | `placing`, neither board in, room cleared | not started | not a game | nobody |
 | Build room, the setup clock runs out | not started | no: the clock plays the draft and the game starts | nobody |
-| The first-move clock runs out (against a person, with a clock) | started | yes | the player whose first move it was |
-| "Call this game off?" before both have moved, while the other player has not moved and it is their turn | started | yes | **the other player**: the caller was left waiting on them |
+| The first-move clock runs out (against a person, with a clock), and the player to move is the one whose action began the round (their join, their last board or their rematch acceptance) | started | yes | the player whose first move it was: they were there, and did not move |
+| The first-move clock runs out, and the player to move is the one who had been waiting when the round began (or the room was saved before this was kept) | started | yes | **nobody**: the player who began the round was there; the one to move may never have seen the game start |
+| "Call this game off?" before both have moved, while the other seat has no open connection | started | yes | **nobody**: the other player has left, and the caller is the one who stayed |
+| "Call this game off?" before both have moved, the other player is to move and has not moved, and their turn has run for less than the first-move time (15 seconds, pauses not counted) | started | yes | **nobody**: pressing the button a second into a move must not charge a player who had no time (anyone, with or without an account, could otherwise charge anyone) |
+| "Call this game off?" before both have moved, the other player is to move, has not moved, is connected and their turn has run for at least the first-move time | started | yes | the other player: the caller was left waiting on them |
 | "Call this game off?" before both have moved, in any other case (the caller is the one to move, or the other player has moved) | started | yes | the caller: they walked away from a player who was there |
 | No turn limit, nobody moves for a day, room cleared | started | yes | the player whose turn it was |
 | Two missed turns in a round (`'forfeit'`) | started | no: a counted loss for the slow player, as today | nobody |
 | Giving up after both have moved (`'resign'`) | started | no: a counted loss, as today | nobody |
 | A game against the computer called off | started | not reported, as today | nobody |
 
-**When both stop.** The game is always waiting on exactly one player: the one whose turn it is, or, while placing, the one not yet placed. That player is charged, even if the other has gone too. In `placing` with neither board in, nobody is charged, because no one was left waiting by someone else.
+**When both stop.** For a room cleared a day after its last change, the game is always waiting on exactly one player: the one whose turn it is, or, while placing, the one not yet placed. That player is charged, even if the other has gone too. In `placing` with neither board in, nobody is charged, because no one was left waiting by someone else.
 
-The rule needs one new fact: in "Call this game off?", the room checks whose turn it is and who has moved, both already in the game (`game.turn`, `calledBy`). Nothing in the clock changes.
+The rule needs new facts. In "Call this game off?" the room checks whose turn it is and who has moved (`game.turn`, `calledBy`), whether the other seat has an open connection, and how long the turn has really run (`turnRunMs`, pauses excluded). The game also keeps `startedBy`, the seat whose action began the round (an optional field, so a room saved earlier simply charges nobody on a first-move timeout). Nothing in the clock changes.
 
 #### What changes in the code
 
@@ -254,13 +257,14 @@ The rule needs one new fact: in "Call this game off?", the room checks whose tur
 CREATE TABLE abandons (
   game_id TEXT PRIMARY KEY,
   account_id TEXT NOT NULL,
+  opponent_id TEXT,        -- the other seat's account; a game whose two seats are one account after a merge is not counted
   at INTEGER NOT NULL
 ) WITHOUT ROWID;
 CREATE INDEX abandons_account ON abandons(account_id, at);
 ```
 
 - **Write once:** `INSERT OR IGNORE` keyed by the game id, with the account mapped through `merged` in SQL as `records-db.ts:11-12` does, and the epoch guard. About 2 rows written per abandon, where an abandoned game's record cost about 14 before.
-- **Read:** `SELECT COUNT(*) FROM abandons WHERE account_id = ? AND at > ?` with now minus 30 days: an index range, a handful of rows.
+- **Read:** `SELECT COUNT(*) FROM abandons WHERE account_id = ? AND at > ? AND opponent_id IS NOT account_id` with now minus 30 days: an index range, a handful of rows.
 - **Clean-up:** a daily scheduled run of the Worker (a cron trigger in `wrangler.jsonc`, a `scheduled` handler in `index.ts`) deletes rows older than 30 days. The read filters by date anyway, so a missed run changes no number.
 - **Merge:** `mergeAccount` (`accounts-db.ts`) moves the rows to the new account. **Forget:** `forgetAccount` deletes them; a gone account has no count. **Export:** `exportAccount` adds the dates of the account's own abandons in the last 30 days.
 - **Where it shows:** in `/api/me` and on the player's own Bingo numbers in My games ("Games you abandoned in the last 30 days: N"), for guests and full accounts, and on a full account's public profile (`/api/players/HANDLE` and `/u/HANDLE`), since its point is to tell an opponent what to expect. *(lead's decision on the owner's behalf, to be confirmed)* A guest's count is seen only by that guest.

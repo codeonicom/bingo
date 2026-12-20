@@ -1,46 +1,22 @@
 // Drives the real Room class: its message and alarm paths, on a stored room, against the local database.
 import { env, runInDurableObject } from 'cloudflare:test';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { type Game, join, newGame, type Seat } from '../shared/game';
 import type { Saved } from './saved';
 import type { Room } from './room';
 import { type BoardBatch, batchesOf } from './board-batch';
 
-const db = env.DB!;
-const TABLES = ['boards', 'deals', 'board_counts', 'board_firsts', 'board_flushes', 'board_dead'];
-const secret = (name: string) => name.padEnd(16, '-');
+import {
+  count,
+  db,
+  fakeSocket,
+  newRoom,
+  secret,
+  storageOf,
+  useCleanTables,
+} from './room-test-harness';
 
-beforeEach(async () => {
-  await db.batch([
-    ...TABLES.map((table) => db.prepare('DELETE FROM ' + table)),
-    db.prepare("UPDATE meta SET value = 1 WHERE key = 'epoch'"),
-  ]);
-});
-
-/** A socket as the room sees one: it keeps its note, and what is sent to it goes nowhere. */
-function fakeSocket(note: unknown = null) {
-  let kept = note;
-  return {
-    send: () => {},
-    close: () => {},
-    readyState: 1,
-    serializeAttachment: (value: unknown) => (kept = value),
-    deserializeAttachment: () => kept,
-  } as unknown as WebSocket;
-}
-
-let counter = 0;
-/** A room that exists, made the way the Worker makes one. */
-async function newRoom(epoch: number | null = 1, fill: 'random' | 'manual' = 'random') {
-  const stub = env.ROOMS.get(env.ROOMS.idFromName('test-room-' + ++counter));
-  await stub.create(
-    'abc234',
-    { word: 'BINGO', fill, starts: 'creator', turnSeconds: 30 },
-    'http://x',
-    epoch
-  );
-  return stub;
-}
+useCleanTables();
 
 /** Two players join and call numbers in turn until the game ends. */
 async function playRound(room: Room, sockets: [WebSocket, WebSocket]): Promise<void> {
@@ -54,11 +30,6 @@ async function playRound(room: Room, sockets: [WebSocket, WebSocket]): Promise<v
     await send(sockets[saved.game.turn], { type: 'call', number });
   }
 }
-
-/** The room's storage, which the class keeps to itself. */
-const storageOf = (room: Room) => (room as unknown as { ctx: DurableObjectState }).ctx.storage;
-
-const count = async (sql: string) => (await db.prepare(sql).first<number>('n'))!;
 
 describe('the real room', () => {
   it('plays one round and writes exactly one batch, with both seats boards, marked as played', async () => {
