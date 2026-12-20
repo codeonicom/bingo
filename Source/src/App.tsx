@@ -6,6 +6,7 @@
 //   /me          the player's own stats and games
 //   /u/HANDLE    a player's public profile
 import { useEffect, useState } from 'react';
+import { CODEONI_ADDRESS, PLAYGROUND_ADDRESS, PROJECT_ADDRESS } from '../shared/site';
 import { Home } from './Home';
 import { MyGames } from './MyGames';
 import { PlayerPage } from './PlayerPage';
@@ -14,8 +15,6 @@ import { type Screen, addressOf, screenFor } from './screens';
 import { ChalkDust } from './themes/chalk';
 import { ThemePicker } from './ThemePicker';
 import { WhoAmI } from './WhoAmI';
-
-const CODEONI_URL = 'https://codeoni.com/projects/bingo';
 
 export function App() {
   const [screen, setScreen] = useState(() => screenFor(location.pathname));
@@ -104,7 +103,11 @@ export function App() {
         )}
       </main>
       <footer className="bottom">
-        <a href={CODEONI_URL}>by CodeOni</a>
+        <nav aria-label="CodeOni">
+          <a href={CODEONI_ADDRESS}>by CodeOni</a>
+          <a href={PLAYGROUND_ADDRESS}>Playground</a>
+          <a href={PROJECT_ADDRESS}>About Bingo</a>
+        </nav>
       </footer>
     </div>
   );

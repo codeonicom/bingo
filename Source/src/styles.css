@@ -149,6 +149,11 @@ main {
   padding: 18px 0 24px;
   font-size: 0.9rem;
 }
+.bottom nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
 .bottom a {
   color: var(--soft);
 }
