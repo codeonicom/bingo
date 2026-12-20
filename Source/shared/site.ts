@@ -10,3 +10,12 @@ export const LIVE_ADDRESS = 'https://' + LIVE_HOST;
 
 /** Where the live copy adds to the public totals, one for a visit and one for a finished game. */
 export const COUNTS_ADDRESS = 'https://codeoni.com/api/counts';
+
+/** The CodeOni home page, where every screen of the game links back to. */
+export const CODEONI_ADDRESS = 'https://codeoni.com';
+
+/** The CodeOni playground, where the rest of the games and tools are. */
+export const PLAYGROUND_ADDRESS = 'https://codeoni.com/playground';
+
+/** This game's own page on the CodeOni site. */
+export const PROJECT_ADDRESS = 'https://codeoni.com/projects/bingo';
