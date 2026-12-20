@@ -5,6 +5,7 @@
 // functions for each thing that happens, saves the result, and tells both
 // players. Each function changes the game it is given and returns an error
 // message when the action is not allowed.
+import { type BoardLogEntry, logBoard, ROOM_BOARD_CAP } from './board-log';
 import type { RoomState, RoomStatus } from './messages';
 import { below } from './random';
 import {
@@ -17,6 +18,9 @@ import {
   randomBoard,
   score,
 } from './rules';
+import { beginRun, type MoveEntry, noteMove, pauseRun, resumeRun } from './turn-timing';
+
+export type { BoardHow, BoardLogEntry } from './board-log';
 
 export type Seat = 0 | 1;
 export type Fill = 'random' | 'manual';
@@ -35,6 +39,8 @@ export const PAUSE_SECONDS = 120;
 /** After a pause the turn has at least this long left. */
 export const RESUME_AT_LEAST_MS = 5000;
 export const NAME_MAX_LENGTH = 200;
+/** Which version of the rules a recorded game was played under; raised when a rule changes. */
+export const RULES_VERSION = 1;
 
 /** How long a turn lasts. 0 is no limit, and not null, so that a missing value can be told from it. */
 export type TurnSeconds = 30 | 60 | 0;
@@ -109,6 +115,16 @@ export interface Game {
   turnSeconds?: TurnSeconds;
   /** When the current turn began, in milliseconds since 1970 (see turnStart for a room saved without it). Null when no turn is running. */
   turnStartedAt?: number | null;
+  /** The boards dealt or accepted this round, until the room settles them when the round ends (shared/board-log.ts). Optional so a room saved earlier still reads. */
+  boardLog?: BoardLogEntry[];
+  /** How many boards this room has logged in all, to hold it to its cap. */
+  boardsLogged?: number;
+  /** One entry per call of this round, in the order of `called` (shared/turn-timing.ts). A round begun before this was kept has fewer. */
+  moves?: MoveEntry[];
+  /** The running time of the current turn: when the clock last started running, the time run before the last pause, and whether it was paused. */
+  turnRunFrom?: number;
+  turnRanMs?: number;
+  turnPaused?: boolean;
 }
 
 /** Checks what a browser sent when asking for a room, and fills in what it left out. */
@@ -189,6 +205,7 @@ function beginTurn(game: Game, now: number): void {
   const length = turnMs(game);
   game.deadline = length === null ? null : now + length;
   game.turnStartedAt = now;
+  beginRun(game, now);
 }
 
 /** When the current turn began. A room saved without it works it out from the deadline; null when that cannot be done (a paused one). */
@@ -296,6 +313,8 @@ export function join(
     wantsRematch: false,
     account,
   };
+  const dealt = game.players[seat]!.board;
+  if (dealt) logBoard(game, seat, dealt, 'dealt', null, now);
   startWhenReady(game, now, random);
   return seat;
 }
@@ -315,6 +334,7 @@ export function place(
   if (!isValidBoard(board, game.n))
     return 'A board needs every number from 1 to ' + game.n * game.n + ', each once.';
   player.board = board;
+  logBoard(game, seat, board, 'placed', null, now);
   startWhenReady(game, now, random);
   return null;
 }
@@ -328,9 +348,10 @@ function scores(game: Game): [number, number] {
 }
 
 /** Marks the number for both players, then either ends the game or passes the turn. */
-function markAndMoveOn(game: Game, number: number, now: number): void {
+function markAndMoveOn(game: Game, number: number, now: number, byClock = false): void {
   game.called.push(number);
   (game.calledBy ??= []).push(game.turn); // a room saved before this list existed has none
+  noteMove(game, game.turn, now, byClock);
   const ended = outcome(scores(game), game.n);
   if (ended) {
     finish(game, ended);
@@ -365,6 +386,7 @@ function endPause(game: Game, now: number): void {
   game.deadline = now + Math.max(game.pause!.left, RESUME_AT_LEAST_MS);
   game.turnStartedAt = game.deadline - turnMs(game)!; // the time already used still counts; a pause needs a clock
   game.pause = null;
+  resumeRun(game, now);
 }
 
 /** A player stops the clock for up to 2 minutes, once a round, on either player's turn. */
@@ -377,6 +399,7 @@ export function pause(game: Game, seat: Seat, now: number): string | null {
   const player = game.players[seat]!;
   if (player.pauseUsed) return 'You have already used your pause.';
   player.pauseUsed = true;
+  pauseRun(game, now);
   game.pause = { by: seat, left: Math.max(0, (game.deadline ?? now) - now) };
   game.deadline = now + PAUSE_SECONDS * 1000;
   return null;
@@ -439,7 +462,7 @@ export function turnTimedOut(game: Game, now: number, random?: Random): boolean 
   const left = Array.from({ length: game.n * game.n }, (_, index) => index + 1).filter(
     (number) => !game.called.includes(number)
   );
-  markAndMoveOn(game, left[below(random, left.length)], now);
+  markAndMoveOn(game, left[below(random, left.length)], now, true);
   return true;
 }
 
@@ -449,6 +472,10 @@ export function turnTimedOut(game: Game, now: number, random?: Random): boolean 
  */
 export function rematch(game: Game, seat: Seat, now: number, random?: Random): string | null {
   if (game.phase !== 'finished') return 'The game is not over yet.';
+  // Every round logs at least its two boards, so a room that has logged its cap has no round left to play.
+  // A game against the computer is in the browser and logs nothing that is kept, so it has no cap.
+  if (!game.solo && (game.boardsLogged ?? 0) + 2 > ROOM_BOARD_CAP)
+    return 'This game has dealt all its boards. Start a new game.';
   game.players[seat]!.wantsRematch = true;
   if (!game.players.every((player) => player?.wantsRematch)) return null;
 
@@ -460,9 +487,14 @@ export function rematch(game: Game, seat: Seat, now: number, random?: Random): s
   }
   game.called = [];
   game.calledBy = [];
+  game.moves = [];
   game.result = null;
   game.pause = null;
   game.round += 1;
+  for (const each of [0, 1] as const) {
+    const dealt = game.players[each]!.board;
+    if (dealt) logBoard(game, each, dealt, 'dealt', null, now);
+  }
   game.startedAt = null;
   game.firstTurn = otherSeat(game.firstTurn);
   startWhenReady(game, now, random);
