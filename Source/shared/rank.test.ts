@@ -33,13 +33,16 @@ describe('the number of a board', () => {
   });
 
   it('numbers all 362880 boards of size 3 in dictionary order, each read back to its number', () => {
-    let before: number[] | null = null;
+    // One check at the end, not two for each board: the checks, not the numbering, are what takes the time.
+    const wrong: bigint[] = [];
+    let before = '';
     for (let rank = 0n; rank < boardCount(3); rank++) {
       const board = boardAt(rank, 3)!;
-      if (before !== null) expect(before.join('') < board.join('')).toBe(true);
-      expect(rankOf(board)).toBe(rank);
-      before = board;
+      const digits = board.join('');
+      if (!(before < digits) || rankOf(board) !== rank) wrong.push(rank);
+      before = digits;
     }
+    expect(wrong).toEqual([]);
   });
 
   it('refuses what is not a board or not a number on the grid', () => {
