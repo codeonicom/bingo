@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 import devKey from './tests/dev-ticket-key.json';
 
 // Runs the *.d1.test.ts files inside workerd, against a real (local) D1 with the migrations applied.
-// It names the worker file and the one binding the tests need, not wrangler.jsonc, so the app's assets and the Room are never built.
+// It names the worker file and the bindings the tests need (the database and the rooms), not wrangler.jsonc, so the app's assets are never built.
 export default defineConfig({
   plugins: [
     cloudflareTest({
@@ -11,6 +11,7 @@ export default defineConfig({
       miniflare: {
         compatibilityDate: '2026-06-01',
         d1Databases: ['DB'],
+        durableObjects: { ROOMS: { className: 'Room', useSQLite: true } },
         bindings: {
           // Handed to worker/apply-migrations.ts so every test file starts with the real tables.
           TEST_MIGRATIONS: await readD1Migrations('./migrations'),

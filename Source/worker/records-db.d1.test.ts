@@ -198,4 +198,82 @@ describe('writing a record', () => {
     ]);
     expect(await count("SELECT COUNT(*) AS n FROM players WHERE account_id = 'f-5'")).toBe(1);
   });
+
+  it('keeps what a replay needs, and leaves it empty for a game reported without it', async () => {
+    const r = record({ fullId: 'f-6' });
+    r.rules = 1;
+    r.starts = 'opponent';
+    r.turnSeconds = 60;
+    r.firstSeat = 1;
+    r.moves = [
+      [1, 4000, 0],
+      [0, 30_300, 1],
+    ];
+    r.dealtIn = 'server';
+    r.seats[0].boardHow = 'placed';
+    r.seats[0].boardPath = [['0'.repeat(26), 'placed', null]];
+    r.seats[0].edited = 0;
+    await writeRecord(db, r);
+    expect(await db.prepare('SELECT * FROM games WHERE id = ?').bind(r.id).first()).toMatchObject({
+      rules: 1,
+      starts: 'opponent',
+      turn_seconds: 60,
+      first_seat: 1,
+      moves: JSON.stringify(r.moves),
+      engine: null,
+      dealt_in: 'server',
+    });
+    const seats = await db
+      .prepare(
+        'SELECT board_how, board_pattern, board_path, edited FROM game_players WHERE game_id = ? ORDER BY seat'
+      )
+      .bind(r.id)
+      .all();
+    expect(seats.results).toEqual([
+      {
+        board_how: 'placed',
+        board_pattern: null,
+        board_path: JSON.stringify(r.seats[0].boardPath),
+        edited: 0,
+      },
+      { board_how: null, board_pattern: null, board_path: null, edited: null },
+    ]);
+    const bare = record({ fullId: 'f-7' });
+    await writeRecord(db, bare);
+    expect(
+      await db
+        .prepare('SELECT rules, moves, dealt_in FROM games WHERE id = ?')
+        .bind(bare.id)
+        .first()
+    ).toEqual({
+      rules: null,
+      moves: null,
+      dealt_in: null,
+    });
+  });
+
+  describe('under the epoch', () => {
+    it('writes a record made under the current epoch, and one with no epoch', async () => {
+      const [a, b] = [record({ fullId: 'f-8' }), record({ fullId: 'f-9' })];
+      await writeRecord(db, a, 1);
+      await writeRecord(db, b);
+      expect(await count('SELECT COUNT(*) AS n FROM games WHERE id IN (?, ?)', a.id, b.id)).toBe(2);
+    });
+    it('changes nothing, without failing, for a record made under an epoch the database has left', async () => {
+      const r = record({ fullId: 'f-10' });
+      await db.prepare("UPDATE meta SET value = 2 WHERE key = 'epoch'").run();
+      try {
+        await writeRecord(db, r, 1);
+        expect(await count('SELECT COUNT(*) AS n FROM games WHERE id = ?', r.id)).toBe(0);
+        expect(await count('SELECT COUNT(*) AS n FROM game_players WHERE game_id = ?', r.id)).toBe(
+          0
+        );
+        expect(await count("SELECT COUNT(*) AS n FROM players WHERE account_id = 'f-10'")).toBe(0);
+        await writeRecord(db, r, 2);
+        expect(await count('SELECT COUNT(*) AS n FROM games WHERE id = ?', r.id)).toBe(1);
+      } finally {
+        await db.prepare("UPDATE meta SET value = 1 WHERE key = 'epoch'").run();
+      }
+    });
+  });
 });

@@ -80,6 +80,22 @@ export interface ExportedGame {
   opponentBoard: Board | null;
   // Only what kind of opponent: nothing that names or identifies them.
   opponent: 'computer' | 'player';
+  // What a replay needs, all null for a game recorded before it was kept. `seat` is the account's own seat, which
+  // `firstSeat` and each move's seat are read against. Of the opponent's play only the calls and their timing are here.
+  seat: number;
+  rules: number | null;
+  starts: string | null;
+  turnSeconds: number | null;
+  firstSeat: number | null;
+  /** One [seat, ran_ms, flags] per call, in the order of `called`. */
+  moves: [number, number, number][] | null;
+  engine: string | null;
+  dealtIn: string | null;
+  // How the account's own board was made, and every board it went through that round, each as [rank, how, pattern].
+  boardHow: string | null;
+  boardPattern: string | null;
+  boardPath: [string, string, string | null][] | null;
+  edited: number | null;
 }
 
 interface ExportRow {
@@ -94,13 +110,27 @@ interface ExportRow {
   called: string;
   board: string | null;
   opponent_board: string | null;
+  seat: number;
+  rules: number | null;
+  starts: string | null;
+  turn_seconds: number | null;
+  first_seat: number | null;
+  moves: string | null;
+  engine: string | null;
+  dealt_in: string | null;
+  board_how: string | null;
+  board_pattern: string | null;
+  board_path: string | null;
+  edited: number | null;
 }
 
 /** An account's own games, newest first. */
 export async function exportGames(db: D1Database, accountId: string): Promise<ExportedGame[]> {
   const { results } = await db
     .prepare(
-      `SELECT g.id, g.started_at, g.finished_at, g.mode, g.word, g.reason, mine.outcome, g.calls, g.called, mine.board, theirs.board AS opponent_board
+      `SELECT g.id, g.started_at, g.finished_at, g.mode, g.word, g.reason, mine.outcome, g.calls, g.called, mine.board, theirs.board AS opponent_board,
+              mine.seat, g.rules, g.starts, g.turn_seconds, g.first_seat, g.moves, g.engine, g.dealt_in,
+              mine.board_how, mine.board_pattern, mine.board_path, mine.edited
        FROM game_players mine
        JOIN games g ON g.id = mine.game_id
        LEFT JOIN game_players theirs ON theirs.game_id = mine.game_id AND theirs.seat = 1 - mine.seat
@@ -122,5 +152,17 @@ export async function exportGames(db: D1Database, accountId: string): Promise<Ex
     board: row.board ? (JSON.parse(row.board) as Board) : null,
     opponentBoard: row.opponent_board ? (JSON.parse(row.opponent_board) as Board) : null,
     opponent: row.mode === 'computer' ? 'computer' : 'player',
+    seat: row.seat,
+    rules: row.rules,
+    starts: row.starts,
+    turnSeconds: row.turn_seconds,
+    firstSeat: row.first_seat,
+    moves: row.moves ? (JSON.parse(row.moves) as ExportedGame['moves']) : null,
+    engine: row.engine,
+    dealtIn: row.dealt_in,
+    boardHow: row.board_how,
+    boardPattern: row.board_pattern,
+    boardPath: row.board_path ? (JSON.parse(row.board_path) as ExportedGame['boardPath']) : null,
+    edited: row.edited,
   }));
 }

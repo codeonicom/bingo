@@ -111,4 +111,12 @@ describe('the shape of a board', () => {
     expect(shapeOf([1, 1, 2, 3])).toBeNull();
     expect(sameShape([1, 1, 2, 3], [1, 1, 2, 3])).toBe(false);
   });
+
+  it('gives the same list every time, and one that cannot be changed', () => {
+    expect(symmetries(5)).toBe(symmetries(5));
+    expect(symmetries(5)).toHaveLength(32);
+    expect(Object.isFrozen(symmetries(5))).toBe(true);
+    expect(Object.isFrozen(symmetries(5)[3])).toBe(true);
+    expect(() => (symmetries(5) as number[][]).push([])).toThrow();
+  });
 });

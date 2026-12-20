@@ -179,6 +179,51 @@ describe('exporting games', () => {
     expect(JSON.stringify(games)).not.toMatch(/Secret Bob|g-50/);
   });
 
+  it("exports what is kept about the player's own play and game, and none of the opponent's boards but the final one", async () => {
+    const r = record({ fullId: 'f-53', guestId: 'g-53' });
+    r.rules = 1;
+    r.starts = 'opponent';
+    r.turnSeconds = 60;
+    r.firstSeat = 1;
+    r.moves = [
+      [1, 4000, 0],
+      [0, 30_300, 1],
+    ];
+    r.dealtIn = 'server';
+    r.seats[0].boardHow = 'placed';
+    r.seats[0].boardPath = [['0'.repeat(26), 'placed', null]];
+    r.seats[0].edited = 0;
+    r.seats[1].boardHow = 'dealt';
+    r.seats[1].boardPath = [['9'.repeat(26), 'dealt', null]];
+    await writeRecord(db, r);
+    const [game] = await exportGames(db, 'f-53');
+    expect(game).toMatchObject({
+      seat: 0,
+      rules: 1,
+      starts: 'opponent',
+      turnSeconds: 60,
+      firstSeat: 1,
+      moves: r.moves,
+      engine: null,
+      dealtIn: 'server',
+      boardHow: 'placed',
+      boardPattern: null,
+      boardPath: r.seats[0].boardPath,
+      edited: 0,
+    });
+    expect(JSON.stringify(game)).not.toContain('9'.repeat(26));
+  });
+
+  it('exports empty replay fields for a game recorded without them', async () => {
+    await writeRecord(db, record({ fullId: 'f-54', guestId: 'g-54' }));
+    expect((await exportGames(db, 'f-54'))[0]).toMatchObject({
+      rules: null,
+      moves: null,
+      boardPath: null,
+      firstSeat: null,
+    });
+  });
+
   it('lists the newest first, and only that account', async () => {
     const old = record({ fullId: 'f-51', guestId: 'g-51', finishedAt: T });
     const recent = record({ fullId: 'f-51', guestId: 'g-52', finishedAt: T + 10 });

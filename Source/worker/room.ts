@@ -6,6 +6,7 @@
 //   - holds a WebSocket to each player and tells both whenever something changes,
 //   - is the clock: an alarm goes off when a turn runs out,
 //   - saves a record of each finished game and writes it to the database (retrying until it has it),
+//   - saves the boards dealt in each round and writes them too, apart from the records, with a limit on the retries,
 //   - deletes itself a day after the last thing happened, once no record is waiting.
 //
 // Between messages Cloudflare may put the object to sleep while keeping the
@@ -24,6 +25,7 @@ import {
   pause,
   place,
   rematch,
+  rematchRefusal,
   resume,
   type Seat,
   type Settings,
@@ -42,6 +44,10 @@ import {
 import { isReaction } from '../shared/reactions';
 import { COUNTS_ADDRESS, LIVE_ADDRESS } from '../shared/site';
 import type { Env } from './index';
+import { settleBoards } from './board-queue';
+import { withTimeout, writeWaitingBoards } from './board-flush';
+import { epochOf } from './epoch';
+import { refuseRematch } from './rematch-guard';
 import { writeRecord } from './records-db';
 import {
   DAY,
@@ -57,9 +63,6 @@ import {
 import { nudge, reaction, type SocketNote } from './signals';
 import { ticketKeyFor } from './ticket-key';
 import { verifyTicket } from './ticket-verify';
-
-/** A database that does not answer in this long counts as failed; the record stays and is tried again. */
-const WRITE_TIMEOUT_MS = 15_000;
 
 /** A ticket is about 300 characters; anything far longer is not one, and is not worth checking. */
 const MAX_TICKET_LENGTH = 2000;
@@ -95,10 +98,14 @@ export class Room extends DurableObject<Env> {
 
   /**
    * Writes the waiting records when it is time to: not while the room is waiting out a retry delay,
-   * so one wake never tries a database that has just failed a second time.
+   * so one wake never tries a database that has just failed a second time. Board batches go too, unless `boards` is
+   * false: the alarm leaves them while a game is being played, so a turn is never held up by them.
    */
-  private async flushIfDue(saved: Saved): Promise<void> {
-    if (saved.pending?.length && Date.now() >= (saved.retryAt ?? 0)) await this.flush(saved);
+  private async flushIfDue(saved: Saved, withBoards = true): Promise<void> {
+    const now = Date.now();
+    const records = !!saved.pending?.length && now >= (saved.retryAt ?? 0);
+    const boards = withBoards && !!saved.boardBatches?.length && now >= (saved.boardRetryAt ?? 0);
+    if (records || boards) await this.flush(saved, records, boards);
   }
 
   /**
@@ -106,13 +113,26 @@ export class Room extends DurableObject<Env> {
    * the database has it. One flush runs at a time; another caller waits its turn. A failure is
    * remembered and the alarm tries again later, so a slow or absent database never touches a game.
    */
-  private async flush(saved: Saved): Promise<void> {
+  private async flush(saved: Saved, records: boolean, boards: boolean): Promise<void> {
     while (this.flushing) await this.flushing.catch(() => {});
-    this.flushing = this.writeWaiting(saved).finally(() => (this.flushing = undefined));
+    this.flushing = this.writeWaiting(saved, records, boards).finally(
+      () => (this.flushing = undefined)
+    );
     await this.flushing;
   }
 
-  private async writeWaiting(saved: Saved): Promise<void> {
+  /** The records go first, then the board batches, each with a retry state of its own. */
+  private async writeWaiting(saved: Saved, records: boolean, boards: boolean): Promise<void> {
+    if (records) await this.writeRecords(saved);
+    if (boards && this.env.DB) await writeWaitingBoards(this.env.DB, saved, Date.now());
+    // Not save(): that would count this as activity and push the clean-up day back.
+    if (this.saved === saved) {
+      await this.ctx.storage.put('room', saved);
+      await this.ctx.storage.setAlarm(nextAlarmAt(saved));
+    }
+  }
+
+  private async writeRecords(saved: Saved): Promise<void> {
     while (saved.pending?.length) {
       const record = saved.pending[0]!;
       try {
@@ -121,16 +141,7 @@ export class Room extends DurableObject<Env> {
         if (forced) await this.ctx.storage.delete('fail-next-record');
         if (forced === 'before') throw new Error('forced failure');
         if (!this.env.DB) throw new Error('no database');
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const timeout = new Promise<never>(
-          (_, reject) =>
-            (timer = setTimeout(() => reject(new Error('database too slow')), WRITE_TIMEOUT_MS))
-        );
-        try {
-          await Promise.race([writeRecord(this.env.DB, record), timeout]);
-        } finally {
-          clearTimeout(timer);
-        }
+        await withTimeout(writeRecord(this.env.DB, record, epochOf(saved)));
         if (forced === 'after') throw new Error('forced failure');
         recordWritten(saved, record.id);
       } catch (error) {
@@ -139,11 +150,16 @@ export class Room extends DurableObject<Env> {
         break;
       }
     }
-    // Not save(): that would count this as activity and push the clean-up day back.
-    if (this.saved === saved) {
-      await this.ctx.storage.put('room', saved);
-      await this.ctx.storage.setAlarm(nextAlarmAt(saved));
-    }
+  }
+
+  /**
+   * A round is over, finished or given up with the room: its record and its boards are kept in the one write
+   * that saves the game. The record is made first, from the round's log, which settling then empties.
+   */
+  private endRound(saved: Saved, now: number): void {
+    const hasDatabase = !!this.env.DB;
+    keepRecord(saved, now, hasDatabase);
+    settleBoards(saved, now, hasDatabase);
   }
 
   /** For the live test: makes the next database write of a record fail, before or after it is made. Answers only a local copy. */
@@ -155,9 +171,14 @@ export class Room extends DurableObject<Env> {
   }
 
   /** Called by the Worker when someone starts a game. False means the code is taken. */
-  async create(code: string, settings: Settings, origin: string): Promise<boolean> {
+  async create(
+    code: string,
+    settings: Settings,
+    origin: string,
+    epoch: number | null
+  ): Promise<boolean> {
     if (await this.load()) return false;
-    await this.save(newSaved(newGame(code, settings), origin, Date.now()));
+    await this.save(newSaved(newGame(code, settings), origin, Date.now(), epoch));
     return true;
   }
 
@@ -170,7 +191,14 @@ export class Room extends DurableObject<Env> {
 
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
+    const address = request.headers.get('CF-Connecting-IP');
+    if (address) pair[1].serializeAttachment({ seat: null, address } satisfies SocketNote);
     return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+
+  /** The network address the socket connected from, kept only in its note. */
+  private addressOf(socket: WebSocket): string | undefined {
+    return (socket.deserializeAttachment() as SocketNote | null)?.address;
   }
 
   private seatOf(socket: WebSocket): Seat | null {
@@ -292,7 +320,7 @@ export class Room extends DurableObject<Env> {
       for (const other of this.ctx.getWebSockets())
         if (other !== socket && this.seatOf(other) === seat)
           other.close(CLOSE_REPLACED, 'replaced');
-      socket.serializeAttachment({ seat });
+      socket.serializeAttachment({ seat, address: this.addressOf(socket) } satisfies SocketNote);
       problem = null;
     } else {
       const seat = this.seatOf(socket);
@@ -301,7 +329,11 @@ export class Room extends DurableObject<Env> {
         return this.signal(game, seat, socket, message, now);
       if (message.type === 'place') problem = place(game, seat, message.board, now);
       else if (message.type === 'call') problem = call(game, seat, message.number, now);
-      else if (message.type === 'rematch') problem = rematch(game, seat, now);
+      else if (message.type === 'rematch')
+        problem =
+          rematchRefusal(game) ??
+          (await refuseRematch(saved, this.addressOf(socket), this.env.ACTION_LIMITER)) ??
+          rematch(game, seat, now);
       else if (message.type === 'pause') problem = pause(game, seat, now);
       else if (message.type === 'resume') problem = resume(game, seat, now);
       else if (message.type === 'more-time') problem = moreTime(game, seat, now);
@@ -315,7 +347,7 @@ export class Room extends DurableObject<Env> {
     }
     const finishedNow = !wasFinished && game.phase === 'finished';
     // The record goes into the same write as the final state, so a game is never finished without one.
-    if (finishedNow) keepRecord(saved, now, !!this.env.DB);
+    if (finishedNow) this.endRound(saved, now);
     await this.save(saved);
     this.tellEveryone(game);
     if (finishedNow) {
@@ -346,20 +378,22 @@ export class Room extends DurableObject<Env> {
     // The turn clock goes first and never waits for the database: nothing below runs before it is done.
     if (turnTimedOut(saved.game, Date.now())) {
       const finished = saved.game.phase === 'finished';
-      if (finished) keepRecord(saved, Date.now(), !!this.env.DB);
+      if (finished) this.endRound(saved, Date.now());
       await this.save(saved);
       this.tellEveryone(saved.game);
       if (finished) this.reportFinishedGame(saved);
     }
 
-    // Then the database: records that are due (a new one, or a retry whose time has come), once.
-    await this.flushIfDue(saved);
-
+    // Then the database: records that are due (a new one, or a retry whose time has come), once. Boards wait
+    // while a game is being played, unless the room has been idle a day: the turn clock is never delayed by them.
     const now = Date.now();
-    if (now >= saved.lastActive + DAY) {
+    const idle = now >= saved.lastActive + DAY;
+    await this.flushIfDue(saved, saved.game.phase !== 'playing' || idle);
+
+    if (idle) {
       // A game left half-played is recorded as abandoned (a finished one already has its record).
       if (saved.game.phase !== 'finished') {
-        keepRecord(saved, now, !!this.env.DB);
+        this.endRound(saved, now);
         await this.flushIfDue(saved);
       }
       if (mayDelete(saved, Date.now())) {

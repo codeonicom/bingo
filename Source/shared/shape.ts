@@ -50,18 +50,29 @@ function pairPreservingIndexMaps(n: number): number[][] {
  * to the rows and the columns, optionally with the columns mirrored, optionally transposed. 2^(k+2) × k! of them,
  * where k is n divided by 2, rounded down.
  */
-export function symmetries(n: number): CellMap[] {
+export function symmetries(n: number): readonly CellMap[] {
+  let known = symmetriesOf.get(n);
+  if (!known) symmetriesOf.set(n, (known = Object.freeze(build(n))));
+  return known;
+}
+
+/** The lists made so far, one per side: a board's shape asks for the same one every time. */
+const symmetriesOf = new Map<number, readonly CellMap[]>();
+
+function build(n: number): CellMap[] {
   const maps: CellMap[] = [];
   for (const index of pairPreservingIndexMaps(n)) {
     for (const mirrored of [false, true]) {
       for (const transposed of [false, true]) {
         maps.push(
-          Array.from({ length: n * n }, (_, cell) => {
-            const row = index[Math.floor(cell / n)];
-            const column = index[cell % n];
-            const across = mirrored ? n - 1 - column : column;
-            return transposed ? across * n + row : row * n + across;
-          })
+          Object.freeze(
+            Array.from({ length: n * n }, (_, cell) => {
+              const row = index[Math.floor(cell / n)];
+              const column = index[cell % n];
+              const across = mirrored ? n - 1 - column : column;
+              return transposed ? across * n + row : row * n + across;
+            })
+          ) as CellMap
         );
       }
     }

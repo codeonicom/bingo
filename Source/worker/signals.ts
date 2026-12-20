@@ -6,9 +6,13 @@
 import { type Game, nudgeAt, onFirstMoveClock, type Seat, turnStart } from '../shared/game';
 import { isReaction } from '../shared/reactions';
 
-/** What a socket remembers: whose seat it holds, and what has been sent to that player lately. */
+/**
+ * What a socket remembers: whose seat it holds (none until it joins), the network address it connected from, kept
+ * only to hold to the per-minute limits and never stored anywhere else, and what has been sent to that player lately.
+ */
 export interface SocketNote {
-  seat: Seat;
+  seat: Seat | null;
+  address?: string;
   nudges?: { turn: string; count: number; at: number };
   reactedAt?: number;
 }

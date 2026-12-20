@@ -21,6 +21,13 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   // A game's record, players' names as last seen, and merges. Local runs use a local copy.
   "d1_databases": [{ "binding": "DB", "database_name": "bingo", "database_id": "02730475-8999-402e-aaca-9d18233e52fd", "migrations_dir": "Source/migrations" }],
+  // Counts per network address, kept by Cloudflare rather than in our storage: rooms made (30 a minute) and rematches
+  // asked across rooms (60 a minute). A preview has neither, and the game then sets no limit. The ids only need to
+  // be unique on the account.
+  "ratelimits": [
+    { "name": "ROOM_LIMITER", "namespace_id": "310011", "simple": { "limit": 30, "period": 60 } },
+    { "name": "ACTION_LIMITER", "namespace_id": "310012", "simple": { "limit": 60, "period": 60 } }
+  ],
   // The public half of the CodeOni Passport's signing key, as JSON text (the live key; local runs take the development key from .dev.vars). If it is ever empty,
   // no ticket is checked and every seat falls back to the browser secret. Previews get no vars.
   "vars": { "TICKET_PUBLIC_KEY": "{\"key_ops\":[\"verify\"],\"ext\":true,\"alg\":\"Ed25519\",\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"gMrienCpVZFXEDWNJYoliycuqX7QcMJ1JeKeFTKwxEg\"}" },
