@@ -7,18 +7,19 @@
 // message when the action is not allowed.
 import { chargedForCallOff, chargedForClear, chargedForFirstMove, type Presence } from './abandon';
 import { type BoardLogEntry, logBoard, ROOM_BOARD_CAP } from './board-log';
+import {
+  type Draft,
+  dealDraft,
+  draftOf,
+  JUMBLES_PER_ROUND,
+  playDrafts,
+  resetBuild,
+  setupDeadline,
+  takeBoard,
+} from './builder';
 import type { RoomState, RoomStatus } from './messages';
 import { below } from './random';
-import {
-  type Board,
-  isValidBoard,
-  MAX_SIZE,
-  MIN_SIZE,
-  outcome,
-  type Random,
-  randomBoard,
-  score,
-} from './rules';
+import { type Board, MAX_SIZE, MIN_SIZE, outcome, type Random, randomBoard, score } from './rules';
 import { beginRun, type MoveEntry, noteMove, pauseRun, resumeRun } from './turn-timing';
 
 export type { BoardHow, BoardLogEntry } from './board-log';
@@ -133,6 +134,15 @@ export interface Game {
   turnRunFrom?: number;
   turnRanMs?: number;
   turnPaused?: boolean;
+  /**
+   * A Build room (`fill: 'manual'`): the board each seat is working from, how many times each has jumbled this round,
+   * how many cells the board each handed in differs from its last draft, and which seat's draft the setup clock played
+   * (shared/builder.ts). Optional so a room saved before the builder reads as having none.
+   */
+  drafts?: [Draft | null, Draft | null];
+  jumbles?: [number, number];
+  edits?: [number | null, number | null];
+  byClock?: [boolean, boolean];
 }
 
 /** Checks what a browser sent when asking for a room, and fills in what it left out. */
@@ -233,12 +243,14 @@ export function nudgeAt(turnStartedAt: number, firstMoveClock: boolean): number 
 }
 
 /** Starts the round once both players are here and both boards are filled. */
-function startWhenReady(game: Game, now: number, by: Seat, random?: Random): void {
+function startWhenReady(game: Game, now: number, by: Seat | undefined, random?: Random): void {
   const [first, second] = game.players;
   if (!first || !second) return;
+  const justSeated = !game.startedAt;
   game.startedAt ??= now;
   if (!first.board || !second.board) {
     game.phase = 'placing';
+    if (justSeated) game.deadline = setupDeadline(game, now); // a Build room's setup clock; null for any other
     return;
   }
   if (game.round === 1) {
@@ -324,26 +336,29 @@ export function join(
   };
   const dealt = game.players[seat]!.board;
   if (dealt) logBoard(game, seat, dealt, 'dealt', null, now);
+  else dealDraft(game, seat, now, random); // a Build room: the seat starts from a board it can work on
   startWhenReady(game, now, seat, random);
   return seat;
 }
 
-/** A player hands in the board they arranged themselves. */
+/**
+ * A player hands in the board they built. `fromEmpty` is the browser saying it started from an empty board; the label
+ * the board is logged under is the server's own (shared/builder.ts).
+ */
 export function place(
   game: Game,
   seat: Seat,
   board: unknown,
   now: number,
-  random?: Random
+  random?: Random,
+  fromEmpty = false
 ): string | null {
   const player = game.players[seat];
   if (!player || game.fill !== 'manual') return 'This game fills the boards for you.';
   if (game.phase !== 'waiting' && game.phase !== 'placing') return 'The game has already started.';
   if (player.board) return 'Your board is already set.';
-  if (!isValidBoard(board, game.n))
-    return 'A board needs every number from 1 to ' + game.n * game.n + ', each once.';
-  player.board = board;
-  logBoard(game, seat, board, 'placed', null, now);
+  const problem = takeBoard(game, seat, board, fromEmpty, now);
+  if (problem) return problem;
   startWhenReady(game, now, seat, random);
   return null;
 }
@@ -460,6 +475,11 @@ export function giveUp(
  * second miss of the round they lose the game. Returns false when the clock had not actually run out.
  */
 export function turnTimedOut(game: Game, now: number, random?: Random): boolean {
+  if (game.phase === 'placing' && game.deadline !== null && now >= game.deadline) {
+    // The setup clock of a Build room: boards still being built are played as they stand, and nobody is charged.
+    startWhenReady(game, now, playDrafts(game, now, random) ?? undefined, random);
+    return true;
+  }
   if (game.phase !== 'playing' || game.deadline === null || now < game.deadline) return false;
   if (game.pause) {
     endPause(game, now);
@@ -518,6 +538,7 @@ export function rematch(game: Game, seat: Seat, now: number, random?: Random): s
     player!.pauseUsed = false;
     player!.board = game.fill === 'random' ? randomBoard(game.n, random) : null;
   }
+  if (game.fill === 'manual') resetBuild(game);
   game.called = [];
   game.calledBy = [];
   game.moves = [];
@@ -527,6 +548,7 @@ export function rematch(game: Game, seat: Seat, now: number, random?: Random): s
   for (const each of [0, 1] as const) {
     const dealt = game.players[each]!.board;
     if (dealt) logBoard(game, each, dealt, 'dealt', null, now);
+    else dealDraft(game, each, now, random);
   }
   game.startedAt = null;
   game.firstTurn = otherSeat(game.firstTurn);
@@ -572,6 +594,9 @@ export function stateFor(
       );
     }) as RoomState['players'],
     board: game.players[seat]?.board ?? null,
+    draft: draftOf(game, seat),
+    jumblesLeft: game.fill === 'manual' ? JUMBLES_PER_ROUND - (game.jumbles?.[seat] ?? 0) : 0,
+    boardByClock: game.byClock?.[seat] ?? false,
     opponentBoard: game.phase === 'finished' ? (opponent?.board ?? null) : null,
     called: game.called,
     calledBy: game.calledBy ?? [],
