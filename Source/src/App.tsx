@@ -52,7 +52,10 @@ export function App() {
       <header className="top">
         <nav className="trail" aria-label="Where you are">
           <a className="up" href={PLAYGROUND_ADDRESS}>
-            Playground
+            <span className="up-arrow" aria-hidden="true">
+              &lt;-
+            </span>
+            <span className="up-name">Playground</span>
           </a>
           <span className="slash" aria-hidden="true">
             /
