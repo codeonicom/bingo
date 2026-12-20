@@ -16,11 +16,12 @@ import { signTestTicket } from './tickets.mjs';
 const site = process.argv[2] ?? 'http://127.0.0.1:8788';
 
 /** Posts to /api/rooms. One address may make 5 rooms a minute, so a 429 is waited out for as long as the reply says. */
-async function postRoom(settings) {
-  for (let attempt = 0; attempt < 3; attempt++) {
+async function postRoom(settings, headers = {}) {
+  for (let attempt = 0; attempt < 5; attempt++) {
     const response = await fetch(site + '/api/rooms', {
       method: 'POST',
       body: JSON.stringify(settings),
+      headers,
     });
     if (response.status !== 429) return response;
     await new Promise((resolve) =>
@@ -104,11 +105,7 @@ async function callNext(p, other) {
     headers: { Origin: 'https://evil.example' },
   });
   assert.equal(socket.status, 403);
-  const own = await fetch(site + '/api/rooms', {
-    method: 'POST',
-    body: '{}',
-    headers: { Origin: site },
-  });
+  const own = await postRoom({}, { Origin: site });
   assert.equal(own.status, 200);
   step('another site can neither make a room nor open its socket');
 }

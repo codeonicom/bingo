@@ -43,9 +43,10 @@ import {
 import { isReaction } from '../shared/reactions';
 import { COUNTS_ADDRESS, LIVE_ADDRESS } from '../shared/site';
 import type { Env } from './index';
-import { databaseBehind, settleBoards } from './board-queue';
+import { settleBoards } from './board-queue';
 import { withTimeout, writeWaitingBoards } from './board-flush';
 import { FIRST_EPOCH } from './epoch';
+import { refuseRematch } from './rematch-guard';
 import { writeRecord } from './records-db';
 import {
   DAY,
@@ -188,6 +189,11 @@ export class Room extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
+  /** The network address the socket connected from, kept only in its note. */
+  private addressOf(socket: WebSocket): string | undefined {
+    return (socket.deserializeAttachment() as SocketNote | null)?.address;
+  }
+
   private seatOf(socket: WebSocket): Seat | null {
     const note = socket.deserializeAttachment() as SocketNote | null;
     return note ? note.seat : null;
@@ -307,8 +313,7 @@ export class Room extends DurableObject<Env> {
       for (const other of this.ctx.getWebSockets())
         if (other !== socket && this.seatOf(other) === seat)
           other.close(CLOSE_REPLACED, 'replaced');
-      const address = (socket.deserializeAttachment() as SocketNote | null)?.address;
-      socket.serializeAttachment({ seat, address } satisfies SocketNote);
+      socket.serializeAttachment({ seat, address: this.addressOf(socket) } satisfies SocketNote);
       problem = null;
     } else {
       const seat = this.seatOf(socket);
@@ -318,7 +323,9 @@ export class Room extends DurableObject<Env> {
       if (message.type === 'place') problem = place(game, seat, message.board, now);
       else if (message.type === 'call') problem = call(game, seat, message.number, now);
       else if (message.type === 'rematch')
-        problem = await this.askRematch(saved, socket, seat, now);
+        problem =
+          (await refuseRematch(saved, this.addressOf(socket), this.env.ACTION_LIMITER)) ??
+          rematch(game, seat, now);
       else if (message.type === 'pause') problem = pause(game, seat, now);
       else if (message.type === 'resume') problem = resume(game, seat, now);
       else if (message.type === 'more-time') problem = moreTime(game, seat, now);
@@ -339,26 +346,6 @@ export class Room extends DurableObject<Env> {
       this.reportFinishedGame(saved);
       await this.flushIfDue(saved);
     }
-  }
-
-  /**
-   * A rematch is refused while the database is behind, and when one network address asks more than the limit
-   * across all its rooms; otherwise it is the game's own rule. A limit that cannot be asked about lets it through.
-   */
-  private async askRematch(
-    saved: Saved,
-    socket: WebSocket,
-    seat: Seat,
-    now: number
-  ): Promise<string | null> {
-    if (databaseBehind(saved))
-      return 'The last games are still being saved. Try again in a moment.';
-    const address = (socket.deserializeAttachment() as SocketNote | null)?.address;
-    if (address && this.env.ACTION_LIMITER) {
-      const allowed = await this.env.ACTION_LIMITER.limit({ key: address }).catch(() => null);
-      if (allowed && !allowed.success) return 'Too many requests. Try again in a moment.';
-    }
-    return rematch(saved.game, seat, now);
   }
 
   /**
