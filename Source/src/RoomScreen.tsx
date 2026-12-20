@@ -6,7 +6,9 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { NAME_MAX_LENGTH, otherSeat, type Seat } from '../shared/game';
 import { Board, type Call } from './Board';
+import { ALREADY_STARTED } from '../shared/builder';
 import { BoardSet } from './BoardSet';
+import { clockNotice, type LastSecond } from './clockNotice';
 import { Builder } from './Builder';
 import { rememberLastBoard } from './boards';
 import { accountsAddress, fullAccount, noticeKind } from './account';
@@ -176,8 +178,10 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
   useEffect(() => {
     if (attention.ping || attention.shake) closePicker();
   }, [attention.ping, attention.shake]);
-  // The setup clock ran out while this player was building and their board was sent for them (Builder.tsx).
-  const [ranOut, setRanOut] = useState(false);
+  // What the builder sent when the setup clock was about to run out (Builder.tsx), and whether this player used their
+  // board from the builder in this visit (so focus goes to what replaces it).
+  const [lastSecond, setLastSecond] = useState<LastSecond | null>(null);
+  const [usedHere, setUsedHere] = useState(false);
   // The board a player is settled on is the one the board index page shows as "your last board".
   const settled = state?.board;
   const settledSize = state?.n;
@@ -218,6 +222,7 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
     (state.phase === 'waiting' || state.phase === 'placing') &&
     state.fill === 'manual' &&
     !state.board;
+  const clockSaid = clockNotice(state, lastSecond);
   const inMatch = (state.phase === 'playing' || state.phase === 'finished') && !!state.board;
 
   return (
@@ -256,15 +261,23 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
           storeKey={code && code + ':' + state.round}
           onJumble={() => send({ type: 'jumble' })}
           onPattern={(id) => send({ type: 'pattern', id })}
-          onUse={(board, fromEmpty, byTimer) => {
-            if (byTimer) setRanOut(true);
-            send(fromEmpty ? { type: 'place', board, from: 'empty' } : { type: 'place', board });
+          onUse={(board, info) => {
+            setUsedHere(true);
+            if (info.byTimer)
+              setLastSecond({
+                round: state.round,
+                differed: info.differed,
+                completed: info.completed,
+              });
+            send(
+              info.fromEmpty ? { type: 'place', board, from: 'empty' } : { type: 'place', board }
+            );
           }}
         />
       )}
       {(state.phase === 'waiting' || state.phase === 'placing') &&
         state.fill === 'manual' &&
-        state.board && <BoardSet state={state} clockAhead={clockAhead} />}
+        state.board && <BoardSet state={state} clockAhead={clockAhead} focusHeading={usedHere} />}
       {state.phase === 'placing' && !challenge && (
         <div className="actions controls">
           <Reactions enabled={canReact(state)} onSend={(id) => send({ type: 'reaction', id })} />
@@ -287,9 +300,9 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
         />
       )}
 
-      {inMatch && (state.boardByClock || ranOut) && state.called.length === 0 && (
+      {clockSaid && (
         <p className="notice" role="status">
-          Time ran out, so you are playing the board you had on screen.
+          {clockSaid}
         </p>
       )}
 
@@ -306,7 +319,7 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
         </div>
       )}
 
-      {problem && !building && (
+      {problem && !building && !(inMatch && problem === ALREADY_STARTED) && (
         <p className="problem" role="alert">
           {problem}
         </p>

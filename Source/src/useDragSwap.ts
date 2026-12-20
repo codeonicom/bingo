@@ -1,7 +1,7 @@
 // Dragging one cell onto another to swap them. A press that does not move is left to the click (a tap picks a cell);
 // a press that moves past a few pixels is a drag, and where it is let go decides the other cell. Pointer events cover a
-// mouse, a finger and a pen. The cells carry `data-cell` with their position and `touch-action: none` (builder.css),
-// so a finger that starts on the board drags instead of scrolling the page.
+// mouse. Only a mouse drags: a finger or a pen taps one square and then the other, so a thumb that starts on the board
+// still scrolls the page (the squares have `touch-action: manipulation`, builder.css). The cells carry `data-cell`.
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 
 /** How far a press must move before it is a drag and not a tap, in pixels. */
@@ -68,7 +68,8 @@ export function useDragSwap(onSwap: (from: number, to: number) => void, enabled:
     /** Handlers for the cell at `position`. */
     pressOn: (position: number) => ({
       onPointerDown: (event: ReactPointerEvent) => {
-        if (event.button !== 0 || !enabled) return;
+        // A mouse drags; a finger taps (tap one square, then another), so that a thumb on the board still scrolls the page.
+        if (event.button !== 0 || !enabled || event.pointerType !== 'mouse') return;
         press.current = { from: position, x: event.clientX, y: event.clientY };
         moved.current = false;
       },

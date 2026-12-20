@@ -8,6 +8,7 @@ import {
   draftSaid,
   emptyCells,
   fillRest,
+  isFull,
   type Said,
   say,
   sameCells,
@@ -119,14 +120,23 @@ export function useBuilderWork({ n, draft, jumblesLeft, storeKey }: BuilderInput
       setPicked(null);
       setSaid(say('Undone.'));
     },
+    /** The room's own board comes back on screen (a pattern pressed that is already the draft). */
+    restore(words: Said) {
+      setHistory([...history, work]);
+      setWork(startOf(n, base));
+      setSaid(words);
+      setPicked(null);
+      setPulse({ cells: [], kind: 'deal' });
+    },
     clear: () =>
       change({ cells: emptyCells(n), empty: true }, say('Cleared. Tap a square to place 1.'), []),
     rest: () =>
       change({ ...work, cells: fillRest(work.cells) }, say('The rest are placed at random.'), []),
     /** The board to hand in; a half-placed board has the rest filled at random when the clock hands it in. */
-    toUse(byTimer: boolean): Work {
+    toUse(byTimer: boolean): Work & { completed: boolean } {
       if (storeKey) clearWork(sessionStore(), storeKey);
-      return work.empty && byTimer ? { ...work, cells: fillRest(work.cells) } : work;
+      const completed = work.empty && byTimer && !isFull(work.cells);
+      return { ...work, cells: completed ? fillRest(work.cells) : work.cells, completed };
     },
   };
 }

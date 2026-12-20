@@ -21,12 +21,15 @@ import {
   placeNext,
   swapCells,
   swapSaid,
+  isDraftPattern,
   tapOn,
   target,
 } from './builderBoard';
+import { clockNotice } from './clockNotice';
 import { clearWork, loadWork, saveWork } from './builderWork';
 import { Builder, type BuilderProps } from './Builder';
 import { PatternPicker } from './PatternPicker';
+import { Ways } from './Ways';
 
 const look = vi.hoisted(() => ({ theme: 'paper' as Theme }));
 vi.mock('./look', async (original) => ({
@@ -239,6 +242,12 @@ describe('after the board is used', () => {
     expect(markup).toContain('>25<'); // the board is drawn
   });
 
+  it('moves the keyboard to the heading when it replaces the builder, and not when the page just opens on it', () => {
+    expect(show(h(BoardSet, { state: state(), clockAhead: 0, focusHeading: true }))).toContain(
+      '<h2 id="set-heading" tabindex="-1">'
+    );
+  });
+
   it('says so when the other player is away, and has no clock with no limit', () => {
     const away = set({ players: [player('Ann'), player('Bob', { connected: false })] });
     expect(away).toContain('They are away right now.');
@@ -337,6 +346,55 @@ describe('what a tap does', () => {
   });
 });
 
+describe('choosing the pattern that is already the board the room gave', () => {
+  it('is put back on screen without asking the room, and any other pattern is asked for', () => {
+    const snake = { board: patternBoard('snake', 5)! };
+    expect(isDraftPattern(snake, 'snake', 5)).toBe(true);
+    expect(isDraftPattern(snake, 'gallop', 5)).toBe(false);
+    expect(isDraftPattern({ board: BOARD }, 'snake', 5)).toBe(false);
+    expect(isDraftPattern(null, 'snake', 5)).toBe(false);
+    expect(isDraftPattern(snake, 'big-bang', 4)).toBe(false); // not offered for the size
+  });
+});
+
+describe('the notice after the setup clock', () => {
+  const playing = { phase: 'playing' as const, round: 1, called: [], boardByClock: false };
+  const sent = { round: 1, differed: true, completed: false };
+
+  it('says what the room did, not what the browser hoped', () => {
+    // The room played its own draft, and the board on screen was that draft.
+    expect(clockNotice({ ...playing, boardByClock: true }, { ...sent, differed: false })).toBe(
+      'Time ran out, so you are playing the board you had on screen.'
+    );
+    // The room played its draft because the last changes did not arrive.
+    expect(clockNotice({ ...playing, boardByClock: true }, sent)).toBe(
+      'Time ran out before your last changes reached the room, so you are playing the board it had for you.'
+    );
+    // The browser sent nothing (a background tab): only what the room did is known.
+    expect(clockNotice({ ...playing, boardByClock: true }, null)).toBe(
+      'Time ran out, so you are playing the board the room had for you.'
+    );
+    // The board on screen arrived in time, whole or completed at random.
+    expect(clockNotice(playing, sent)).toBe(
+      'Time ran out, so you are playing the board you had on screen.'
+    );
+    expect(clockNotice(playing, { ...sent, completed: true })).toBe(
+      'Time ran out, so the rest of your board was filled at random.'
+    );
+  });
+
+  it('says nothing when the clock was not involved, once a number is called, or in a later round', () => {
+    expect(clockNotice(playing, null)).toBeNull();
+    expect(clockNotice({ ...playing, boardByClock: true, called: [7] }, sent)).toBeNull();
+    expect(clockNotice({ ...playing, phase: 'finished' as never }, sent)).toBeNull();
+    // The same browser state in round 2: what was sent in round 1 is not this round's, and the room's flag was reset.
+    expect(clockNotice({ ...playing, round: 2 }, sent)).toBeNull();
+    expect(clockNotice({ ...playing, round: 2, boardByClock: true }, sent)).toBe(
+      'Time ran out, so you are playing the board the room had for you.'
+    );
+  });
+});
+
 describe('the board kept for a refresh', () => {
   const memory = () => {
     const kept = new Map<string, string>();
@@ -399,5 +457,18 @@ describe('the last board, for the board index page', () => {
         throw new Error('full');
       })
     ).not.toThrow();
+  });
+});
+
+describe('Quick and Build on the front page', () => {
+  it('shows both in plain sight, Quick chosen by default, with one line for the chosen one', () => {
+    const quick = show(h(Ways, { fill: 'random', onChange: () => {} }));
+    expect(quick).toMatch(/<label class="on"><input[^>]*checked=""[^>]*\/>Quick<\/label>/);
+    expect(quick).toContain('>Build</label>');
+    expect(quick).toContain('Boards are dealt and the game starts at once.');
+    expect(quick).not.toContain('jumble');
+    const build = show(h(Ways, { fill: 'manual', onChange: () => {} }));
+    expect(build).toMatch(/<label class="on"><input[^>]*checked=""[^>]*\/>Build<\/label>/);
+    expect(build).toContain('jumble it, pick a pattern or swap squares. 60 seconds.');
   });
 });

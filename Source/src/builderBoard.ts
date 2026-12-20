@@ -2,7 +2,7 @@
 // board, moving about by keyboard, and what each change is called aloud. A board here is a list of cell values read row
 // by row, where 0 is an empty cell (only while a player places their own numbers from nothing).
 import type { BoardHow } from '../shared/board-log';
-import { PATTERNS } from '../shared/patterns';
+import { PATTERNS, patternBoard } from '../shared/patterns';
 import { randomBelow } from '../shared/random';
 
 export type Cells = number[];
@@ -149,4 +149,22 @@ export function tapOn(cells: Cells, picked: number | null, position: number, n: 
   if (!placed) return null;
   const next = isFull(placed) ? 'The board is full.' : 'Next is ' + nextNumber(placed) + '.';
   return { kind: 'place', cells: placed, said: say(`${nextNumber(cells)} placed. ${next}`) };
+}
+
+/**
+ * Whether choosing this pattern would only give the board the room already gave to start from. Then the builder puts
+ * that board back on screen itself and sends nothing, which also spends none of the player's request limit.
+ */
+export function isDraftPattern(
+  draft: { board: readonly number[] } | null,
+  id: string,
+  n: number
+): boolean {
+  const pattern = patternBoard(id, n);
+  return !!draft && !!pattern && sameCells(draft.board, pattern);
+}
+
+/** What is said when a pattern is shown (by the room, or put back from the draft). */
+export function patternSaid(id: string): Said {
+  return draftSaid({ how: 'pattern', pattern: id }, 0);
 }

@@ -8,7 +8,7 @@ import type { BoardHow } from '../shared/board-log';
 import { SETUP_SECONDS } from '../shared/builder';
 import { boardCount, rankOf } from '../shared/rank';
 import type { Board } from '../shared/rules';
-import { isFull } from './builderBoard';
+import { isDraftPattern, isFull, patternSaid, sameCells } from './builderBoard';
 import { BuilderSquares } from './BuilderSquares';
 import { Digits } from './Digits';
 import { clockText } from './labels';
@@ -16,6 +16,13 @@ import { PatternPicker } from './PatternPicker';
 import { useBuilderWork } from './useBuilderWork';
 import { useCountdown } from './useCountdown';
 import './builder.css';
+
+export interface UseInfo {
+  fromEmpty: boolean;
+  byTimer: boolean;
+  completed: boolean;
+  differed: boolean;
+}
 
 export interface BuilderProps {
   n: number;
@@ -38,9 +45,10 @@ export interface BuilderProps {
   /**
    * The player uses this board. `fromEmpty` is true when they cleared it and placed the numbers themselves, and
    * `byTimer` when the builder sent it itself because the setup clock was about to run out (the room would otherwise
-   * play the board it dealt or last gave, and the swaps made since would be lost).
+   * play the board it dealt or last gave, and the swaps made since would be lost). `completed` says a half-placed
+   * board had its rest filled at random first, and `differed` that the board is not the one the room gave.
    */
-  onUse: (board: Board, fromEmpty: boolean, byTimer: boolean) => void;
+  onUse: (board: Board, info: UseInfo) => void;
 }
 
 export function Builder(props: BuilderProps) {
@@ -50,24 +58,51 @@ export function Builder(props: BuilderProps) {
   const seconds = useCountdown(deadline, clockAhead);
   const headingId = useId();
 
+  const useButton = useRef<HTMLButtonElement>(null);
+  const section = useRef<HTMLElement>(null);
+  const sent = useRef(false);
   function use(byTimer = false) {
+    if (sent.current) return; // pressed at the last moment, or sent by the timer: once
+    sent.current = true;
     const board = mine.toUse(byTimer);
-    props.onUse(board.cells, board.empty, byTimer);
+    props.onUse(board.cells, {
+      fromEmpty: board.empty,
+      byTimer,
+      completed: board.completed,
+      differed: !props.draft || !sameCells(board.cells, props.draft.board),
+    });
   }
+  // A board the room refused can be used again.
+  useEffect(() => {
+    if (props.problem) sent.current = false;
+  }, [props.problem]);
   // With a second to go the board on screen is sent as it stands, so "the board you see" is the board played.
   const lastSecond = seconds !== null && seconds <= 1;
-  const sent = useRef(false);
   useEffect(() => {
-    if (!lastSecond || sent.current) return;
-    sent.current = true;
+    if (!lastSecond) return;
     use(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, with the board as it is in the last second
   }, [lastSecond]);
 
+  /** The last jumble turns its own button off, which would drop the keyboard's place: it goes to the next thing to do. */
+  function jumble() {
+    if (jumblesLeft <= 1)
+      (isFull(work.cells)
+        ? useButton.current
+        : section.current?.querySelector<HTMLElement>('.pattern')
+      )?.focus();
+    props.onJumble();
+  }
+  /** A pattern that is already the board the room gave is put back on screen here, and asks the room for nothing. */
+  function pattern(id: string) {
+    if (isDraftPattern(props.draft, id, n)) mine.restore(patternSaid(id));
+    else props.onPattern(id);
+  }
+
   const full = isFull(work.cells);
   const rank = full ? rankOf(work.cells) : null;
   return (
-    <section className="place builder" aria-labelledby={headingId}>
+    <section className="place builder" aria-labelledby={headingId} ref={section}>
       <h2 id={headingId}>Build your board</h2>
 
       <div className="gist">
@@ -122,17 +157,18 @@ export function Builder(props: BuilderProps) {
         </p>
       </div>
 
-      <button type="button" className="button primary use" disabled={!full} onClick={() => use()}>
+      <button
+        ref={useButton}
+        type="button"
+        className="button primary use"
+        disabled={!full}
+        onClick={() => use()}
+      >
         Use this board
       </button>
 
       <div className="kit">
-        <button
-          type="button"
-          className="button"
-          disabled={jumblesLeft <= 0}
-          onClick={props.onJumble}
-        >
+        <button type="button" className="button" disabled={jumblesLeft <= 0} onClick={jumble}>
           Jumble <small>{jumblesLeft} left</small>
         </button>
         <button type="button" className="button" disabled={!mine.canUndo} onClick={mine.undo}>
@@ -151,7 +187,7 @@ export function Builder(props: BuilderProps) {
         </button>
       </div>
 
-      <PatternPicker n={n} current={work.cells} onPick={props.onPattern} />
+      <PatternPicker n={n} current={work.cells} onPick={pattern} />
     </section>
   );
 }

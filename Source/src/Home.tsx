@@ -12,6 +12,7 @@ import { myName, rememberName } from './me';
 import { RecentGames, useRecentGames } from './RecentGames';
 import { startRoom } from './startRoom';
 import { Word } from './Word';
+import { Ways } from './Ways';
 import { useAccount } from './WhoAmI';
 
 export function Home({ onOpen }: { onOpen: (code: string) => void }) {
@@ -61,8 +62,6 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
 
   const codeLooksRight = /^[a-z0-9]{6}$/i.test(code.trim());
   const chosen =
-    (fill === 'random' ? 'quick start' : 'build your own boards') +
-    ', ' +
     (starts === 'random'
       ? 'random start'
       : starts === 'creator'
@@ -107,10 +106,13 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
             </label>
           )}
           <div className="plays">
-            <button className="play main" disabled={busy}>
-              <b>{busy ? 'Starting…' : 'Play a friend'}</b>
-              <span>You get a link to send them.</span>
-            </button>
+            <div className="friend">
+              <button className="play main" disabled={busy}>
+                <b>{busy ? 'Starting…' : 'Play a friend'}</b>
+                <span>You get a link to send them.</span>
+              </button>
+              <Ways fill={fill} onChange={setFill} />
+            </div>
             <button className="play" type="button" onClick={playTheComputer}>
               <b>Play the computer</b>
               <span>It starts right away.</span>
@@ -127,36 +129,6 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
               Settings for a game with a friend: <b>{chosen}</b>
             </summary>
             <div className="inner">
-              <fieldset>
-                <legend>Your boards</legend>
-                <label className="choice">
-                  <input
-                    type="radio"
-                    name="fill"
-                    checked={fill === 'random'}
-                    onChange={() => setFill('random')}
-                  />
-                  <span>
-                    <b>Quick</b>
-                    <small>Boards are dealt and the game starts at once.</small>
-                  </span>
-                </label>
-                <label className="choice">
-                  <input
-                    type="radio"
-                    name="fill"
-                    checked={fill === 'manual'}
-                    onChange={() => setFill('manual')}
-                  />
-                  <span>
-                    <b>Build</b>
-                    <small>
-                      Each player builds their board first: jumble it, start from a pattern or swap
-                      squares. You get 60 seconds.
-                    </small>
-                  </span>
-                </label>
-              </fieldset>
               <fieldset>
                 <legend>Who goes first</legend>
                 <label>
