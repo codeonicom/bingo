@@ -8,6 +8,8 @@ import { PATTERNS, patternBoard } from '../shared/patterns';
 import { rankKey, rankOf } from '../shared/rank';
 import { type Board, randomBoard } from '../shared/rules';
 import { forgetSummaries } from './boards-route';
+import { writeComputerGame } from './computer-write';
+import type { GameRecord } from './record';
 import worker, { type Env } from './index';
 import { signTicket } from './test-tickets';
 
@@ -102,7 +104,15 @@ describe('the boards of a game against the computer, in the index', () => {
     expect(await count('deals', "dealt_in <> 'browser'")).toBe(0);
     expect(await count('deals', 'played = 1')).toBe(2);
     expect(await count('deals', `at % ${DAY} <> 0`)).toBe(0);
-    expect(await count('board_flushes', `id = 'c:${report.id}'`)).toBe(1);
+    expect(await count('board_flushes')).toBe(1);
+    expect(await count('board_flushes', `id = 'c:${report.id}' OR id LIKE '%${report.id}%'`)).toBe(
+      0
+    );
+    expect(await count('deals', `flush = 'c:${report.id}' OR flush LIKE '%${report.id}%'`)).toBe(0);
+    // the one batch id is the one every deal carries, and it is not the game's
+    const flush = await db.prepare('SELECT id FROM board_flushes').first<{ id: string }>();
+    expect(flush!.id).not.toBe('c:' + report.id);
+    expect(await count('deals', `flush = '${flush!.id}'`)).toBe(mine.length + theirs.length);
     expect(await total('seen', 'browser')).toBe(mine.length + theirs.length);
     expect(await total('played', 'browser')).toBe(2);
     expect(await total('how:dealt', 'browser')).toBe(2);
@@ -148,6 +158,57 @@ describe('the boards of a game against the computer, in the index', () => {
     expect(JSON.parse(row!.board_path)).toEqual(
       report.boardLogs![0].map((item) => [item.rank, item.how, item.pattern])
     );
+  });
+});
+
+describe('a report sent again, or under an id already kept', () => {
+  const tamper = (report: ComputerReport) => ({
+    ...report,
+    boardLogs: [[report.boardLogs![0].at(-1)!], report.boardLogs![1]],
+  });
+  it('keeps the first log in the record and in the index, even when the second is another log', async () => {
+    const first = built(1, idOf(4));
+    expect((await send(first)).status).toBe(200);
+    const once = await snapshot();
+    expect((await send(tamper(first))).status).toBe(200);
+    expect(await snapshot()).toBe(once);
+    expect(await count('deals')).toBe(first.boardLogs![0].length + 1);
+  });
+  it('writes no boards for a record that is already kept, whatever the log: the write itself holds back', async () => {
+    const report = built(2, idOf(5));
+    await send(report);
+    await db.batch(
+      ['deals', 'boards', 'board_counts', 'board_firsts', 'board_flushes'].map((t) =>
+        db.prepare('DELETE FROM ' + t)
+      )
+    );
+    // reaching the write directly, as a replay of a record kept before would
+    const { checkComputerReport } = await import('./computer-report');
+    const record = checkComputerReport(
+      report,
+      { account: { id: 'cb-ann', kind: 'guest', handle: null }, name: 'Ann' },
+      Date.now()
+    ) as GameRecord;
+    await writeComputerGame(db, record);
+    expect(await count('deals')).toBe(0);
+    expect(await count('board_flushes')).toBe(0);
+    expect(await total('seen', 'browser')).toBe(0);
+  });
+  it('is answered at once when the id is kept, with nothing run: not even the hourly limit is asked', async () => {
+    const report = built(3, idOf(6));
+    await send(report, 'cb-once');
+    await db.prepare('DELETE FROM deals').run();
+    const res = await send(report, 'cb-once');
+    expect(await res.json()).toEqual({ recorded: true });
+    expect(await count('deals')).toBe(0);
+  });
+  it('accepts a report between 4,097 and 8,192 bytes', async () => {
+    const report = { ...built(4, idOf(3)), note: 'x'.repeat(5000) };
+    const size = JSON.stringify(report).length;
+    expect(size).toBeGreaterThan(4096);
+    expect(size).toBeLessThanOrEqual(8192);
+    expect((await send(report, 'cb-size')).status).toBe(200);
+    expect(await count('games', `id = 'c:${report.id}'`)).toBe(1);
   });
 });
 

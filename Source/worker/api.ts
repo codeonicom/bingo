@@ -104,6 +104,13 @@ async function computerGame(request: Request, env: Env, db: D1Database): Promise
   );
   if (typeof checked === 'string') return reply({ error: checked }, 400);
 
+  // A report already kept is answered again without running the write: nothing in it could change.
+  const kept = await db
+    .prepare('SELECT 1 AS found FROM games WHERE id = ?1')
+    .bind(checked.id)
+    .first();
+  if (kept) return reply({ recorded: true });
+
   const recent = await db
     .prepare(
       `SELECT COUNT(*) AS n FROM game_players p JOIN games g ON g.id = p.game_id

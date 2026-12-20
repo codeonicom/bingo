@@ -323,7 +323,7 @@ The computer game runs in the browser, so its boards, jumbles and patterns are d
 - `useSoloRoom` keeps the same `boardLog` as a room (the same pure functions write it), for the player's seat and the computer's.
 - The report gains `boardLogs: [entries for seat 0, entries for seat 1]`, each entry `{ rank, how, pattern }` in order, at most 31 for the player's seat and 1 for the computer's (the caps below). The rank is text. The report also gains `firstSeat`, `moves` and `engine` (see Replay).
 - The server checks each log: ranks in range, `how` and `pattern` known, at most the caps, the last entry equal to the board that was played (`rankOf(boards[seat])`), and each pattern entry equal to `patternBoard(id, n)`. A report with a bad log is refused like any bad report. One without a log (an old tab) is accepted, and only its two played boards are indexed, as `'dealt'`.
-- The game record and the board batch go in **the same `db.batch`**, with the batch id `'c:' + report id`, so a report is either fully kept or not at all, and a repeat changes nothing.
+- The game record and the board batch go in **the same `db.batch`**, with a random batch id of its own (never the report's or the game's id, which would join every board to a game), the boards first and guarded by "no game of this id exists yet", so a report is either fully kept or not at all, and a repeat, even with another log, writes no boards.
 - `MAX_REPORT_BYTES` (`api.ts:21`) rises from 4,096 to 8,192: a full log is about 1.5 KB, moves about 400 bytes.
 
 What this means, stated truthfully on the dashboard and in the privacy text: a computer game's boards are indexed only when the game is reported, which needs a ticket from the Passport (one is made for a new player, but none comes when the Passport cannot be reached or the account is banned), only for games that finish (a game called off is never reported), only up to 60 games an hour per account (a report over the limit is refused, with its boards), and only if the report arrives (it is sent once and not retried).
@@ -354,7 +354,7 @@ CREATE TABLE boards (
 CREATE INDEX boards_shape ON boards(n, shape);
 
 -- One row per sighting. Anonymous: no game id, room id, seat or account. flush is a random batch id
--- ('c:' + report id for a computer game).
+-- (also random for a computer game: never the game's id).
 CREATE TABLE deals (
   flush TEXT NOT NULL,
   seq INTEGER NOT NULL,
