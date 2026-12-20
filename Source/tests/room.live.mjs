@@ -7,7 +7,7 @@
 //   npx wrangler dev --port 8788 --local-upstream 127.0.0.1:8788   (in the repo's top folder)
 //   node tests/room.live.mjs            (in Source; add an address to test another copy)
 //
-// It takes about 85 seconds, because it waits for one turn to run out and for the room to retry a record.
+// It takes about 4 minutes, because it waits out the limit of 5 rooms a minute from one address and waits for one turn to run out and for the room to retry a record.
 // (The game left alone waits out its 15 seconds while that turn does, and the nudge test, which waits
 // 15 seconds and then 11, runs beside the database checks.)
 import assert from 'node:assert/strict';
@@ -15,11 +15,23 @@ import { signTestTicket } from './tickets.mjs';
 
 const site = process.argv[2] ?? 'http://127.0.0.1:8788';
 
+/** Posts to /api/rooms. One address may make 5 rooms a minute, so a 429 is waited out for as long as the reply says. */
+async function postRoom(settings) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const response = await fetch(site + '/api/rooms', {
+      method: 'POST',
+      body: JSON.stringify(settings),
+    });
+    if (response.status !== 429) return response;
+    await new Promise((resolve) =>
+      setTimeout(resolve, Number(response.headers.get('Retry-After')) * 1000)
+    );
+  }
+  assert.fail('a room could not be made');
+}
+
 async function makeRoom(settings = {}) {
-  const response = await fetch(site + '/api/rooms', {
-    method: 'POST',
-    body: JSON.stringify(settings),
-  });
+  const response = await postRoom(settings);
   assert.equal(response.status, 200);
   return (await response.json()).code;
 }
@@ -372,7 +384,7 @@ step('a rematch starts when both ask, with the first turn going to the other pla
 
 // --- the clock setting ---
 {
-  const post = (body) => fetch(site + '/api/rooms', { method: 'POST', body: JSON.stringify(body) });
+  const post = postRoom;
   for (const turnSeconds of [45, null, '60', -1])
     assert.equal((await post({ turnSeconds })).status, 400);
   step('a clock of 45 seconds, or one that is not 30, 60 or 0, is refused');

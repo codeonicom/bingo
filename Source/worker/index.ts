@@ -4,7 +4,7 @@
 // the game's own page (or a local one while developing) can use them.
 //
 //   GET  /r/CODE                    the app's page with an invite's title and picture, for link previews (preview.ts)
-//   POST /api/rooms                 makes a room and replies with its code
+//   POST /api/rooms                 makes a room and replies with its code (5 a minute from one network address)
 //   GET  /api/rooms/CODE/socket     opens the live connection to that room
 //   GET  /api/me                    the signed-in player's stats (api.ts)
 //   GET  /api/me/games?before=MS    their games, newest first, 20 at a time
@@ -17,6 +17,7 @@
 // players reach by the room's code, wherever they are.
 import { readSettings } from '../shared/game';
 import { apiRoute, boundedText } from './api';
+import { currentEpoch } from './epoch';
 import { LOCAL_HOSTS, originAllowed } from './origins';
 import { invitePage } from './preview';
 import type { Room } from './room';
@@ -31,6 +32,11 @@ export interface Env {
   TICKET_PUBLIC_KEY?: string;
   // Game records. Previews have no database, so it is optional and nothing is recorded without it.
   DB?: D1Database;
+  // Cloudflare's rate limiting, which counts outside our storage. Previews have none, so neither is required.
+  /** Rooms made, per network address. */
+  ROOM_LIMITER?: RateLimit;
+  /** Rematches asked, per network address, across rooms. */
+  ACTION_LIMITER?: RateLimit;
 }
 
 // Letters and digits that are hard to mix up when read aloud or typed: no i, l, o, 0 or 1.
@@ -48,15 +54,30 @@ function roomFor(env: Env, code: string) {
   return env.ROOMS.get(env.ROOMS.idFromName(code));
 }
 
+/** True when this address has made too many rooms lately. No limit bound, no address, or a limit that fails: let it through. */
+async function tooManyRooms(request: Request, env: Env): Promise<boolean> {
+  const address = request.headers.get('CF-Connecting-IP');
+  if (!address || !env.ROOM_LIMITER) return false;
+  const allowed = await env.ROOM_LIMITER.limit({ key: address }).catch(() => null);
+  return !!allowed && !allowed.success;
+}
+
 async function createRoom(request: Request, env: Env): Promise<Response> {
+  if (await tooManyRooms(request, env))
+    return Response.json(
+      { error: 'You are making rooms too fast. Try again in a minute.' },
+      { status: 429, headers: { 'Retry-After': '60' } }
+    );
   const settings = readSettings(await request.json().catch(() => null));
   if (!settings)
     return Response.json({ error: 'Those game settings are not valid.' }, { status: 400 });
 
+  // The room remembers which generation of data it was made under, so a reset can leave it behind.
+  const epoch = await currentEpoch(env.DB);
   // A code that is already in use is refused by its room, so try another.
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = randomCode();
-    if (await roomFor(env, code).create(code, settings, new URL(request.url).origin))
+    if (await roomFor(env, code).create(code, settings, new URL(request.url).origin, epoch))
       return Response.json({ code });
   }
   return Response.json({ error: 'Could not make a room. Please try again.' }, { status: 503 });

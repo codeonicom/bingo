@@ -8,6 +8,7 @@ import {
   rematch,
   type Result,
 } from '../shared/game';
+import { rankKey, rankOf } from '../shared/rank';
 import { gameRecord } from './record';
 
 const full: PlayerAccount = { id: 'f-1', kind: 'full', handle: 'ann' };
@@ -47,9 +48,33 @@ describe('a game record', () => {
       winnerSeat: 0,
       called: game.called,
       seats: [
-        { account: full, name: 'Ann', outcome: 'win', board: game.players[0]!.board },
-        { account: guest, name: 'Bob', outcome: 'loss', board: game.players[1]!.board },
+        {
+          account: full,
+          name: 'Ann',
+          outcome: 'win',
+          board: game.players[0]!.board,
+          boardHow: null,
+          boardPattern: null,
+          boardPath: null,
+          edited: null,
+        },
+        {
+          account: guest,
+          name: 'Bob',
+          outcome: 'loss',
+          board: game.players[1]!.board,
+          boardHow: null,
+          boardPattern: null,
+          boardPath: null,
+          edited: null,
+        },
       ],
+      rules: 1,
+      starts: 'creator',
+      turnSeconds: 30,
+      firstSeat: 0,
+      moves: null,
+      dealtIn: 'server',
     });
   });
 
@@ -183,5 +208,52 @@ describe('a game record', () => {
     const game = finishedGame({ winner: 0, reason: 'win' }, full, guest);
     delete game.startedAt;
     expect(gameRecord(game, 'u', 9)!.startedAt).toBeNull();
+  });
+
+  describe('what a replay needs', () => {
+    const none: PlayerAccount | null = null;
+    const played = () => {
+      const game = newGame('abc234', {
+        word: 'BINGO',
+        fill: 'random',
+        starts: 'opponent',
+        turnSeconds: 60,
+      });
+      join(game, 'a', 'Ann', 100, undefined, full);
+      join(game, 'b', 'Bob', 200, undefined, none);
+      call(game, game.turn, 7, 300);
+      call(game, game.turn, 9, 350);
+      return game;
+    };
+    it('keeps who started, the settings, the rules version and one move per call', () => {
+      const game = played();
+      const record = gameRecord(game, 'u', 1)!;
+      expect(record).toMatchObject({ rules: 1, starts: 'opponent', turnSeconds: 60, firstSeat: 1 });
+      expect(record.moves).toEqual([
+        [1, 100, 0],
+        [0, 50, 0],
+      ]);
+    });
+    it('keeps the boards each seat went through, as numbers in text, with how the played one was made', () => {
+      const game = played();
+      const record = gameRecord(game, 'u', 1)!;
+      const [first] = record.seats[0].boardPath!;
+      expect(first![0]).toBe(rankKey(rankOf(game.players[0]!.board!)!, 5));
+      expect(record.seats[0]).toMatchObject({ boardHow: 'dealt', boardPattern: null, edited: 0 });
+    });
+    it('leaves the moves out when the round began before they were kept, and has no first seat for a round never played', () => {
+      const old = played();
+      old.moves = [[1, 100, 0]]; // one call kept of two
+      expect(gameRecord(old, 'u', 1)!.moves).toBeNull();
+      const placing = newGame('abc234', {
+        word: 'BINGO',
+        fill: 'manual',
+        starts: 'creator',
+        turnSeconds: 30,
+      });
+      join(placing, 'a', 'Ann', 1, undefined, full);
+      join(placing, 'b', 'Bob', 2, undefined, none);
+      expect(gameRecord(placing, 'u', 3)).toMatchObject({ reason: 'abandoned', firstSeat: null });
+    });
   });
 });

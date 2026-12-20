@@ -1,6 +1,7 @@
 // Writes a finished game to D1 exactly once. Every statement is "unless already there":
 // a write can commit and still look failed (a dropped reply), so the room retries, and a
 // retry must change nothing.
+import { epochMatches } from './epoch';
 import type { GameRecord } from './record';
 
 // An account that was forgotten is replaced by 'gone-' + a random id; it names nobody.
@@ -11,11 +12,16 @@ export const GONE_PREFIX = 'gone-';
 const mapped = (n: number) =>
   `CASE WHEN EXISTS (SELECT 1 FROM merged WHERE from_id = ?${n}) THEN (SELECT to_id FROM merged WHERE from_id = ?${n}) ELSE ?${n} END`;
 
-export async function writeRecord(db: D1Database, record: GameRecord): Promise<void> {
+export async function writeRecord(
+  db: D1Database,
+  record: GameRecord,
+  epoch: number | null = null
+): Promise<void> {
   const statements = [
     db
       .prepare(
-        'INSERT OR IGNORE INTO games (id, started_at, finished_at, mode, word, fill, reason, winner_seat, calls, called) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        `INSERT OR IGNORE INTO games (id, started_at, finished_at, mode, word, fill, reason, winner_seat, calls, called, rules, starts, turn_seconds, first_seat, moves, engine, dealt_in)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, NULL, ?16 WHERE ${epochMatches(17)}`
       )
       .bind(
         record.id,
@@ -27,7 +33,14 @@ export async function writeRecord(db: D1Database, record: GameRecord): Promise<v
         record.reason,
         record.winnerSeat,
         record.called.length,
-        JSON.stringify(record.called)
+        JSON.stringify(record.called),
+        record.rules ?? null,
+        record.starts ?? null,
+        record.turnSeconds ?? null,
+        record.firstSeat ?? null,
+        record.moves ? JSON.stringify(record.moves) : null,
+        record.dealtIn ?? null,
+        epoch
       ),
   ];
 
@@ -36,8 +49,8 @@ export async function writeRecord(db: D1Database, record: GameRecord): Promise<v
     statements.push(
       db
         .prepare(
-          `INSERT OR IGNORE INTO game_players (game_id, seat, finished_at, account_id, account_kind, opponent_id, name, outcome, board)
-           VALUES (?1, ?2, ?3, ${mapped(4)}, ?5, ${mapped(6)}, CASE WHEN substr(${mapped(4)}, 1, ${GONE_PREFIX.length}) = ?9 THEN NULL ELSE ?7 END, ?8, ?10)`
+          `INSERT OR IGNORE INTO game_players (game_id, seat, finished_at, account_id, account_kind, opponent_id, name, outcome, board, board_how, board_pattern, board_path, edited)
+           SELECT ?1, ?2, ?3, ${mapped(4)}, ?5, ${mapped(6)}, CASE WHEN substr(${mapped(4)}, 1, ${GONE_PREFIX.length}) = ?9 THEN NULL ELSE ?7 END, ?8, ?10, ?11, ?12, ?13, ?14 WHERE ${epochMatches(15)}`
         )
         .bind(
           record.id,
@@ -49,7 +62,12 @@ export async function writeRecord(db: D1Database, record: GameRecord): Promise<v
           seat.name,
           seat.outcome,
           GONE_PREFIX,
-          seat.board ? JSON.stringify(seat.board) : null
+          seat.board ? JSON.stringify(seat.board) : null,
+          seat.boardHow ?? null,
+          seat.boardPattern ?? null,
+          seat.boardPath ? JSON.stringify(seat.boardPath) : null,
+          seat.edited ?? null,
+          epoch
         )
     );
   });
@@ -66,7 +84,7 @@ export async function writeRecord(db: D1Database, record: GameRecord): Promise<v
       db
         .prepare(
           `INSERT INTO players (account_id, kind, name, handle, updated)
-           SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM merged WHERE from_id = ?1)
+           SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM merged WHERE from_id = ?1) AND ${epochMatches(7)}
            ON CONFLICT(account_id) DO UPDATE SET kind = excluded.kind, name = excluded.name, handle = excluded.handle, updated = excluded.updated
            WHERE ?6 AND excluded.updated >= players.updated`
         )
@@ -76,7 +94,8 @@ export async function writeRecord(db: D1Database, record: GameRecord): Promise<v
           seat.name,
           seat.account.handle,
           seat.account.iat ?? 0,
-          seat.account.iat === undefined ? 0 : 1
+          seat.account.iat === undefined ? 0 : 1,
+          epoch
         )
     );
   }
