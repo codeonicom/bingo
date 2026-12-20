@@ -27,7 +27,7 @@ A lobby and public challenges, friends, ranking, typed chat, more than two playe
 
 ## History and stats
 
-A game with at least one account in it (a guest counts) leaves a record: when it was played, how it ended, the numbers called, both final boards, and each player's account and the name they played under. Games against the computer, which are played in the browser, are reported once when they end and counted in a line of their own. Two pages show it: **My games** (`/me`) is the player's own numbers and games, with each finished board drawn; a **profile** (`/u/USERNAME`) is a full account's overall numbers, plus the viewer's record against them when the viewer has an account. The list of games is private to its owner. The README says what is kept and what happens when an account is deleted.
+A game with at least one account in it (a guest counts) leaves a record: when it was played, how it ended, the numbers called, both final boards, what a replay needs (who started, the settings, each call with who made it and how long the turn ran, and the boards each player was given on the way to the one they played) and each player's account and the name they played under. Every board a room deals or accepts is also counted in an anonymous index that is linked to no account, name or game, even in a game with no account in it. Games against the computer, which are played in the browser, are reported once when they end and counted in a line of their own. Two pages show it: **My games** (`/me`) is the player's own numbers and games, with each finished board drawn; a **profile** (`/u/USERNAME`) is a full account's overall numbers, plus the viewer's record against them when the viewer has an account. The list of games is private to its owner. The README says what is kept and what happens when an account is deleted.
 
 ## Rules
 
@@ -61,6 +61,8 @@ A game with at least one account in it (a guest counts) leaves a record: when it
 **Rooms delete themselves.** A day after the last change a room erases everything it stored.
 
 **One record per game, written once.** The room puts the record in the same write as the final state, then writes it to the database "unless already there", and clears it only when the database has it. A failed write is retried, so a record is neither lost nor doubled. A game's result never depends on it.
+
+**Boards are logged by the game and written apart from records.** The pure game logs each board once per seat per round, and the room turns the log into batches when the round ends. A batch is written all or nothing, once, under the epoch the room was made under; if it cannot be written it never holds up a record, a move or the room, and is set aside after 12 tries. Recording is best effort and bounded: the caps on boards logged, on rematches while the database is behind and on rooms made per network address keep one visitor from making the writes cost without bound.
 
 **People who are gone stay as games, not as names.** When the CodeOni Passport tells the game an account is deleted or a guest lapsed, the games stay so that the other player's history and numbers do not change, but the names go and the opponent is shown as "Deleted player" or "Former guest". The Passport does not send this yet.
 
