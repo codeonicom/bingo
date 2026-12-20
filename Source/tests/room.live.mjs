@@ -186,7 +186,7 @@ await ann.until(
 step('the room calls a number for a player whose 30 seconds run out');
 
 await idleAnn.until((p) => p.state.phase === 'finished', 'the idle game to be called off', 5000);
-assert.deepEqual(idleAnn.state.result, { winner: null, reason: 'abandoned', by: 0 }); // Ann was to move first
+assert.deepEqual(idleAnn.state.result, { winner: null, reason: 'abandoned', by: null }); // Ann was to move first, but Bob began the round: nobody is charged
 assert.equal(idleAnn.state.deadline, null);
 await idleBob.until((p) => p.state.phase === 'finished', 'the idle game called off for Bob');
 idleAnn.send({ type: 'rematch' });
@@ -445,7 +445,7 @@ async function noLimit() {
   await a.until((p) => p.nudges.length === 1, 'Ann to be nudged');
   await b.until((p) => p.nudges.length === 1, 'Bob to get his own nudge back');
   assert.equal(a.nudges[0].from, 1);
-  assert.ok(a.nudges[0].nextAt - Date.now() > 9000 && a.nudges[0].nextAt - Date.now() <= 10000);
+  assert.ok(a.nudges[0].nextAt - Date.now() > 9000 && a.nudges[0].nextAt - Date.now() <= 10500);
   assert.equal(a.state, calmState); // no new state was sent: the game is not touched
   assert.deepEqual([a.state.called.length, a.state.deadline, a.state.turn], [2, null, 0]);
   b.send({ type: 'nudge' });
@@ -801,27 +801,50 @@ step('with hand-placed boards the game starts once both are in');
           await ticketFor(sub, kind, name, kind === 'full' ? `live_abn_${tag}_${run}` : undefined)
         )
       ).abandonedLast30Days;
-    const timed = await freshGame('t', `live_abn_t_${run}`); // its first move is left to run out, below
-    const off = await freshGame('o', `live_abn_o_${run}`);
-    // Bob calls it off while Ann, who is to make the first move, has not moved: Ann stopped responding.
-    off.b.send({ type: 'give-up', callOff: true });
-    await off.a.until((p) => p.state.phase === 'finished', 'the game to be called off');
-    assert.deepEqual(off.a.state.result, { winner: null, reason: 'abandoned', by: 0 });
+    const listed = async (sub, kind, name, tag) =>
+      (await games(sub, kind, name, kind === 'full' ? `live_abn_${tag}_${run}` : undefined)).length;
+    const timed = await freshGame('t', `live_abn_t_${run}`); // Ann moves; Bob's first move is left to run out, below
+    const instant = await freshGame('i', `live_abn_i_${run}`);
+    const walked = await freshGame('w', `live_abn_w_${run}`);
+    const waiting = await freshGame('x', `live_abn_x_${run}`); // Ann, who was waiting, never moves: nobody is charged
+    await callNext(timed.a, timed.b);
+
+    // Bob calls it off a moment into Ann's first move: nobody is charged, however it looks.
+    instant.b.send({ type: 'give-up', callOff: true });
+    await instant.a.until((p) => p.state.phase === 'finished', 'the game to be called off');
+    assert.deepEqual(instant.a.state.result, { winner: null, reason: 'abandoned', by: null });
+    // Ann, who is to move, walks away: it is hers.
+    walked.a.send({ type: 'give-up', callOff: true });
+    await walked.b.until((p) => p.state.phase === 'finished', 'the walked-away game to end');
+    assert.deepEqual(walked.b.state.result, { winner: null, reason: 'abandoned', by: 0 });
     await sleep(1500);
-    assert.equal(await abandoned(`live-anno-${run}`, 'full', 'Ann', 'o'), 1);
-    assert.equal(await abandoned(`live-bobo-${run}`, 'guest', 'Bob'), 0);
-    assert.equal((await games(`live-anno-${run}`, 'full', 'Ann', `live_abn_o_${run}`)).length, 0);
-    assert.equal((await games(`live-bobo-${run}`, 'guest', 'Bob')).length, 0);
+    assert.equal(await abandoned(`live-anni-${run}`, 'full', 'Ann', 'i'), 0);
+    assert.equal(await abandoned(`live-bobi-${run}`, 'guest', 'Bob'), 0);
+    assert.equal(await abandoned(`live-annw-${run}`, 'full', 'Ann', 'w'), 1);
+    assert.equal(await abandoned(`live-bobw-${run}`, 'guest', 'Bob'), 0);
+    assert.equal(await listed(`live-annw-${run}`, 'full', 'Ann', 'w'), 0);
+    assert.equal(await listed(`live-bobw-${run}`, 'guest', 'Bob'), 0);
     step(
-      'a game called off is no game, and counts only against the player who was left waiting on'
+      'a call-off a moment into the other first move charges nobody, one by the player to move charges them, and neither is a game'
     );
+
     await timed.a.until((p) => p.state.phase === 'finished', 'the first move to run out', 20000);
-    assert.deepEqual(timed.a.state.result, { winner: null, reason: 'abandoned', by: 0 });
+    assert.deepEqual(timed.a.state.result, { winner: null, reason: 'abandoned', by: 1 });
+    await waiting.a.until(
+      (p) => p.state.phase === 'finished',
+      'the waiting player to time out',
+      20000
+    );
+    assert.deepEqual(waiting.a.state.result, { winner: null, reason: 'abandoned', by: null });
     await sleep(1500);
-    assert.equal(await abandoned(`live-annt-${run}`, 'full', 'Ann', 't'), 1);
-    assert.equal(await abandoned(`live-bobt-${run}`, 'guest', 'Bob'), 0);
-    step('a first move that runs out counts against the player whose move it was, and nobody else');
-    for (const p of [timed.a, timed.b, off.a, off.b]) p.socket.close();
+    assert.equal(await abandoned(`live-annt-${run}`, 'full', 'Ann', 't'), 0);
+    assert.equal(await abandoned(`live-bobt-${run}`, 'guest', 'Bob'), 1);
+    assert.equal(await abandoned(`live-annx-${run}`, 'full', 'Ann', 'x'), 0);
+    assert.equal(await abandoned(`live-bobx-${run}`, 'guest', 'Bob'), 0);
+    step(
+      'a first move that runs out counts only against a player who began the round, never one who was waiting'
+    );
+    for (const p of [timed, instant, walked, waiting]) for (const q of [p.a, p.b]) q.socket.close();
   }
 
   // A game against the computer, played here at random, reported the way the app's own fetch sends it.

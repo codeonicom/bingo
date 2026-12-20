@@ -17,13 +17,13 @@ export function beginRun(game: Game, now: number): void {
 }
 
 /** The time the clock has run in this turn. A room saved before this was kept reads the turn as just begun. */
-function ranMs(game: Game, now: number): number {
+export function turnRunMs(game: Game, now: number): number {
   return (game.turnRanMs ?? 0) + Math.max(0, now - (game.turnRunFrom ?? game.turnStartedAt ?? now));
 }
 
 /** The turn is paused: what ran so far is kept. Call it before the pause is set. */
 export function pauseRun(game: Game, now: number): void {
-  game.turnRanMs = ranMs(game, now);
+  game.turnRanMs = turnRunMs(game, now);
   game.turnPaused = true;
 }
 
@@ -36,7 +36,7 @@ export function resumeRun(game: Game, now: number): void {
 export function noteMove(game: Game, seat: Seat, now: number, byClock: boolean): void {
   (game.moves ??= []).push([
     seat,
-    ranMs(game, now),
+    turnRunMs(game, now),
     (byClock ? MOVE_BY_CLOCK : 0) | (game.turnPaused ? MOVE_AFTER_PAUSE : 0),
   ]);
 }

@@ -4,6 +4,7 @@
 CREATE TABLE abandons (
   game_id TEXT PRIMARY KEY,
   account_id TEXT NOT NULL,
+  opponent_id TEXT,                   -- the other seat's account, so a game both of whose seats turn out to be one account (after a merge) is not counted
   at INTEGER NOT NULL                 -- when the game was abandoned, ms since 1970
 ) WITHOUT ROWID;
 CREATE INDEX abandons_account ON abandons(account_id, at);

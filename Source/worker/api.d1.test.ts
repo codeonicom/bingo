@@ -338,16 +338,16 @@ describe('filters and opponents', () => {
     const text = await response.text();
     const reply = JSON.parse(text) as MeReply;
     expect(reply.opponents.map((o) => [o.name, o.kind, o.handle])).toEqual([
-      ['Quin', 'full', 'api_quin'],
       ['Pat', 'guest', null],
+      ['Quin', 'full', 'api_quin'],
     ]);
-    // Pat and Quin were played twice each; Quin was played last.
-    expect(reply.opponents[0]).toMatchObject({ played: 2, wins: 0, losses: 0, draws: 1 });
-    expect(reply.opponents[1]).toMatchObject({ played: 2, wins: 1, losses: 1, draws: 0 });
-    expect(reply.opponents[0]!.lastPlayed).toBe(base + 4);
+    // Pat was played twice and Quin once: the game with Quin that was recorded as abandoned is no game against them.
+    expect(reply.opponents[0]).toMatchObject({ played: 2, wins: 1, losses: 1, draws: 0 });
+    expect(reply.opponents[1]).toMatchObject({ played: 1, wins: 0, losses: 0, draws: 1 });
+    expect(reply.opponents[1]!.lastPlayed).toBe(base + 3);
     expect(reply.opponents.every((o) => /^[A-Za-z0-9_-]{16}$/.test(o.key))).toBe(true);
     for (const id of ['api-pat', 'api-quin', 'api-fil']) expect(text).not.toContain(id);
-    const games = await (await get('/api/me/games?vs=' + reply.opponents[0]!.key, t)).text();
+    const games = await (await get('/api/me/games?vs=' + reply.opponents[1]!.key, t)).text();
     for (const id of ['api-pat', 'api-quin']) expect(games).not.toContain(id);
   });
 
@@ -559,10 +559,10 @@ describe('seeing a player', () => {
       exp: 2,
     } as const;
     await seePlayer(spy, claims);
-    expect(batches).toEqual([7]);
+    expect(batches).toEqual([8]);
     await seePlayer(spy, claims);
     await seePlayer(spy, claims);
-    expect(batches).toEqual([7]);
+    expect(batches).toEqual([8]);
   });
 
   it('leaves out a game a player holds both seats of, once a guest is merged into the full account', async () => {

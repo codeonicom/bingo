@@ -90,7 +90,7 @@ async function opponentIds(db: D1Database, accountId: string): Promise<string[]>
   const { results } = await db
     .prepare(
       `SELECT DISTINCT opponent_id FROM game_players
-       WHERE account_id = ? AND opponent_id IS NOT NULL AND opponent_id != account_id`
+       WHERE account_id = ? AND opponent_id IS NOT NULL AND opponent_id != account_id AND outcome != 'abandoned'`
     )
     .bind(accountId)
     .all<{ opponent_id: string }>();
@@ -109,7 +109,7 @@ export async function opponentFor(
 }
 
 /**
- * The people the viewer has played, most played first, with their record against each. Abandoned games count as played only.
+ * The people the viewer has played, most played first, with their record against each. A game recorded as abandoned (before abandons were kept apart) is not a game against anyone.
  * It reads one small row per game the player has played (the same cost as playerStats), and sums them here.
  */
 export async function opponentsOf(db: D1Database, accountId: string): Promise<OpponentSummary[]> {
@@ -119,7 +119,7 @@ export async function opponentsOf(db: D1Database, accountId: string): Promise<Op
        FROM game_players mine
        LEFT JOIN game_players theirs ON theirs.game_id = mine.game_id AND theirs.seat = 1 - mine.seat
        LEFT JOIN players p ON p.account_id = theirs.account_id
-       WHERE mine.account_id = ? AND mine.opponent_id IS NOT NULL AND mine.opponent_id != mine.account_id
+       WHERE mine.account_id = ? AND mine.opponent_id IS NOT NULL AND mine.opponent_id != mine.account_id AND mine.outcome != 'abandoned'
        ORDER BY mine.finished_at DESC, mine.game_id DESC`
     )
     .bind(accountId)

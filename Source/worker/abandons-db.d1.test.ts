@@ -34,7 +34,7 @@ describe('writing an abandon', () => {
     expect(
       (await db.prepare('SELECT * FROM abandons WHERE game_id = ?').bind(abandon.gameId).all())
         .results
-    ).toEqual([{ game_id: abandon.gameId, account_id: 'a-1', at: NOW }]);
+    ).toEqual([{ game_id: abandon.gameId, account_id: 'a-1', opponent_id: null, at: NOW }]);
   });
 
   it('writes no game: an abandoned game leaves no game record at all', async () => {
@@ -159,5 +159,25 @@ describe('the account lifecycle', () => {
     await writeAbandon(db, note('e-2', at(97)), null);
     expect(await abandonDates(db, 'e-1', NOW)).toEqual(['1970-04-09', '1970-04-06']);
     expect(await abandonDates(db, 'nobody', NOW)).toEqual([]);
+  });
+
+  it('does not count an abandon in a game both of whose seats turn out to be one account after a merge', async () => {
+    // A guest on two devices: its second device abandons a game against the full account it later merges into.
+    await writeAbandon(db, { ...note('s-guest'), opponentId: 's-full' }, null);
+    await writeAbandon(db, { ...note('s-full'), opponentId: 's-other' }, null);
+    expect(await abandonCount(db, 's-guest', NOW)).toBe(1);
+    await mergeAccount(db, 's-guest', 's-full');
+    expect(await abandonCount(db, 's-full', NOW)).toBe(1); // only the game against someone else
+    expect(await abandonDates(db, 's-full', NOW)).toHaveLength(1);
+  });
+
+  it('does not count an abandon written after the merge in a game against oneself, and forgets a forgotten opponent', async () => {
+    await mergeAccount(db, 's2-guest', 's2-full');
+    await writeAbandon(db, { ...note('s2-guest'), opponentId: 's2-full' }, null);
+    expect(await abandonCount(db, 's2-full', NOW)).toBe(0);
+    await writeAbandon(db, { ...note('s3-a'), opponentId: 's3-b' }, null);
+    await forgetAccount(db, 's3-b');
+    expect(await count("SELECT COUNT(*) AS n FROM abandons WHERE opponent_id = 's3-b'")).toBe(0);
+    expect(await abandonCount(db, 's3-a', NOW)).toBe(1);
   });
 });

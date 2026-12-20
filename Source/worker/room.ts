@@ -62,17 +62,12 @@ import {
   waiting,
 } from './saved';
 import { nudge, reaction, type SocketNote } from './signals';
+import { fingerprint } from './fingerprint';
 import { ticketKeyFor } from './ticket-key';
 import { verifyTicket } from './ticket-verify';
 
 /** A ticket is about 300 characters; anything far longer is not one, and is not worth checking. */
 const MAX_TICKET_LENGTH = 2000;
-
-/** The secret itself is never kept, only this fingerprint of it. */
-async function fingerprint(secret: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
 
 export class Room extends DurableObject<Env> {
   private saved: Saved | null | undefined;
@@ -189,6 +184,13 @@ export class Room extends DurableObject<Env> {
   /** The network address the socket connected from, kept only in its note. */
   private addressOf(socket: WebSocket): string | undefined {
     return (socket.deserializeAttachment() as SocketNote | null)?.address;
+  }
+
+  /** Which seats have an open connection right now. */
+  private connectedSeats(): [boolean, boolean] {
+    const open = this.ctx.getWebSockets().filter((socket) => socket.readyState === WebSocket.OPEN);
+    const seats = open.map((socket) => this.seatOf(socket));
+    return [seats.includes(0), seats.includes(1)];
   }
 
   private seatOf(socket: WebSocket): Seat | null {
@@ -327,7 +329,11 @@ export class Room extends DurableObject<Env> {
       else if (message.type === 'pause') problem = pause(game, seat, now);
       else if (message.type === 'resume') problem = resume(game, seat, now);
       else if (message.type === 'more-time') problem = moreTime(game, seat, now);
-      else if (message.type === 'give-up') problem = giveUp(game, seat, message.callOff === true);
+      else if (message.type === 'give-up')
+        problem = giveUp(game, seat, message.callOff === true, {
+          connected: this.connectedSeats(),
+          now,
+        });
       else return;
     }
 

@@ -1,7 +1,7 @@
 // A game called off, in the real Room class: who is charged, what is written, and what a failing database does to it.
 import { env, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { join, newGame, type PlayerAccount } from '../shared/game';
+import { join, newGame, type PlayerAccount, type Seat } from '../shared/game';
 import type { Room } from './room';
 import { count, db, fakeSocket, newRoom, storageOf, useCleanTables } from './room-test-harness';
 import { DAY, type Saved } from './saved';
@@ -37,8 +37,8 @@ describe('a game called off', () => {
       turnSeconds: o.turnSeconds ?? 30,
     });
     const [first, second] = o.accounts ?? [ann, gus];
-    join(game, 'key-a', 'Ann', 1, undefined, first);
-    join(game, 'key-b', 'Bob', 2, undefined, second);
+    join(game, 'key-a', 'Ann', Date.now(), undefined, first);
+    join(game, 'key-b', 'Bob', Date.now(), undefined, second);
     const saved: Saved = {
       game,
       origin: 'http://x',
@@ -58,45 +58,90 @@ describe('a game called off', () => {
     (room as unknown as { saved: unknown }).saved = undefined;
   };
 
-  it('charges only the player whose first move ran out on the first-move clock, and leaves the boards in the index', async () => {
+  const present = (room: Room, seats: [boolean, boolean]) =>
+    ((room as unknown as { connectedSeats: () => [boolean, boolean] }).connectedSeats = () =>
+      seats);
+  const callOff = (room: Room, seat: Seat) =>
+    room.webSocketMessage(fakeSocket({ seat }), JSON.stringify({ type: 'give-up', callOff: true }));
+
+  it('charges only the player whose first move ran out, when they began the round, and leaves the boards in the index', async () => {
     const stub = await newRoom();
     await runInDurableObject(stub, async (room: Room) => {
-      await seated(room);
+      await seated(room); // Bob joined last, so began the round
+      await room.webSocketMessage(
+        fakeSocket({ seat: 0 }),
+        JSON.stringify({ type: 'call', number: 1 })
+      );
       await change(room, (saved) => (saved.game.deadline = Date.now() - 1));
       await room.alarm();
       const saved = await stored(room);
       expect(saved.game).toMatchObject({
         phase: 'finished',
-        result: { winner: null, reason: 'abandoned', by: 0 },
+        result: { winner: null, reason: 'abandoned', by: 1 },
       });
       expect(saved.abandons).toEqual([]); // written, so gone from the room
     });
-    expect(await abandons('room-ann')).toBe(1);
-    expect(await abandons('room-gus')).toBe(0);
+    expect(await abandons('room-gus')).toBe(1);
+    expect(await abandons('room-ann')).toBe(0);
     await noGames();
     expect(await count('SELECT COUNT(*) AS n FROM deals WHERE played = 0')).toBe(2); // the boards stay, as not played
     expect(await count('SELECT COUNT(*) AS n FROM deals WHERE played = 1')).toBe(0);
   });
 
-  it('charges the other player when the caller was left waiting on them, and the caller when they walked away', async () => {
+  it('charges nobody when the first move that ran out was the player who had been waiting', async () => {
+    const stub = await newRoom();
+    await runInDurableObject(stub, async (room: Room) => {
+      await seated(room); // Ann was waiting, and is to make the first move
+      await change(room, (saved) => (saved.game.deadline = Date.now() - 1));
+      await room.alarm();
+      expect((await stored(room)).game.result).toEqual({
+        winner: null,
+        reason: 'abandoned',
+        by: null,
+      });
+    });
+    expect(await count('SELECT COUNT(*) AS n FROM abandons')).toBe(0);
+  });
+
+  it('charges nobody for an instant call-off on the other player first move, and the other player once they have had the first-move time', async () => {
     const stub = await newRoom();
     await runInDurableObject(stub, async (room: Room) => {
       await seated(room);
-      // Gus (seat 1) calls it off while Ann is to make her first move: Ann stopped responding.
-      await room.webSocketMessage(
-        fakeSocket({ seat: 1 }),
-        JSON.stringify({ type: 'give-up', callOff: true })
-      );
+      present(room, [true, true]);
+      await callOff(room, 1); // Bob calls it off a moment into Ann's first move
+      expect((await stored(room)).game.result).toMatchObject({ by: null });
       await seated(room);
-      // Ann, who is to move, calls it off herself: she is the one who walked away.
-      await room.webSocketMessage(
-        fakeSocket({ seat: 0 }),
-        JSON.stringify({ type: 'give-up', callOff: true })
-      );
+      present(room, [true, true]);
+      await change(room, (saved) => (saved.game.turnRunFrom = Date.now() - 16_000));
+      await callOff(room, 1);
+      expect((await stored(room)).game.result).toMatchObject({ by: 0 });
     });
-    expect(await abandons('room-ann')).toBe(2); // two different games, both Ann's
+    expect(await abandons('room-ann')).toBe(1);
     expect(await abandons('room-gus')).toBe(0);
     await noGames();
+  });
+
+  it('charges nobody for a call-off while the other seat is not connected', async () => {
+    const stub = await newRoom();
+    await runInDurableObject(stub, async (room: Room) => {
+      await seated(room);
+      present(room, [false, true]); // Ann has left
+      await change(room, (saved) => (saved.game.turnRunFrom = Date.now() - 60_000));
+      await callOff(room, 1);
+      expect((await stored(room)).game.result).toMatchObject({ by: null });
+    });
+    expect(await count('SELECT COUNT(*) AS n FROM abandons')).toBe(0);
+  });
+
+  it('charges the caller who is the one to move, even when the other is there', async () => {
+    const stub = await newRoom();
+    await runInDurableObject(stub, async (room: Room) => {
+      await seated(room);
+      present(room, [true, true]);
+      await callOff(room, 0);
+    });
+    expect(await abandons('room-ann')).toBe(1);
+    expect(await abandons('room-gus')).toBe(0);
   });
 
   it('charges nobody when nobody ever came, and nobody for a room with one player: not a game', async () => {
@@ -173,7 +218,11 @@ describe('a game called off', () => {
   it('charges nobody and writes nothing for a player with no account', async () => {
     const stub = await newRoom();
     await runInDurableObject(stub, async (room: Room) => {
-      await seated(room, { accounts: [null, gus] });
+      await seated(room, { accounts: [ann, null] });
+      await room.webSocketMessage(
+        fakeSocket({ seat: 0 }),
+        JSON.stringify({ type: 'call', number: 1 })
+      );
       await change(room, (saved) => (saved.game.deadline = Date.now() - 1));
       await room.alarm();
       expect((await stored(room)).abandons ?? []).toEqual([]);
@@ -185,6 +234,10 @@ describe('a game called off', () => {
     const stub = await newRoom();
     await runInDurableObject(stub, async (room: Room) => {
       await seated(room);
+      await room.webSocketMessage(
+        fakeSocket({ seat: 0 }),
+        JSON.stringify({ type: 'call', number: 1 })
+      );
       await change(room, (saved) => (saved.game.deadline = Date.now() - 1));
       await storageOf(room).put('fail-next-record', 'before');
       await room.alarm();
@@ -192,19 +245,19 @@ describe('a game called off', () => {
       expect(saved.game.phase).toBe('finished'); // the game went on
       expect(saved.abandons).toHaveLength(1); // and the abandon waits
       expect(saved.retries).toBe(1);
-      expect(await abandons('room-ann')).toBe(0);
+      expect(await abandons('room-gus')).toBe(0);
       // The reply was lost the second time: the row is there, but the room thinks it failed, and tries once more.
       await storageOf(room).put('fail-next-record', 'after');
       await change(room, (changed) => (changed.retryAt = 0));
       await room.alarm();
       saved = await stored(room);
       expect(saved.abandons).toHaveLength(1);
-      expect(await abandons('room-ann')).toBe(1);
+      expect(await abandons('room-gus')).toBe(1);
       await change(room, (changed) => (changed.retryAt = 0));
       await room.alarm();
       expect((await stored(room)).abandons).toEqual([]);
     });
-    expect(await abandons('room-ann')).toBe(1);
+    expect(await abandons('room-gus')).toBe(1);
     expect(await count('SELECT COUNT(*) AS n FROM abandons')).toBe(1);
   });
 
@@ -286,6 +339,10 @@ describe('a game called off', () => {
     const old = await newRoom(1);
     await runInDurableObject(old, async (room: Room) => {
       await seated(room, { epoch: 1 });
+      await room.webSocketMessage(
+        fakeSocket({ seat: 0 }),
+        JSON.stringify({ type: 'call', number: 1 })
+      );
       await change(room, (saved) => (saved.game.deadline = Date.now() - 1));
       await room.alarm();
       const saved = await stored(room);

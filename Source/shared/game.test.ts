@@ -288,7 +288,7 @@ describe('first moves', () => {
     expect(turnTimedOut(game, NOW + FIRST)).toBe(true);
     expect(game).toMatchObject({
       phase: 'finished',
-      result: { winner: null, reason: 'abandoned', by: 0 },
+      result: { winner: null, reason: 'abandoned', by: null }, // seat 1 started the round, seat 0 was waiting
       deadline: null,
       called: [],
     });
@@ -527,8 +527,8 @@ describe('giving up', () => {
     expect(first.result).toEqual({ winner: null, reason: 'abandoned', by: 0 });
     const second = started();
     play(second, [1]);
-    giveUp(second, 0); // the one who moved, who was left waiting for the other
-    expect(second.result).toEqual({ winner: null, reason: 'abandoned', by: 1 });
+    giveUp(second, 0); // the one who moved, with no word on whether the other is there or for how long
+    expect(second.result).toEqual({ winner: null, reason: 'abandoned', by: null });
   });
 
   it('does not turn "call it off" into a loss when the first moves have just been made', () => {
@@ -613,7 +613,7 @@ describe('a game saved by the earlier rules', () => {
   it('is called off if its first move runs out, and forfeited at the next missed turn after both have moved', () => {
     const first = old();
     expect(turnTimedOut(first, NOW + TURN)).toBe(true);
-    expect(first.result).toEqual({ winner: null, reason: 'abandoned', by: 0 });
+    expect(first.result).toEqual({ winner: null, reason: 'abandoned', by: null });
 
     const later = old();
     play(later, [1, 2]);
@@ -624,7 +624,7 @@ describe('a game saved by the earlier rules', () => {
   it('can be given up and rematched', () => {
     const game = old();
     expect(giveUp(game, 1)).toBeNull();
-    expect(game.result).toEqual({ winner: null, reason: 'abandoned', by: 0 }); // seat 0 was to make the first move
+    expect(game.result).toEqual({ winner: null, reason: 'abandoned', by: null }); // seat 0 was to move, and no word on the other
     rematch(game, 0, NOW);
     rematch(game, 1, NOW);
     expect(game.phase).toBe('placing');

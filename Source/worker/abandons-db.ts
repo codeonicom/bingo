@@ -10,6 +10,8 @@ const DAY_MS = 86_400_000;
 export interface AbandonNote {
   gameId: string;
   accountId: string;
+  /** The other seat's account, when it has one; a game against oneself (after a merge) is not counted. Missing on a note queued before this was kept. */
+  opponentId?: string | null;
   at: number;
 }
 
@@ -23,14 +25,23 @@ export async function writeAbandon(
   note: AbandonNote,
   epoch: number | null
 ): Promise<void> {
-  const account =
-    'CASE WHEN EXISTS (SELECT 1 FROM merged WHERE from_id = ?2) THEN (SELECT to_id FROM merged WHERE from_id = ?2) ELSE ?2 END';
+  const mapped = (n: number) =>
+    `CASE WHEN EXISTS (SELECT 1 FROM merged WHERE from_id = ?${n}) THEN (SELECT to_id FROM merged WHERE from_id = ?${n}) ELSE ?${n} END`;
+  const account = mapped(2);
   await db
     .prepare(
-      `INSERT OR IGNORE INTO abandons (game_id, account_id, at)
-       SELECT ?1, ${account}, ?3 WHERE substr(${account}, 1, ?5) != ?6 AND ${epochMatches(4)}`
+      `INSERT OR IGNORE INTO abandons (game_id, account_id, opponent_id, at)
+       SELECT ?1, ${account}, ${mapped(7)}, ?3 WHERE substr(${account}, 1, ?5) != ?6 AND ${epochMatches(4)}`
     )
-    .bind(note.gameId, note.accountId, note.at, epoch, GONE_PREFIX.length, GONE_PREFIX)
+    .bind(
+      note.gameId,
+      note.accountId,
+      note.at,
+      epoch,
+      GONE_PREFIX.length,
+      GONE_PREFIX,
+      note.opponentId ?? null
+    )
     .run();
 }
 
@@ -41,7 +52,9 @@ export async function abandonCount(
   now: number
 ): Promise<number> {
   const row = await db
-    .prepare('SELECT COUNT(*) AS n FROM abandons WHERE account_id = ? AND at > ?')
+    .prepare(
+      'SELECT COUNT(*) AS n FROM abandons WHERE account_id = ? AND at > ? AND opponent_id IS NOT account_id'
+    )
     .bind(accountId, now - WINDOW_MS)
     .first<{ n: number }>();
   return row?.n ?? 0;
@@ -54,7 +67,9 @@ export async function abandonDates(
   now: number
 ): Promise<string[]> {
   const { results } = await db
-    .prepare('SELECT at FROM abandons WHERE account_id = ? AND at > ? ORDER BY at DESC')
+    .prepare(
+      'SELECT at FROM abandons WHERE account_id = ? AND at > ? AND opponent_id IS NOT account_id ORDER BY at DESC'
+    )
     .bind(accountId, now - WINDOW_MS)
     .all<{ at: number }>();
   return results.map((row) =>

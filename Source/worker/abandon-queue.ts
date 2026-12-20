@@ -21,7 +21,8 @@ export function keepAbandon(saved: Saved, now: number, hasDatabase: boolean): vo
     saved.retryAt = null;
     saved.retries = 0;
   }
-  queue.push({ gameId, accountId, at: now });
+  const opponentId = game.players[by === 0 ? 1 : 0]?.account?.id ?? null;
+  queue.push({ gameId, accountId, opponentId, at: now });
 }
 
 /** The database has the abandon; forget it. */
