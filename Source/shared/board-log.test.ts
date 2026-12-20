@@ -32,13 +32,16 @@ describe('the board log', () => {
     expect(game.boardLog![0]!.board).toEqual(game.players[0]!.board);
     expect(game.boardsLogged).toBe(2);
   });
-  it('logs a board a seat hands in as placed, and no more than once', () => {
+  it('logs a board a seat hands in once, after the board it was dealt to build from', () => {
     const game = seated('manual');
-    expect(game.boardLog ?? []).toEqual([]);
+    expect(game.boardLog!.map((entry) => [entry.seat, entry.how])).toEqual([
+      [0, 'dealt'],
+      [1, 'dealt'],
+    ]);
     place(game, 0, inOrder(5), 300);
     logBoard(game, 0, inOrder(5), 'placed', null, 400);
-    expect(game.boardLog).toHaveLength(1);
-    expect(game.boardLog![0]).toMatchObject({ seat: 0, how: 'placed', at: 300 });
+    expect(game.boardLog).toHaveLength(3);
+    expect(game.boardLog![2]).toMatchObject({ seat: 0, how: 'edited', at: 300 });
   });
   it('reuses the entry when a seat gets a board it already has this round, keeping how it was first made', () => {
     const game = seated();

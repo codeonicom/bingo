@@ -24,6 +24,13 @@ export interface BoardLogEntry {
 
 const sameBoard = (a: Board, b: Board): boolean => a.every((number, index) => number === b[index]);
 
+/** The entry a seat already has this round for a board, if it has one. */
+export function findLogged(game: Game, seat: Seat, board: Board): BoardLogEntry | undefined {
+  return (game.boardLog ?? []).find(
+    (entry) => entry.seat === seat && entry.round === game.round && sameBoard(entry.board, board)
+  );
+}
+
 /**
  * Logs a board a seat was given or handed in, once per seat per round: a board equal to one already logged
  * for that seat in this round is the same entry, and nothing is added. Returns the entry, or null when a cap
@@ -39,7 +46,7 @@ export function logBoard(
 ): BoardLogEntry | null {
   const log = (game.boardLog ??= []);
   const mine = log.filter((entry) => entry.seat === seat && entry.round === game.round);
-  const same = mine.find((entry) => sameBoard(entry.board, board));
+  const same = findLogged(game, seat, board);
   if (same) return same;
   if (mine.length >= SEAT_BOARD_CAP || (game.boardsLogged ?? 0) >= ROOM_BOARD_CAP) return null;
   const entry: BoardLogEntry = {

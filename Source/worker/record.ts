@@ -100,23 +100,31 @@ export function gameRecord(game: Game, uid: string, now: number): GameRecord | n
   };
 }
 
-/** How this seat's board was made and the boards it went through, from the round's log (see shared/board-log.ts). */
+/**
+ * How this seat's board was made and the boards it went through, from the round's log (see shared/board-log.ts).
+ * The log holds each board once, so a board the seat came back to (a pattern chosen again) is put at the end of the
+ * path again: the last step is always the board played.
+ */
 function boardDetails(game: Game, seat: Seat): Partial<SeatRecord> {
   const path: BoardStep[] = [];
   const board = game.players[seat]?.board;
-  let played: { how: BoardHow; pattern: string | null } | null = null;
+  let played: BoardStep | null = null;
+  let how: BoardHow | null = null;
   for (const entry of game.boardLog ?? []) {
     const rank = entry.seat === seat && entry.round === game.round ? rankOf(entry.board) : null;
     const key = rank === null ? null : rankKey(rank, game.n);
     if (key === null) continue;
     path.push([key, entry.how, entry.pattern]);
-    if (board && entry.board.every((number, index) => number === board[index]))
-      played = { how: entry.how, pattern: entry.pattern };
+    if (board && entry.board.every((number, index) => number === board[index])) {
+      played = [key, entry.how, entry.pattern];
+      how = entry.how;
+    }
   }
+  if (played && path.at(-1)![0] !== played[0]) path.push(played);
   return {
-    boardHow: played?.how ?? null,
-    boardPattern: played?.pattern ?? null,
+    boardHow: how,
+    boardPattern: played?.[2] ?? null,
     boardPath: path.length ? path : null,
-    edited: played?.how === 'dealt' ? 0 : null,
+    edited: game.edits?.[seat] ?? (how === 'dealt' ? 0 : null),
   };
 }

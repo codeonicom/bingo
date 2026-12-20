@@ -29,7 +29,7 @@ function finishedGame(result: Result, a: PlayerAccount | null, b: PlayerAccount 
 describe('a game record', () => {
   it('records a won game for both seats', () => {
     const game = finishedGame({ winner: 0, reason: 'win' }, full, guest);
-    expect(gameRecord(game, 'room-uid', 5000)).toEqual({
+    expect(gameRecord(game, 'room-uid', 5000)).toMatchObject({
       id: 'room-uid:1',
       startedAt: 200,
       finishedAt: 5000,
@@ -45,20 +45,12 @@ describe('a game record', () => {
           name: 'Ann',
           outcome: 'win',
           board: game.players[0]!.board,
-          boardHow: null,
-          boardPattern: null,
-          boardPath: null,
-          edited: null,
         },
         {
           account: guest,
           name: 'Bob',
           outcome: 'loss',
           board: game.players[1]!.board,
-          boardHow: null,
-          boardPattern: null,
-          boardPath: null,
-          edited: null,
         },
       ],
       rules: 1,

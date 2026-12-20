@@ -1,6 +1,6 @@
 // What the browser and the room say to each other over the WebSocket. Every
 // message is JSON with a "type".
-import type { AccountKind, Fill, Result, Seat, TurnSeconds } from './game';
+import type { AccountKind, BoardHow, Fill, Result, Seat, TurnSeconds } from './game';
 import type { ReactionId } from './reactions';
 import type { Board } from './rules';
 
@@ -13,7 +13,11 @@ export const CLOSE_EXPIRED = 4002; // the game was cleared away a day after its 
 export type ClientMessage =
   // ticket: a signed pass from passport.codeoni.com; the room checks it with a public key and, if it is good, seats the player by account.
   | { type: 'join'; name: string; secret: string; ticket?: string }
-  | { type: 'place'; board: Board }
+  // from: 'empty' says the board was built from an empty one, not from the one the room dealt; the room labels the board itself.
+  | { type: 'place'; board: Board; from?: 'empty' }
+  // A new random board from the room's own generator, at most 20 a round, and a named pattern by its id (shared/patterns.ts).
+  | { type: 'jumble' }
+  | { type: 'pattern'; id: string }
   | { type: 'call'; number: number }
   | { type: 'rematch' }
   | { type: 'pause' }
@@ -50,6 +54,12 @@ export interface RoomState {
   players: [PlayerState | null, PlayerState | null];
   /** Your own board, once it is filled. */
   board: Board | null;
+  /** A Build room: the board the room gave you to work from, until you use a board. Yours alone; the other player's is never sent. Null in a Quick room, and for a seat saved before the builder (which starts empty). */
+  draft: { board: Board; how: BoardHow; pattern: string | null } | null;
+  /** Jumbles you have left this round; 0 in a Quick room. */
+  jumblesLeft: number;
+  /** The setup clock ran out and your board is the one you were building. */
+  boardByClock: boolean;
   /** The other player's board. Only sent when the game is over. */
   opponentBoard: Board | null;
   called: number[];

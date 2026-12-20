@@ -12,6 +12,7 @@ import { myName, rememberName } from './me';
 import { RecentGames, useRecentGames } from './RecentGames';
 import { startRoom } from './startRoom';
 import { Word } from './Word';
+import { Ways } from './Ways';
 import { useAccount } from './WhoAmI';
 
 export function Home({ onOpen }: { onOpen: (code: string) => void }) {
@@ -61,8 +62,6 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
 
   const codeLooksRight = /^[a-z0-9]{6}$/i.test(code.trim());
   const chosen =
-    (fill === 'random' ? 'shuffled boards' : 'your own numbers') +
-    ', ' +
     (starts === 'random'
       ? 'random start'
       : starts === 'creator'
@@ -107,10 +106,13 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
             </label>
           )}
           <div className="plays">
-            <button className="play main" disabled={busy}>
-              <b>{busy ? 'Starting…' : 'Play a friend'}</b>
-              <span>You get a link to send them.</span>
-            </button>
+            <div className="friend">
+              <button className="play main" disabled={busy}>
+                <b>{busy ? 'Starting…' : 'Play a friend'}</b>
+                <span>You get a link to send them.</span>
+              </button>
+              <Ways fill={fill} onChange={setFill} />
+            </div>
             <button className="play" type="button" onClick={playTheComputer}>
               <b>Play the computer</b>
               <span>It starts right away.</span>
@@ -127,27 +129,6 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
               Settings for a game with a friend: <b>{chosen}</b>
             </summary>
             <div className="inner">
-              <fieldset>
-                <legend>Your boards</legend>
-                <label>
-                  <input
-                    type="radio"
-                    name="fill"
-                    checked={fill === 'random'}
-                    onChange={() => setFill('random')}
-                  />{' '}
-                  Shuffled for you
-                </label>
-                <label>
-                  <input
-                    type="radio"
-                    name="fill"
-                    checked={fill === 'manual'}
-                    onChange={() => setFill('manual')}
-                  />{' '}
-                  Each player places their own numbers
-                </label>
-              </fieldset>
               <fieldset>
                 <legend>Who goes first</legend>
                 <label>
@@ -208,7 +189,10 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
                   No limit
                 </label>
                 {turnSeconds === 0 && (
-                  <p className="muted">The game closes after a day without a move.</p>
+                  <p className="muted">
+                    The game closes after a day without a move
+                    {fill === 'manual' && ', and building a board has no time limit either'}.
+                  </p>
                 )}
               </fieldset>
             </div>

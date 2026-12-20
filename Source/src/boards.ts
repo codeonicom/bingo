@@ -55,6 +55,22 @@ export function lastBoardRank(
   }
 }
 
+/**
+ * Keeps the board this browser is playing, for the board index page's "your last board". Only a 5 by 5 board is kept,
+ * which is all that page reads; a game of another size leaves the last 5 by 5 board where it was.
+ */
+export function rememberLastBoard(
+  board: readonly number[],
+  write: (text: string) => void = (text) => localStorage.setItem(LAST_BOARD, text)
+): void {
+  if (!isValidBoard([...board], SHOWN_SIZE)) return;
+  try {
+    write(JSON.stringify(board));
+  } catch {
+    // Storage is full or refused: the page then just has no last board to show.
+  }
+}
+
 /** A UTC day, YYYY-MM-DD or in milliseconds, written for a person: 21 December 2026. */
 export function dayLabel(day: string | number): string {
   return new Date(day).toLocaleDateString('en-GB', {

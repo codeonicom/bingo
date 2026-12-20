@@ -6,6 +6,11 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { NAME_MAX_LENGTH, otherSeat, type Seat } from '../shared/game';
 import { Board, type Call } from './Board';
+import { ALREADY_STARTED } from '../shared/builder';
+import { BoardSet } from './BoardSet';
+import { clockNotice, type LastSecond } from './clockNotice';
+import { Builder } from './Builder';
+import { rememberLastBoard } from './boards';
 import { accountsAddress, fullAccount, noticeKind } from './account';
 import { useAttention } from './attention';
 import { type Mute } from './Controls';
@@ -13,7 +18,6 @@ import { Invite } from './Invite';
 import { myName, rememberName } from './me';
 import { Match } from './Match';
 import { isMuted, setMuted } from './mute';
-import { PlaceBoard } from './PlaceBoard';
 import { Bubble, MuteButton, Reactions, useBubble } from './Reactions';
 import type { Challenge } from './Result';
 import { type Bubbles, newest, Scores } from './Scores';
@@ -174,6 +178,17 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
   useEffect(() => {
     if (attention.ping || attention.shake) closePicker();
   }, [attention.ping, attention.shake]);
+  // What the builder sent when the setup clock was about to run out (Builder.tsx), and whether this player used their
+  // board from the builder in this visit (so focus goes to what replaces it).
+  const [lastSecond, setLastSecond] = useState<LastSecond | null>(null);
+  const [usedHere, setUsedHere] = useState(false);
+  // The board a player is settled on is the one the board index page shows as "your last board".
+  const settled = state?.board;
+  const settledSize = state?.n;
+  useEffect(() => {
+    if (settled && settledSize) rememberLastBoard(settled);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the board's numbers, not the list, decide when it is written
+  }, [settled?.join(','), settledSize]);
   // The reaction by each player's name; kept here, which stays through the game. One from a muted player is not shown.
   const mine = useBubble(reactions[you]);
   const theirs = useBubble(reactions[other]);
@@ -203,6 +218,11 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
     number,
     mine: state.calledBy[order] === state.you,
   }));
+  const building =
+    (state.phase === 'waiting' || state.phase === 'placing') &&
+    state.fill === 'manual' &&
+    !state.board;
+  const clockSaid = clockNotice(state, lastSecond);
   const inMatch = (state.phase === 'playing' || state.phase === 'finished') && !!state.board;
 
   return (
@@ -226,19 +246,38 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
 
       {!inMatch && <Scores state={state} bubbles={bubbles} />}
 
-      {state.phase === 'waiting' && <Invite code={code} />}
+      {state.phase === 'waiting' && <Invite code={code} build={state.fill === 'manual'} />}
 
+      {building && (
+        <Builder
+          n={state.n}
+          draft={state.draft}
+          jumblesLeft={state.jumblesLeft}
+          deadline={state.phase === 'placing' ? state.deadline : null}
+          clockAhead={clockAhead}
+          clockWaits={state.phase === 'waiting' && state.turnSeconds !== 0}
+          other={them && { name: them.name, ready: them.placed, here: them.connected }}
+          problem={problem}
+          storeKey={code && code + ':' + state.round}
+          onJumble={() => send({ type: 'jumble' })}
+          onPattern={(id) => send({ type: 'pattern', id })}
+          onUse={(board, info) => {
+            setUsedHere(true);
+            if (info.byTimer)
+              setLastSecond({
+                round: state.round,
+                differed: info.differed,
+                completed: info.completed,
+              });
+            send(
+              info.fromEmpty ? { type: 'place', board, from: 'empty' } : { type: 'place', board }
+            );
+          }}
+        />
+      )}
       {(state.phase === 'waiting' || state.phase === 'placing') &&
         state.fill === 'manual' &&
-        !state.board && (
-          <PlaceBoard n={state.n} onDone={(board) => send({ type: 'place', board })} />
-        )}
-      {state.phase === 'placing' && state.board && (
-        <p className="status">
-          Your board is set. Waiting for {them ? <bdi>{them.name}</bdi> : 'the other player'} to
-          place theirs…
-        </p>
-      )}
+        state.board && <BoardSet state={state} clockAhead={clockAhead} focusHeading={usedHere} />}
       {state.phase === 'placing' && !challenge && (
         <div className="actions controls">
           <Reactions enabled={canReact(state)} onSend={(id) => send({ type: 'reaction', id })} />
@@ -261,8 +300,14 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
         />
       )}
 
+      {clockSaid && (
+        <p className="notice" role="status">
+          {clockSaid}
+        </p>
+      )}
+
       {/* A board filled for you is worth seeing while you wait. */}
-      {state.phase === 'waiting' && state.board && (
+      {state.phase === 'waiting' && state.board && state.fill !== 'manual' && (
         <div className="sheet">
           <Board n={state.n} board={state.board} calls={[]} />
         </div>
@@ -274,7 +319,7 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
         </div>
       )}
 
-      {problem && (
+      {problem && !building && !(inMatch && problem === ALREADY_STARTED) && (
         <p className="problem" role="alert">
           {problem}
         </p>

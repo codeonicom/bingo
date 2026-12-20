@@ -16,19 +16,11 @@
 // remembers its player's seat in a small note attached to it.
 import { DurableObject } from 'cloudflare:workers';
 import {
-  call,
   clearRound,
   type Game,
-  giveUp,
   join,
-  moreTime,
   newGame,
   otherSeat,
-  pause,
-  place,
-  rematch,
-  rematchRefusal,
-  resume,
   type Seat,
   type Settings,
   stateFor,
@@ -50,7 +42,7 @@ import { settleBoards } from './board-queue';
 import { writeWaitingBoards } from './board-flush';
 import { keepAbandon } from './abandon-queue';
 import { writeWaiting } from './record-flush';
-import { refuseRematch } from './rematch-guard';
+import { applyAction } from './room-action';
 import {
   DAY,
   keepRecord,
@@ -250,9 +242,11 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  /** Tells every connected player how the game stands, each from their own seat. "leaving" is a socket that is closing right now. */
-  private tellEveryone(game: Game, leaving?: WebSocket): void {
-    const sockets = this.ctx.getWebSockets().filter((socket) => socket !== leaving);
+  /** Tells every connected player how the game stands, each from their own seat. "leaving" is a socket that is closing right now; "only" tells that one socket alone. */
+  private tellEveryone(game: Game, leaving?: WebSocket, only?: WebSocket): void {
+    const sockets = this.ctx
+      .getWebSockets()
+      .filter((socket) => socket !== leaving && (!only || socket === only));
     const seats = sockets.map((socket) => this.seatOf(socket));
     const connected: [boolean, boolean] = [seats.includes(0), seats.includes(1)];
     const now = Date.now();
@@ -277,7 +271,7 @@ export class Room extends DurableObject<Env> {
     const { game } = saved;
     const now = Date.now();
     const wasFinished = game.phase === 'finished';
-    let problem: string | null;
+    let problem: string | null | undefined;
 
     if (message.type === 'join') {
       if (typeof message.secret !== 'string' || message.secret.length < 16) return;
@@ -319,22 +313,14 @@ export class Room extends DurableObject<Env> {
       if (seat === null) return;
       if (message.type === 'nudge' || message.type === 'reaction')
         return this.signal(game, seat, socket, message, now);
-      if (message.type === 'place') problem = place(game, seat, message.board, now);
-      else if (message.type === 'call') problem = call(game, seat, message.number, now);
-      else if (message.type === 'rematch')
-        problem =
-          rematchRefusal(game) ??
-          (await refuseRematch(saved, this.addressOf(socket), this.env.ACTION_LIMITER)) ??
-          rematch(game, seat, now);
-      else if (message.type === 'pause') problem = pause(game, seat, now);
-      else if (message.type === 'resume') problem = resume(game, seat, now);
-      else if (message.type === 'more-time') problem = moreTime(game, seat, now);
-      else if (message.type === 'give-up')
-        problem = giveUp(game, seat, message.callOff === true, {
-          connected: this.connectedSeats(),
-          now,
-        });
-      else return;
+      problem = await applyAction(saved, message, {
+        seat,
+        now,
+        address: this.addressOf(socket),
+        limiter: this.env.ACTION_LIMITER,
+        connected: this.connectedSeats(),
+      });
+      if (problem === undefined) return;
     }
 
     if (problem) {
@@ -345,7 +331,14 @@ export class Room extends DurableObject<Env> {
     // The record goes into the same write as the final state, so a game is never finished without one.
     if (finishedNow) this.endRound(saved, now);
     await this.save(saved);
-    this.tellEveryone(game);
+    // A jumble or a pattern changes only the sender's own draft: the other player is not told, which would show them
+    // when it happened (and clear an error they were being shown). What they are told, "building" or "used", is
+    // `placed`, which only `place` changes.
+    this.tellEveryone(
+      game,
+      undefined,
+      message.type === 'jumble' || message.type === 'pattern' ? socket : undefined
+    );
     if (finishedNow) {
       this.reportFinishedGame(saved);
       await this.flushIfDue(saved);

@@ -1,0 +1,224 @@
+/* THE BOARD BUILDER (Builder.tsx). Drawn from the theme's variables, so it fits paper, chalkboard and bingo hall in
+   light and dark. Everything that can change while the player works keeps its place: the board is a fixed grid, the
+   lines of words under it reserve their height, and the numbers are tabular, so nothing moves when a board is swapped,
+   jumbled or replaced. Motion is short and only says what happened (two squares trade places, a new board is dealt);
+   it is switched off for anyone who asks for less. */
+.builder,
+.boardset {
+  width: min(100%, 440px);
+  margin-inline: auto;
+}
+.builder h2,
+.boardset h2 {
+  text-align: center;
+}
+
+.builder .gist {
+  display: grid;
+  gap: 2px;
+  min-height: 3.1em;
+  text-align: center;
+  align-content: start;
+}
+.builder .setup {
+  margin: 0;
+}
+.builder .setup .time {
+  font-variant-numeric: tabular-nums;
+  display: inline-block;
+  min-width: 3.2ch;
+}
+.builder .setup.low {
+  color: var(--mine-text);
+  font-weight: 600;
+}
+
+/* the board: square squares that stay the same size whatever is in them */
+.board.build {
+  width: min(100%, 420px);
+  margin-inline: auto;
+  gap: clamp(
+    2px,
+    calc(30px / var(--n)),
+    6px
+  ); /* tighter on wider boards, to keep the squares big */
+}
+.board.build .cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  /* big numbers on a 5 by 5 board, smaller as the board widens, so an 8 by 8 board still fits 360 pixels */
+  font-size: clamp(0.8rem, calc(32vw / var(--n)), 1.7rem);
+  border-color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    background-color 0.12s,
+    transform 0.12s;
+}
+.board.build .cell.blank {
+  border-color: var(--edge);
+}
+.board.build .cell:hover {
+  background: var(--well);
+}
+.board.build .cell.picked {
+  background: var(--mine);
+  border-color: var(--mine);
+  color: var(--mine-ink);
+  transform: scale(1.07);
+  z-index: 1;
+}
+.board.build .cell.lifted {
+  opacity: 0.55;
+}
+.board.build .cell.over {
+  outline: 3px dashed var(--ink);
+  outline-offset: -3px;
+}
+.board.build.dragging {
+  cursor: grabbing;
+}
+.board.build .cell.pop {
+  animation: build-pop 0.4s ease-out;
+}
+.board.build .cell.deal {
+  animation: build-deal 0.3s ease-out backwards;
+  animation-delay: calc(var(--d) * 9ms);
+}
+@keyframes build-pop {
+  40% {
+    transform: scale(1.18);
+    background: var(--mine);
+    color: var(--mine-ink);
+    border-color: var(--mine);
+  }
+}
+@keyframes build-deal {
+  from {
+    opacity: 0.15;
+    transform: translateY(5px) scale(0.94);
+  }
+}
+
+/* the number of the board, and what was just done, in places that keep their height */
+.builder .number {
+  min-height: 3.6em;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.builder .talk {
+  display: grid;
+  min-height: 4.2em; /* three lines: the longest pattern description */
+  text-align: center;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+.builder .talk > * {
+  grid-area: 1 / 1;
+  margin: 0;
+  align-self: start;
+}
+.builder .said {
+  color: var(--ink);
+}
+.builder .talk.refused .said {
+  visibility: hidden;
+}
+
+.builder .use {
+  width: 100%;
+  min-height: 56px;
+  font-size: 1.1rem;
+}
+.builder .kit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.builder .kit .button {
+  min-height: 48px;
+  padding-block: 12px;
+}
+.builder .kit small {
+  font-weight: 400;
+  font-size: 0.78rem;
+  margin-left: 0.25em;
+  opacity: 0.85;
+}
+
+/* the patterns: a picture and a name, three to a row, each a button at least 76px tall */
+.patterns {
+  min-width: 0;
+}
+.patterns .choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pattern {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 80px;
+  padding: 8px 4px;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--card);
+  border: 1.5px solid var(--edge);
+  border-radius: var(--corner);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pattern:hover {
+  background: var(--well);
+}
+.pattern:active {
+  transform: translateY(1px);
+}
+.pattern[aria-pressed='true'] {
+  border-color: var(--mine);
+  box-shadow: 0 0 0 2px var(--mine);
+}
+.pattern .preview {
+  width: 40px;
+  height: 40px;
+  fill: var(--ink);
+}
+.pattern[aria-pressed='true'] .preview {
+  fill: var(--mine-text);
+}
+.pattern .name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.15;
+}
+
+.boardset .status {
+  min-height: 1.5em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board.build .cell,
+  .pattern {
+    animation: none !important;
+    transition: none !important;
+  }
+  .board.build .cell.picked {
+    transform: none;
+    outline: 3px solid var(--ink);
+    outline-offset: -3px;
+  }
+  .pattern:active {
+    transform: none;
+  }
+}
