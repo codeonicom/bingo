@@ -7,11 +7,14 @@ import { SHOWN_SIZE } from '../shared/boards-reply';
 import { readBoardNumber } from '../shared/board-number';
 import { finishEstimate } from '../shared/estimate';
 import { grouped } from '../shared/figures';
+import { BoardsComputer } from './BoardsComputer';
 import { BoardsCount } from './BoardsCount';
 import { BoardsFirst } from './BoardsFirst';
 import { BoardsLine } from './BoardsLine';
 import { LookupCard } from './BoardsLookup';
+import { BoardsPatterns } from './BoardsPatterns';
 import { BoardsRate } from './BoardsRate';
+import { BoardsRepeats } from './BoardsRepeats';
 import { addressOfBoard, fetchBoards, lastBoardRank } from './boards';
 import { Digits } from './Digits';
 import { Link } from './Link';
@@ -134,7 +137,10 @@ export function BoardsView({
       )}
       {estimate && <BoardsRate estimate={estimate} different={BigInt(server.distinct)} />}
       {chance > 0 && <BoardsLine line={server.line} possible={possible} />}
+      {server.seen > 0 && <BoardsRepeats totals={server} possible={possible} />}
+      {server.seen > 0 && <BoardsPatterns totals={server} n={reply.n} />}
       {server.first && <BoardsFirst first={server.first} n={reply.n} />}
+      <BoardsComputer totals={reply.browser} />
       {rank === null && finding}
     </div>
   );

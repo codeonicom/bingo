@@ -62,3 +62,22 @@ export function finishEstimate(input: {
     atRandom: horizon(RANDOM_FACTOR * possible * elapsed, rate),
   };
 }
+
+/** The whole part of the square root, by Newton's method. */
+function isqrt(value: bigint): bigint {
+  if (value < 2n) return value;
+  let guess = 1n << BigInt(Math.ceil(value.toString(2).length / 2));
+  for (;;) {
+    const next = (guess + value / guess) >> 1n;
+    if (next >= guess) return guess;
+    guess = next;
+  }
+}
+
+/**
+ * How many boards dealt at random it takes for an even chance that two of them are the same (the birthday problem):
+ * about 1.1774 × the square root of the boards there could be, which for 25! is about 4.64 trillion.
+ */
+export function birthdayDeals(possible: bigint): Scientific | null {
+  return scientific(isqrt(possible) * 11774n, 10_000n);
+}

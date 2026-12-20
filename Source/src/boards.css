@@ -99,6 +99,30 @@
   font-weight: 400;
 }
 
+.patterns {
+  width: 100%;
+  border-collapse: collapse;
+}
+.patterns th,
+.patterns td {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--edge);
+  font-size: 1.05rem;
+  text-align: left;
+}
+.patterns th {
+  font-weight: 400;
+}
+.patterns td {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.patterns tr:last-child th,
+.patterns tr:last-child td {
+  border-bottom: 0;
+}
+
 .line {
   height: 88px;
   display: grid;
