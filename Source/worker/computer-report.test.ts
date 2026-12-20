@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { realGame } from '../shared/computer.test-helpers';
+import { place } from '../shared/game';
+import { builtGame, realGame } from '../shared/computer.test-helpers';
 import { computerReportFor } from '../shared/computer-report';
 import { checkComputerReport, COMPUTER_GAMES_PER_HOUR } from './computer-report';
 import type { GameRecord } from './record';
@@ -14,7 +15,7 @@ it('allows sixty a hour', () => expect(COMPUTER_GAMES_PER_HOUR).toBe(60));
 
 describe('checking a report of a game against the computer', () => {
   it('accepts a game that was really played', () => {
-    const game = realGame();
+    const game = builtGame();
     const record = checkComputerReport(
       computerReportFor(game, UUID, NOW - 60_000),
       ann,
@@ -23,7 +24,8 @@ describe('checking a report of a game against the computer', () => {
     expect(record).toMatchObject({
       id: 'c:' + UUID,
       mode: 'computer',
-      fill: 'random',
+      fill: 'manual',
+      dealtIn: 'browser',
       reason: game.result!.reason,
       winnerSeat: game.result!.winner,
       startedAt: NOW - 60_000,
@@ -31,6 +33,51 @@ describe('checking a report of a game against the computer', () => {
     });
     expect(record.seats[0]).toMatchObject({ account: ann.account, name: 'Ann' });
     expect(record.seats[1]).toMatchObject({ account: null, name: 'Computer' });
+  });
+
+  it('keeps how each board was made, and the boards each seat went through', () => {
+    const report = computerReportFor(builtGame(), UUID, NOW);
+    const record = checkComputerReport(report, ann, NOW) as GameRecord;
+    const [mine, computers] = report.boardLogs!;
+    expect(record.seats[0]).toMatchObject({
+      boardHow: 'edited',
+      boardPattern: null,
+      boardPath: mine.map((entry) => [entry.rank, entry.how, entry.pattern]),
+    });
+    expect(record.seats[1]).toMatchObject({
+      boardHow: 'dealt',
+      edited: 0,
+      boardPath: [[computers[0]!.rank, 'dealt', null]],
+    });
+  });
+
+  it('is a manual fill only when the played board was made by hand, and edited is 0 otherwise', () => {
+    const handMade = checkComputerReport(computerReportFor(builtGame(), UUID, NOW), ann, NOW);
+    expect(handMade).toMatchObject({ fill: 'manual', seats: [{ edited: null }, { edited: 0 }] });
+    const asDealt = builtGame(2, (game) => {
+      place(game, 0, game.drafts![0]!.board, 1000);
+    });
+    expect(checkComputerReport(computerReportFor(asDealt, UUID, NOW), ann, NOW)).toMatchObject({
+      fill: 'random',
+      seats: [{ boardHow: 'dealt', edited: 0 }, { edited: 0 }],
+    });
+  });
+
+  it('takes a report with no log, from a tab that is older than the builder, as two dealt boards', () => {
+    const { boardLogs, ...old } = computerReportFor(realGame(), UUID, NOW);
+    expect(boardLogs).toBeDefined();
+    const record = checkComputerReport(old, ann, NOW) as GameRecord;
+    expect(record).toMatchObject({ fill: 'random', dealtIn: 'browser' });
+    expect(record.seats.map((seat) => seat.boardPath!.map((step) => step[1]))).toEqual([
+      ['dealt'],
+      ['dealt'],
+    ]);
+  });
+
+  it('refuses a report whose log is not a log, even when everything else is right', () => {
+    const good = computerReportFor(builtGame(), UUID, NOW);
+    for (const boardLogs of [null, 'x', [], [[], []], [good.boardLogs![0]], { 0: [], 1: [] }])
+      expect(checkComputerReport({ ...good, boardLogs }, ann, NOW)).toBe(CANNOT);
   });
 
   it('accepts real games whoever won, and a draw', () => {

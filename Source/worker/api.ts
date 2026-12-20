@@ -15,11 +15,11 @@ import {
 } from './history-db';
 import type { Env } from './index';
 import { ticketKeyFor } from './ticket-key';
-import { writeRecord } from './records-db';
+import { writeComputerGame } from './computer-write';
 import { type TicketClaims, verifyTicket } from './ticket-verify';
 
 const MAX_BEARER_LENGTH = 2000;
-const MAX_REPORT_BYTES = 4096;
+const MAX_REPORT_BYTES = 8192;
 const HOUR_MS = 3_600_000;
 const HANDLE = /^[a-z0-9_]{3,20}$/i;
 
@@ -78,7 +78,7 @@ export async function boundedText(request: Request, max: number): Promise<string
 }
 
 // A game against the computer was played in the player's browser. The ticket decides whose it is.
-// Rows are stored under the account an id has moved to (see writeRecord), so the hour is counted there too.
+// Rows are stored under the account an id has moved to (see writeRecord, and writeComputerGame for the one report), so the hour is counted there too.
 async function computerGame(request: Request, env: Env, db: D1Database): Promise<Response> {
   const unreadable = () => reply({ error: 'That game report could not be read.' }, 400);
   const text = await boundedText(request, MAX_REPORT_BYTES);
@@ -104,6 +104,13 @@ async function computerGame(request: Request, env: Env, db: D1Database): Promise
   );
   if (typeof checked === 'string') return reply({ error: checked }, 400);
 
+  // A report already kept is answered again without running the write: nothing in it could change.
+  const kept = await db
+    .prepare('SELECT 1 AS found FROM games WHERE id = ?1')
+    .bind(checked.id)
+    .first();
+  if (kept) return reply({ recorded: true });
+
   const recent = await db
     .prepare(
       `SELECT COUNT(*) AS n FROM game_players p JOIN games g ON g.id = p.game_id
@@ -115,7 +122,7 @@ async function computerGame(request: Request, env: Env, db: D1Database): Promise
     return reply({ error: 'Too many games reported. Try again later.' }, 429);
 
   await seePlayer(db, claims);
-  await writeRecord(db, checked);
+  await writeComputerGame(db, checked);
   return reply({ recorded: true });
 }
 

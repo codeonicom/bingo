@@ -36,6 +36,8 @@ export interface BuilderProps {
   clockWaits: boolean;
   /** The other player, once they are in: their name, whether they have used their board, and whether they are connected. */
   other: { name: string; ready: boolean; here: boolean } | null;
+  /** The words on the button that hands the board in; "Use this board" when left out. */
+  useLabel?: string;
   /** A refusal from the room, such as "No jumbles left", to show where the player is looking. */
   problem: string;
   /** Where to keep a board in the making so a refresh does not lose it; none keeps nothing. */
@@ -164,7 +166,7 @@ export function Builder(props: BuilderProps) {
         disabled={!full}
         onClick={() => use()}
       >
-        Use this board
+        {props.useLabel ?? 'Use this board'}
       </button>
 
       <div className="kit">

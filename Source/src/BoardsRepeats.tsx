@@ -36,7 +36,7 @@ export function BoardsRepeats({ totals, possible }: { totals: PlaceTotals; possi
         {even && inWords(even)} random boards, and this server has dealt <Digits value={byChance} />{' '}
         by chance.{' '}
         {again === 0
-          ? 'So far, none have.'
+          ? 'So far, nobody has.'
           : 'Every repeat here was somebody\u2019s choice: a pattern, or a board built by hand.'}
       </p>
     </section>

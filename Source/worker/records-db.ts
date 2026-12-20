@@ -12,11 +12,12 @@ export const GONE_PREFIX = 'gone-';
 const mapped = (n: number) =>
   `CASE WHEN EXISTS (SELECT 1 FROM merged WHERE from_id = ?${n}) THEN (SELECT to_id FROM merged WHERE from_id = ?${n}) ELSE ?${n} END`;
 
-export async function writeRecord(
+/** The statements that write the record once, to run in one `db.batch`: alone, or with a game's boards. */
+export function recordStatements(
   db: D1Database,
   record: GameRecord,
   epoch: number | null = null
-): Promise<void> {
+): D1PreparedStatement[] {
   const statements = [
     db
       .prepare(
@@ -100,5 +101,13 @@ export async function writeRecord(
     );
   }
 
-  await db.batch(statements);
+  return statements;
+}
+
+export async function writeRecord(
+  db: D1Database,
+  record: GameRecord,
+  epoch: number | null = null
+): Promise<void> {
+  await db.batch(recordStatements(db, record, epoch));
 }

@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { realGame } from '../shared/computer.test-helpers';
 import { computerReportFor, newGameId, reportComputerGame } from './report';
 import { forgetTickets } from './account';
+import { rankKey, rankOf } from '../shared/rank';
 
+const keyOf = (board: number[]) => rankKey(rankOf(board)!, 5);
 const UUID = '3f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6b';
 
 it('describes a finished game against the computer for the server', () => {
@@ -14,6 +16,10 @@ it('describes a finished game against the computer for the server', () => {
     boards: [game.players[0]!.board, game.players[1]!.board],
     called: game.called,
     result: game.result,
+    boardLogs: [
+      [{ rank: keyOf(game.players[0]!.board!), how: 'dealt', pattern: null }],
+      [{ rank: keyOf(game.players[1]!.board!), how: 'dealt', pattern: null }],
+    ],
   });
 });
 

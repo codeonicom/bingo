@@ -1,11 +1,13 @@
 // Checks a browser's report of a game against the computer, which was played entirely in that browser.
 import type { PlayerAccount, Result, Seat } from '../shared/game';
 import { isValidBoard, outcome, score } from '../shared/rules';
-import type { GameRecord, SeatRecord } from './record';
+import { checkBoardLogs, dealtLogs } from './computer-boards';
+import type { BoardStep, GameRecord, SeatRecord } from './record';
 
 export const COMPUTER_GAMES_PER_HOUR = 60;
 
 const SIZE = 5;
+const byHand = (how: string): boolean => how === 'edited' || how === 'placed';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SIX_HOURS = 6 * 3_600_000;
 const CANNOT_READ = 'That game report could not be read.';
@@ -61,16 +63,31 @@ export function checkComputerReport(
   const claimed: Result = { winner: result.winner, reason };
   if (!fitsCalls([boards[0], boards[1]], called as number[], claimed)) return CANNOT_READ;
 
-  const seat = (seatNumber: Seat, account: PlayerAccount | null, name: string): SeatRecord => ({
-    account,
-    name,
-    outcome: claimed.winner === null ? 'draw' : claimed.winner === seatNumber ? 'win' : 'loss',
-    board: boards[seatNumber] as number[],
-  });
+  // A tab opened before the builder reached the computer game sends no log: its two boards were dealt.
+  const steps = checkBoardLogs(
+    input.boardLogs === undefined ? dealtLogs([boards[0], boards[1]]) : input.boardLogs,
+    [boards[0], boards[1]]
+  );
+  if (!steps) return CANNOT_READ;
+
+  const seat = (seatNumber: Seat, account: PlayerAccount | null, name: string): SeatRecord => {
+    const path: BoardStep[] = steps[seatNumber];
+    const [, how, pattern] = path.at(-1)!;
+    return {
+      account,
+      name,
+      outcome: claimed.winner === null ? 'draw' : claimed.winner === seatNumber ? 'win' : 'loss',
+      board: boards[seatNumber] as number[],
+      boardHow: how,
+      boardPattern: pattern,
+      boardPath: path,
+      edited: byHand(how) ? null : 0, // as a room records it: 0 for a board as the game gave it; unknown for one built by hand
+    };
+  };
   return {
     id: 'c:' + id,
     mode: 'computer',
-    fill: 'random',
+    fill: byHand(steps[0].at(-1)![1]) ? 'manual' : 'random', // 'manual' only for a board the player made by hand, so the figures on boards placed by hand keep their meaning
     word: 'BINGO',
     called: called as number[],
     reason: claimed.reason,
@@ -84,5 +101,6 @@ export function checkComputerReport(
         ? startedAt
         : null,
     seats: [seat(0, player.account, player.name), seat(1, null, 'Computer')],
+    dealtIn: 'browser',
   };
 }

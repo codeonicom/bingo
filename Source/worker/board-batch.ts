@@ -60,6 +60,17 @@ function dealOf(entry: BoardLogEntry, n: number): BoardDeal | null {
   };
 }
 
+/** One batch holding every board of the log under the id given: a computer game's boards, written in the same transaction as its record. */
+export function wholeBatch(
+  id: string,
+  entries: readonly BoardLogEntry[],
+  n: number,
+  now: number,
+  dealtIn: DealtIn
+): BoardBatch {
+  return { id, at: now, n, dealtIn, deals: entries.flatMap((entry) => dealOf(entry, n) ?? []) };
+}
+
 /** The batches for a settled log. An entry that is not a board of this size is left out; it cannot be indexed. */
 export function batchesOf(
   entries: readonly BoardLogEntry[],
