@@ -322,6 +322,19 @@ fieldset label {
   gap: 8px;
   align-items: center;
 }
+fieldset label.choice {
+  align-items: flex-start;
+}
+.choice input {
+  flex: none;
+  margin-top: 0.2rem;
+}
+.choice small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
 input[type='radio'] {
   accent-color: var(--mine);
   width: 1.1rem;

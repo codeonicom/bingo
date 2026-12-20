@@ -61,7 +61,7 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
 
   const codeLooksRight = /^[a-z0-9]{6}$/i.test(code.trim());
   const chosen =
-    (fill === 'random' ? 'shuffled boards' : 'your own numbers') +
+    (fill === 'random' ? 'quick start' : 'build your own boards') +
     ', ' +
     (starts === 'random'
       ? 'random start'
@@ -129,23 +129,32 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
             <div className="inner">
               <fieldset>
                 <legend>Your boards</legend>
-                <label>
+                <label className="choice">
                   <input
                     type="radio"
                     name="fill"
                     checked={fill === 'random'}
                     onChange={() => setFill('random')}
-                  />{' '}
-                  Shuffled for you
+                  />
+                  <span>
+                    <b>Quick</b>
+                    <small>Boards are dealt and the game starts at once.</small>
+                  </span>
                 </label>
-                <label>
+                <label className="choice">
                   <input
                     type="radio"
                     name="fill"
                     checked={fill === 'manual'}
                     onChange={() => setFill('manual')}
-                  />{' '}
-                  Each player places their own numbers
+                  />
+                  <span>
+                    <b>Build</b>
+                    <small>
+                      Each player builds their board first: jumble it, start from a pattern or swap
+                      squares. You get 60 seconds.
+                    </small>
+                  </span>
                 </label>
               </fieldset>
               <fieldset>
@@ -208,7 +217,10 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
                   No limit
                 </label>
                 {turnSeconds === 0 && (
-                  <p className="muted">The game closes after a day without a move.</p>
+                  <p className="muted">
+                    The game closes after a day without a move
+                    {fill === 'manual' && ', and building a board has no time limit either'}.
+                  </p>
                 )}
               </fieldset>
             </div>
