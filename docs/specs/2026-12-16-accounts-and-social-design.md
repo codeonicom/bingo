@@ -52,21 +52,21 @@ The account is not Bingo's. It is a **CodeOni account**, valid in every game on 
 
 ### Kinds of player
 
-|                                                | Guest account                                          | Full account                                  |
-| ---------------------------------------------- | ------------------------------------------------------ | --------------------------------------------- |
-| How you get it                                 | Automatically, the first time you start or join a game | Sign in with Google or a magic link           |
-| Where it lives                                 | One browser                                            | Any device you sign in on                     |
-| Link games, computer games, casual quick match | Yes                                                    | Yes                                           |
-| History and stats                              | Yes                                                    | Yes                                           |
-| Ranked quick match, leaderboard, friends       | No                                                     | Yes                                           |
-| Name                                           | A display name they type, shown with a "guest" mark    | A unique username, plus a display name        |
-| Lapses                                         | Disabled after 3 months without a visit                | Never; the owner of the account can delete it |
+| | Guest account | Full account |
+|---|---|---|
+| How you get it | Automatically, the first time you start or join a game | Sign in with Google or a magic link |
+| Where it lives | One browser | Any device you sign in on |
+| Link games, computer games, casual quick match | Yes | Yes |
+| History and stats | Yes | Yes |
+| Ranked quick match, leaderboard, friends | No | Yes |
+| Name | A display name they type, shown with a "guest" mark | A unique username, plus a display name |
+| Lapses | Disabled after 3 months without a visit | Never; the owner of the account can delete it |
 
 - **Why ranked, leaderboard and friends need a full account (my call):** a guest is one browser, so anyone could make unlimited fresh guests.
 - **A lapsed guest** is gone from the player's point of view: the next visit makes a new guest. Their games stay in the game-wide totals with no player attached, and opponents see "Former guest" in their history.
 - **Signing in from a guest browser:**
   - First time ever: the guest account becomes the full account. Its id, history and stats are kept. The player picks a username.
-  - Into a full account that already exists: the guest's games are moved onto that account, and the guest account is removed. _(my call)_
+  - Into a full account that already exists: the guest's games are moved onto that account, and the guest account is removed. *(my call)*
 - **Signing out** leaves the browser with no account; the next game makes a new guest.
 
 ### Sign-in
@@ -86,12 +86,12 @@ The account is not Bingo's. It is a **CodeOni account**, valid in every game on 
   - **Direct challenge:** to a friend or any online player. It expires after 2 minutes.
   - A room made by the lobby is reserved for its two players; nobody else with the link can take a seat.
 - **Rematch** in a ranked room is a casual game.
-- **Open tables** are made in the lobby, by a guest or a full account, and are always casual. Link games stay private and are never listed. Ranked games come only from ranked quick match. _(my call)_
-- **Settings.** Quick-match, challenge and open-table rooms always use BINGO, shuffled boards and a random first player, so there is no untimed placing step. Link games keep today's choices. _(my call)_
-- **Resign.** Any game between two people gets a Resign button; resigning is a loss. A dropped connection is handled by the clock as today: three turns missed in a row loses the game. _(my call)_
-- **No-show.** If a player matched or challenged through the lobby has not joined the room within 60 seconds, the game is cancelled, recorded as abandoned, and never rated. The player who did join goes back to the lobby. _(my call)_
-- **If the CodeOni Passport can't be reached**, the player can still play link and computer games, as an unnamed player in that browser as today. The app says the game will not be recorded. The lobby needs the CodeOni Passport. _(my call)_
-- **Signing in during a game:** the seat follows the player to their full account, and the game is recorded under it. _(my call)_
+- **Open tables** are made in the lobby, by a guest or a full account, and are always casual. Link games stay private and are never listed. Ranked games come only from ranked quick match. *(my call)*
+- **Settings.** Quick-match, challenge and open-table rooms always use BINGO, shuffled boards and a random first player, so there is no untimed placing step. Link games keep today's choices. *(my call)*
+- **Resign.** Any game between two people gets a Resign button; resigning is a loss. A dropped connection is handled by the clock as today: three turns missed in a row loses the game. *(my call)*
+- **No-show.** If a player matched or challenged through the lobby has not joined the room within 60 seconds, the game is cancelled, recorded as abandoned, and never rated. The player who did join goes back to the lobby. *(my call)*
+- **If the CodeOni Passport can't be reached**, the player can still play link and computer games, as an unnamed player in that browser as today. The app says the game will not be recorded. The lobby needs the CodeOni Passport. *(my call)*
+- **Signing in during a game:** the seat follows the player to their full account, and the game is recorded under it. *(my call)*
 
 ### Ranking and leaderboard
 
@@ -127,11 +127,11 @@ A private dashboard, reached through the same owner sign-in (Cloudflare Access) 
 - **Coming back:** of the players new on a day, how many played again 1, 7 and 30 days later.
 - **Games:** per day by type (computer, link, casual, ranked); games per active player; length in calls and in minutes.
 - **Trouble:** games abandoned before the end, games lost on the clock, quick-match waiting time, searches that found nobody.
-- **Load:** peak players online per day, and an estimate of how close the day came to what the plan includes. The estimate is worked out from the game's own counts (games, connections, rows written) and labelled as an estimate; exact figures stay in Cloudflare's own dashboard. _(my call: exact figures would need a Cloudflare API token kept as a new secret)_
+- **Load:** peak players online per day, and an estimate of how close the day came to what the plan includes. The estimate is worked out from the game's own counts (games, connections, rows written) and labelled as an estimate; exact figures stay in Cloudflare's own dashboard. *(my call: exact figures would need a Cloudflare API token kept as a new secret)*
 
 ### Moderation
 
-Not built in this work. An account can be marked banned by hand in the database; a banned account gets no tickets, so it can't play as itself or enter the lobby. Pages for banning or renaming players can follow if the game needs them. _(my call)_
+Not built in this work. An account can be marked banned by hand in the database; a banned account gets no tickets, so it can't play as itself or enter the lobby. Pages for banning or renaming players can follow if the game needs them. *(my call)*
 
 ### Privacy
 
@@ -152,11 +152,11 @@ The first was chosen because secrets stay in one place, the code is public like 
 
 ### Parts
 
-| Part                 | Where                                                                                                                                                       | What it holds                                                                |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| **CodeOni Passport** | New public repo `codeonicom/codeoni-passport`, at `passport.codeoni.com`. A Worker with its own D1 database.                                                | Guest and full accounts, sign-in, sessions, passes, profile, friends, blocks |
-| **Bingo**            | This repo. Adds a D1 database, a `Lobby` Durable Object, and a link to the CodeOni Passport.                                                                | Games, ratings, activity, the lobby, the dashboard                           |
-| **Email**            | Cloudflare Email Service, called from the accounts Worker through its email binding, sending from `no-reply@mail.codeoni.com` (needs the Workers Paid plan) | Magic links only                                                             |
+| Part | Where | What it holds |
+|---|---|---|
+| **CodeOni Passport** | New public repo `codeonicom/codeoni-passport`, at `passport.codeoni.com`. A Worker with its own D1 database. | Guest and full accounts, sign-in, sessions, passes, profile, friends, blocks |
+| **Bingo** | This repo. Adds a D1 database, a `Lobby` Durable Object, and a link to the CodeOni Passport. | Games, ratings, activity, the lobby, the dashboard |
+| **Email** | Cloudflare Email Service, called from the accounts Worker through its email binding, sending from `no-reply@mail.codeoni.com` (needs the Workers Paid plan) | Magic links only |
 
 ### Identity
 
@@ -164,7 +164,7 @@ The first was chosen because secrets stay in one place, the code is public like 
 - **The pass ("ticket").** When Bingo needs to know who a browser is, the app asks `passport.codeoni.com` for a ticket, sending the cookie. The ticket says: account id, kind (guest or full), username or display name, which game it is for, and when it expires (about 10 minutes). It is signed.
   - If the browser has no session and the app asked for one to be made, the service creates a guest account and session there and then. The app asks for that only when the player starts or joins a game, so merely opening the page creates nothing.
   - Bingo checks the signature itself, with a public key. It never sees the session secret.
-  - Signing uses Ed25519 if Workers support it; otherwise a secret shared between the CodeOni Passport and that one game. _(builder to confirm)_
+  - Signing uses Ed25519 if Workers support it; otherwise a secret shared between the CodeOni Passport and that one game. *(builder to confirm)*
 - **In a room.** The app sends the ticket with `join`. The room checks it and keeps the account id for that seat. The seat is then keyed by account id, so a full account can resume from another device.
   - With no ticket (the CodeOni Passport can't be reached), the room falls back to today's local secret for that seat. Such a seat has no account, and a game with no account in either seat is not recorded.
   - When a guest is merged into a full account, the next ticket names the guest id it replaced. A room holding a seat under that guest id moves the seat to the full account. Bingo also keeps a small `merged(from_id, to_id)` table and maps ids through it when a game is recorded, so a game never lands under an id that no longer exists.
@@ -248,16 +248,16 @@ Magic-link email moves the account to the Workers Paid plan ($5 a month). The nu
 
 Each phase ships on its own and leaves the live game working.
 
-| Phase                       | What ships                                                                                                                                                                    | How it is checked                                                                              |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| 0. Groundwork               | Origin check on sockets, a random id per room, an account field in the shared game state                                                                                      | Existing tests, plus a refused bad-origin connection                                           |
-| 1. Accounts                 | The CodeOni Passport: guest accounts, Google, magic link, username, sessions, tickets, sign-out, delete, download. Bingo shows who you are and resumes a seat across devices. | Unit tests for tickets, sessions and limits; sign in on two browsers and continue a game       |
-| 2. History and player stats | Bingo's database, exactly-once recording, computer games reported, profile with history, overall stats and head-to-head                                                       | A live test finishes a game and finds exactly one record, also after a forced database failure |
-| 3. Owner dashboard          | Activity recording and the private dashboard                                                                                                                                  | Seeded data gives known numbers; the page is closed without the owner sign-in                  |
-| 4. Friends                  | Requests, friends, blocks, in the CodeOni Passport and shown in Bingo                                                                                                         | Tests of the calls between the services                                                        |
-| 5. Lobby                    | Presence, open tables, challenges, casual quick match, reserved rooms                                                                                                         | A live test with two connections                                                               |
-| 6. Ranking                  | Ranked quick match, rating, leaderboard                                                                                                                                       | Pure rating tests; a live ranked game changes both ratings once                                |
-| 7. Passkeys                 | Add a passkey, sign in with it                                                                                                                                                | Register and sign in on Chrome and Safari                                                      |
+| Phase | What ships | How it is checked |
+|---|---|---|
+| 0. Groundwork | Origin check on sockets, a random id per room, an account field in the shared game state | Existing tests, plus a refused bad-origin connection |
+| 1. Accounts | The CodeOni Passport: guest accounts, Google, magic link, username, sessions, tickets, sign-out, delete, download. Bingo shows who you are and resumes a seat across devices. | Unit tests for tickets, sessions and limits; sign in on two browsers and continue a game |
+| 2. History and player stats | Bingo's database, exactly-once recording, computer games reported, profile with history, overall stats and head-to-head | A live test finishes a game and finds exactly one record, also after a forced database failure |
+| 3. Owner dashboard | Activity recording and the private dashboard | Seeded data gives known numbers; the page is closed without the owner sign-in |
+| 4. Friends | Requests, friends, blocks, in the CodeOni Passport and shown in Bingo | Tests of the calls between the services |
+| 5. Lobby | Presence, open tables, challenges, casual quick match, reserved rooms | A live test with two connections |
+| 6. Ranking | Ranked quick match, rating, leaderboard | Pure rating tests; a live ranked game changes both ratings once |
+| 7. Passkeys | Add a passkey, sign in with it | Register and sign in on Chrome and Safari |
 
 Account merging ships with phase 1, because signing in needs it. Guest lapsing ships with phase 2, when there is first something of a guest's to remove.
 

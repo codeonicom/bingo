@@ -54,12 +54,12 @@ What is kept is listed in the README ("What it keeps"). This is how it is read a
 
 **Routes.** `Source/worker/api.ts` answers these, each checked for the game's own origin first. Who is asking is whoever the Passport ticket in `Authorization: Bearer` says; an account id is never taken from an address or a body. Replies that depend on a ticket are sent with `Cache-Control: no-store`. Without a database they answer 503.
 
-| Route                         | Answer                                                                                                                                                                                     |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /api/me`                 | The signed-in player's name, two stats lines (against people, and against the computer) and the count of games they abandoned in the last 30 days.                                         |
-| `GET /api/me/games?before=MS` | Their games, newest first, 20 at a time, with the boards and the numbers called. `before` is a finish time; the reply's `next` is the value for the next page.                             |
-| `GET /api/players/HANDLE`     | A full account's public profile: overall numbers and its abandon count of the last 30 days, and, if the viewer has an account, their record against that player. Guests have no profile.   |
-| `POST /api/games/computer`    | A finished game against the computer, played in the browser. The server checks that the boards and calls make a game that could have been played, and keeps at most 60 a hour per account. |
+| Route | Answer |
+|---|---|
+| `GET /api/me` | The signed-in player's name, two stats lines (against people, and against the computer) and the count of games they abandoned in the last 30 days. |
+| `GET /api/me/games?before=MS` | Their games, newest first, 20 at a time, with the boards and the numbers called. `before` is a finish time; the reply's `next` is the value for the next page. |
+| `GET /api/players/HANDLE` | A full account's public profile: overall numbers and its abandon count of the last 30 days, and, if the viewer has an account, their record against that player. Guests have no profile. |
+| `POST /api/games/computer` | A finished game against the computer, played in the browser. The server checks that the boards and calls make a game that could have been played, and keeps at most 60 a hour per account. |
 
 Not in `api.ts`, `POST /api/rooms/CODE/status` with `{ secret }` answers `{ phase, yourTurn, opponent, paused }` to the browser that holds a seat, and 404 to anyone else. It only reads: it saves nothing, moves no alarm and does not show the player as connected. The front page uses it to list the browser's games in progress without joining them.
 

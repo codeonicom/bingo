@@ -4,17 +4,17 @@
 
 ## The rules
 
-| Rule                 | Exactly                                                                                                                                                                                                                      |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| First moves          | Each player has 15 seconds for their own first move of a round. If it runs out, the game is called off: nobody wins or loses, and it does not count in stats or in the public total. Both can press "Play again".            |
-| After that           | A turn is 30 seconds, as before. The first time a player's turn runs out, a number is called for them. The second time in the same round, they lose. Calling a number yourself no longer clears the count.                   |
-| Pause                | Once both have made their first move, each player may pause once a round, on either player's turn. Nobody can call while it is paused. It ends by itself after 2 minutes, or sooner if the player who paused presses Resume. |
-| More time            | While it is paused, the other player can give more time. That sets the pause to end 2 minutes from then. They can do it again.                                                                                               |
-| After a pause        | The turn goes on with the time that was left, and at least 5 seconds.                                                                                                                                                        |
-| Give up              | Asks once more before it happens. The other player wins ("resign"). Before both have made their first move it calls the game off instead. It works during a pause.                                                           |
-| Against the computer | No 15-second limit, since nobody is waiting. The rest is the same; there is nobody to give more time.                                                                                                                        |
-| Joining              | A short sound for the player who was waiting, and the tab says "Bob joined - Bingo" until they look at it. A Sound on/off button in the game is remembered in the browser.                                                   |
-| Games in progress    | The front page lists this browser's games that are waiting or being played, with whose turn it is and a button back.                                                                                                         |
+| Rule | Exactly |
+|---|---|
+| First moves | Each player has 15 seconds for their own first move of a round. If it runs out, the game is called off: nobody wins or loses, and it does not count in stats or in the public total. Both can press "Play again". |
+| After that | A turn is 30 seconds, as before. The first time a player's turn runs out, a number is called for them. The second time in the same round, they lose. Calling a number yourself no longer clears the count. |
+| Pause | Once both have made their first move, each player may pause once a round, on either player's turn. Nobody can call while it is paused. It ends by itself after 2 minutes, or sooner if the player who paused presses Resume. |
+| More time | While it is paused, the other player can give more time. That sets the pause to end 2 minutes from then. They can do it again. |
+| After a pause | The turn goes on with the time that was left, and at least 5 seconds. |
+| Give up | Asks once more before it happens. The other player wins ("resign"). Before both have made their first move it calls the game off instead. It works during a pause. |
+| Against the computer | No 15-second limit, since nobody is waiting. The rest is the same; there is nobody to give more time. |
+| Joining | A short sound for the player who was waiting, and the tab says "Bob joined - Bingo" until they look at it. A Sound on/off button in the game is remembered in the browser. |
+| Games in progress | The front page lists this browser's games that are waiting or being played, with whose turn it is and a button back. |
 
 No database change: `games.reason` already allows `resign` and `abandoned`.
 
