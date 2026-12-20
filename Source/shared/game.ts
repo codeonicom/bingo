@@ -5,6 +5,7 @@
 // functions for each thing that happens, saves the result, and tells both
 // players. Each function changes the game it is given and returns an error
 // message when the action is not allowed.
+import { chargedForCallOff, chargedForClear, chargedForFirstMove } from './abandon';
 import { type BoardLogEntry, logBoard, ROOM_BOARD_CAP } from './board-log';
 import type { RoomState, RoomStatus } from './messages';
 import { below } from './random';
@@ -84,6 +85,11 @@ export interface Result {
   /** Null for a draw, and for a game called off ('abandoned'). */
   winner: Seat | null;
   reason: 'win' | 'draw' | 'forfeit' | 'resign' | 'abandoned';
+  /**
+   * For a game called off: the one seat the abandon counts for (shared/abandon.ts), or null when nobody is charged.
+   * Missing in a result saved before this existed, which reads as nobody.
+   */
+  by?: Seat | null;
 }
 
 export interface Game {
@@ -433,7 +439,9 @@ export function giveUp(game: Game, seat: Seat, callOff = false): string | null {
   if (resigns && callOff) return 'The game has just started, so it was not called off.';
   finish(
     game,
-    resigns ? { winner: otherSeat(seat), reason: 'resign' } : { winner: null, reason: 'abandoned' }
+    resigns
+      ? { winner: otherSeat(seat), reason: 'resign' }
+      : { winner: null, reason: 'abandoned', by: chargedForCallOff(game, seat) }
   );
   return null;
 }
@@ -450,7 +458,7 @@ export function turnTimedOut(game: Game, now: number, random?: Random): boolean 
     return true;
   }
   if (!game.solo && !hasMoved(game, game.turn)) {
-    finish(game, { winner: null, reason: 'abandoned' });
+    finish(game, { winner: null, reason: 'abandoned', by: chargedForFirstMove(game) });
     return true;
   }
   const slow = game.players[game.turn]!;
@@ -464,6 +472,16 @@ export function turnTimedOut(game: Game, now: number, random?: Random): boolean 
   );
   markAndMoveOn(game, left[below(random, left.length)], now, true);
   return true;
+}
+
+/**
+ * The room is cleared with a round that has both players and is not over: the round ends there, called off, and
+ * the player it was waiting on is charged. Ending it here means nothing can finish it later, so the same game is
+ * never both abandoned and played. A room still waiting for its second player is left as it is: it is not a game.
+ */
+export function clearRound(game: Game): void {
+  if (game.phase !== 'placing' && game.phase !== 'playing') return;
+  finish(game, { winner: null, reason: 'abandoned', by: chargedForClear(game) });
 }
 
 /** Why a rematch cannot be asked for now, or null. Changes nothing, so a caller can ask before spending a limit. */
