@@ -1,5 +1,6 @@
 // What a room keeps in storage, and how it is read back. Kept apart from
 // room.ts so it can be tested without Cloudflare.
+import { SETUP_GRACE_MS } from '../shared/builder';
 import type { Game } from '../shared/game';
 import type { AbandonNote } from './abandons-db';
 import type { BoardBatch } from './board-batch';
@@ -122,7 +123,9 @@ const boardsWaiting = (saved: Saved): boolean => (saved.boardBatches?.length ?? 
  * queued but never tried (the room was stopped in between) is tried 10 s after it was saved.
  */
 export function nextAlarmAt(saved: Saved): number {
-  const times = [saved.game.deadline ?? Infinity];
+  // A Build room's setup clock is acted on a little after the deadline the players see (shared/builder.ts).
+  const grace = saved.game.phase === 'placing' ? SETUP_GRACE_MS : 0;
+  const times = [(saved.game.deadline ?? Infinity) + grace];
   if (waiting(saved)) times.push(saved.retryAt ?? saved.lastActive + RETRY_FIRST_MS);
   if (boardsWaiting(saved)) {
     const retry = saved.boardRetryAt ?? saved.lastActive + RETRY_FIRST_MS;

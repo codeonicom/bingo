@@ -242,9 +242,11 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  /** Tells every connected player how the game stands, each from their own seat. "leaving" is a socket that is closing right now. */
-  private tellEveryone(game: Game, leaving?: WebSocket): void {
-    const sockets = this.ctx.getWebSockets().filter((socket) => socket !== leaving);
+  /** Tells every connected player how the game stands, each from their own seat. "leaving" is a socket that is closing right now; "only" tells that one socket alone. */
+  private tellEveryone(game: Game, leaving?: WebSocket, only?: WebSocket): void {
+    const sockets = this.ctx
+      .getWebSockets()
+      .filter((socket) => socket !== leaving && (!only || socket === only));
     const seats = sockets.map((socket) => this.seatOf(socket));
     const connected: [boolean, boolean] = [seats.includes(0), seats.includes(1)];
     const now = Date.now();
@@ -329,7 +331,14 @@ export class Room extends DurableObject<Env> {
     // The record goes into the same write as the final state, so a game is never finished without one.
     if (finishedNow) this.endRound(saved, now);
     await this.save(saved);
-    this.tellEveryone(game);
+    // A jumble or a pattern changes only the sender's own draft: the other player is not told, which would show them
+    // when it happened (and clear an error they were being shown). What they are told, "building" or "used", is
+    // `placed`, which only `place` changes.
+    this.tellEveryone(
+      game,
+      undefined,
+      message.type === 'jumble' || message.type === 'pattern' ? socket : undefined
+    );
     if (finishedNow) {
       this.reportFinishedGame(saved);
       await this.flushIfDue(saved);

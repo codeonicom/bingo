@@ -1,7 +1,7 @@
 // What a game record says about how each board was made, for a Build room: the label, the pattern, the cells edited
 // and the boards the seat went through, ending with the one played.
 import { describe, expect, it } from 'vitest';
-import { choosePattern, jumble } from '../shared/builder';
+import { choosePattern, jumble, SETUP_GRACE_MS } from '../shared/builder';
 import {
   type Game,
   join,
@@ -70,7 +70,7 @@ describe('how a Build room records each board', () => {
     });
   });
 
-  it('a pattern is recorded with its id, and a swap of two cells on it is edited, keeping the id', () => {
+  it('a pattern is recorded with its id, and a swap of two cells on it is edited, and carries no pattern', () => {
     const plain = building();
     choosePattern(plain, 0, 'snake', NOW);
     expect(recordOf(plain, 0)).toMatchObject({
@@ -84,9 +84,9 @@ describe('how a Build room records each board', () => {
     [edited[0], edited[24]] = [edited[24], edited[0]];
     place(game, 0, edited, NOW);
     const seat = recordOf(game, 0);
-    expect(seat).toMatchObject({ boardHow: 'edited', boardPattern: 'snake', edited: 2 });
+    expect(seat).toMatchObject({ boardHow: 'edited', boardPattern: null, edited: 2 });
     expect(seat.boardPath!.map((step) => step[1])).toEqual(['dealt', 'pattern', 'edited']);
-    expect(seat.boardPath!.at(-1)).toEqual([key(edited), 'edited', 'snake']);
+    expect(seat.boardPath!.at(-1)).toEqual([key(edited), 'edited', null]);
   });
 
   it('a board built from empty is placed', () => {
@@ -99,7 +99,7 @@ describe('how a Build room records each board', () => {
       undefined,
       true
     );
-    expect(recordOf(game, 0)).toMatchObject({ boardHow: 'placed', boardPattern: null });
+    expect(recordOf(game, 0)).toMatchObject({ boardHow: 'placed', boardPattern: 'countdown' }); // it IS Countdown
   });
 
   it('ends the path with the board played when the seat came back to an earlier pattern', () => {
@@ -115,7 +115,7 @@ describe('how a Build room records each board', () => {
   it('a board the setup clock played is recorded as the draft it was', () => {
     const game = building();
     choosePattern(game, 1, 'countdown', NOW);
-    turnTimedOut(game, NOW + 60_000);
+    turnTimedOut(game, NOW + 60_000 + SETUP_GRACE_MS);
     game.phase = 'finished';
     game.result = { winner: 1, reason: 'win' };
     const seat = gameRecord(game, 'uid', NOW + 1)!.seats[1];

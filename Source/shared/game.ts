@@ -14,6 +14,7 @@ import {
   JUMBLES_PER_ROUND,
   playDrafts,
   resetBuild,
+  SETUP_GRACE_MS,
   setupDeadline,
   takeBoard,
 } from './builder';
@@ -475,9 +476,10 @@ export function giveUp(
  * second miss of the round they lose the game. Returns false when the clock had not actually run out.
  */
 export function turnTimedOut(game: Game, now: number, random?: Random): boolean {
-  if (game.phase === 'placing' && game.deadline !== null && now >= game.deadline) {
+  if (game.phase === 'placing' && game.deadline !== null && now >= game.deadline + SETUP_GRACE_MS) {
     // The setup clock of a Build room: boards still being built are played as they stand, and nobody is charged.
-    startWhenReady(game, now, playDrafts(game, now, random) ?? undefined, random);
+    playDrafts(game, now, random);
+    startWhenReady(game, now, undefined, random);
     return true;
   }
   if (game.phase !== 'playing' || game.deadline === null || now < game.deadline) return false;

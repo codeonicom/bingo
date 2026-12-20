@@ -616,7 +616,7 @@ async function buildRound() {
   step('a board with two cells swapped is used, and the other player only sees that she is ready');
 
   // The minute runs out for Gus: the board on his screen is played, nobody is charged.
-  await b.until((p) => p.state.phase === 'playing', 'the setup clock to run out', 65000);
+  await b.until((p) => p.state.phase === 'playing', 'the setup clock to run out', 70000);
   assert.deepEqual(b.state.board, lastDraft);
   assert.equal(b.state.boardByClock, true);
   assert.equal(a.state.boardByClock, false);

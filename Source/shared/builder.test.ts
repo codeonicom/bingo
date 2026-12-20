@@ -9,6 +9,7 @@ import {
   JUMBLES_PER_ROUND,
   NO_JUMBLES,
   NO_SUCH_PATTERN,
+  SETUP_GRACE_MS,
   SETUP_SECONDS,
 } from './builder';
 import {
@@ -27,6 +28,8 @@ import { PATTERNS, patternBoard } from './patterns';
 import { type Board, isValidBoard } from './rules';
 
 const NOW = 1_000_000;
+/** When the room acts on a setup clock that began at NOW. */
+const DUE = NOW + SETUP_SECONDS * 1000 + SETUP_GRACE_MS;
 const inOrder: Board = Array.from({ length: 25 }, (_, index) => index + 1);
 
 /** Two players seated in a Build room, both still building. */
@@ -224,13 +227,13 @@ describe('handing in a board', () => {
     expect(game.players[0]!.board).toEqual(draft);
   });
 
-  it('logs a changed board as edited, with the cells that differ, and keeps the pattern it started from', () => {
+  it('logs a changed board as edited, with the cells that differ, and carries no pattern, since it is no longer one', () => {
     const game = building();
     choosePattern(game, 0, 'whirlpool', NOW);
     const edited = swapped(draftBoard(game, 0), 3, 17);
     expect(place(game, 0, edited, NOW + 9)).toBeNull();
     const entry = logged(game, 0).at(-1)!;
-    expect(entry).toMatchObject({ how: 'edited', pattern: 'whirlpool', at: NOW + 9 });
+    expect(entry).toMatchObject({ how: 'edited', pattern: null, at: NOW + 9 });
     expect(entry.board).toEqual(edited);
     expect(game.edits![0]).toBe(2);
   });
@@ -239,17 +242,17 @@ describe('handing in a board', () => {
     const game = building();
     choosePattern(game, 0, 'snake', NOW);
     expect(place(game, 0, inOrder, NOW, undefined, true)).toBeNull();
-    expect(logged(game, 0).at(-1)).toMatchObject({ how: 'placed', pattern: null });
+    expect(logged(game, 0).at(-1)).toMatchObject({ how: 'placed', pattern: 'typewriter' }); // it IS Typewriter
     expect(game.edits![0]).toBe(cellsChanged(patternBoard('snake', 5)!, inOrder));
   });
 
   it('cannot claim a pattern or a deal it was not given: a pattern board it never chose is edited', () => {
     const game = building();
     expect(place(game, 0, patternBoard('typewriter', 5)!, NOW)).toBeNull();
-    expect(logged(game, 0).at(-1)).toMatchObject({ how: 'edited', pattern: null });
+    expect(logged(game, 0).at(-1)).toMatchObject({ how: 'edited', pattern: 'typewriter' }); // labelled by what it is, not as a pattern chosen
     const other = building();
     expect(place(other, 1, patternBoard('countdown', 5)!, NOW, undefined, true)).toBeNull();
-    expect(logged(other, 1).at(-1)).toMatchObject({ how: 'placed', pattern: null });
+    expect(logged(other, 1).at(-1)).toMatchObject({ how: 'placed', pattern: 'countdown' });
   });
 
   it('reuses the entry of a pattern chosen earlier this round, however the board comes back', () => {
@@ -340,9 +343,12 @@ describe('the setup clock', () => {
     expect(turnTimedOut(old, NOW + 10 * 60_000)).toBe(false);
   });
 
-  it('does nothing before it is due', () => {
+  it('does nothing before it is due, and waits out the grace window after the deadline the players see', () => {
     const game = building();
     expect(turnTimedOut(game, NOW + 59_999)).toBe(false);
+    expect(turnTimedOut(game, NOW + 60_000 + SETUP_GRACE_MS - 1)).toBe(false);
+    expect(place(game, 0, draftBoard(game, 0), NOW + 61_500)).toBeNull(); // a board sent in the last second still arrives
+    expect(game.players[0]!.board).not.toBeNull();
     expect(game.phase).toBe('placing');
   });
 
@@ -352,39 +358,39 @@ describe('the setup clock', () => {
     choosePattern(game, 1, 'rainfall', NOW);
     const [first, second] = [draftBoard(game, 0), draftBoard(game, 1)];
     const logLength = game.boardLog!.length;
-    expect(turnTimedOut(game, NOW + 60_000)).toBe(true);
+    expect(turnTimedOut(game, DUE)).toBe(true);
     expect(game.phase).toBe('playing');
     expect(game.players.map((player) => player!.board)).toEqual([first, second]);
     expect(game.boardLog).toHaveLength(logLength);
     expect(game.byClock).toEqual([true, true]);
     expect(game.edits).toEqual([0, 0]);
     expect(game.startedBy).toBeUndefined();
-    expect(game.deadline).toBe(NOW + 60_000 + FIRST_MOVE_SECONDS * 1000);
+    expect(game.deadline).toBe(DUE + FIRST_MOVE_SECONDS * 1000);
     expect(stateFor(game, 0, [true, true], NOW).boardByClock).toBe(true);
     // The first move then runs out: nobody was shown to be absent, so nobody is charged.
     turnTimedOut(game, game.deadline!);
     expect(game.result).toEqual({ winner: null, reason: 'abandoned', by: null });
   });
 
-  it('plays only the draft of the seat that had not handed in, and counts the other as there at the start', () => {
+  it('plays only the draft of the seat that had not handed in, and still charges nobody', () => {
     const game = building();
     const mine = draftBoard(game, 1);
     place(game, 0, swapped(draftBoard(game, 0), 0, 1), NOW + 5_000);
-    turnTimedOut(game, NOW + 60_000);
+    turnTimedOut(game, DUE);
     expect(game.byClock).toEqual([false, true]);
     expect(game.players[1]!.board).toEqual(mine);
-    expect(game.startedBy).toBe(0);
+    expect(game.startedBy).toBeUndefined();
     expect(game.edits).toEqual([2, 0]);
-    // Seat 0 gave the first move, so it is theirs to make; if they never do, they are the one charged.
-    const first = game.turn;
-    expect(first).toBe(0);
+    // Seat 0 placed at once and then left; the first move is theirs and never comes. The clock began the round, so
+    // nobody is charged.
+    expect(game.turn).toBe(0);
     turnTimedOut(game, game.deadline!);
-    expect(game.result).toEqual({ winner: null, reason: 'abandoned', by: 0 });
+    expect(game.result).toEqual({ winner: null, reason: 'abandoned', by: null });
   });
 
   it('starts a game that can be played on', () => {
     const game = building();
-    turnTimedOut(game, NOW + 60_000);
+    turnTimedOut(game, DUE);
     expect(call(game, game.turn, 7, NOW + 61_000)).toBeNull();
     expect(game.called).toEqual([7]);
   });
@@ -394,7 +400,7 @@ describe('a rematch in a Build room', () => {
   it('deals new drafts, forgets the jumbles, and starts the setup clock again', () => {
     const game = building();
     jumble(game, 0, NOW);
-    turnTimedOut(game, NOW + 60_000);
+    turnTimedOut(game, DUE);
     game.phase = 'finished';
     game.result = { winner: 0, reason: 'win' };
     game.boardLog = [];

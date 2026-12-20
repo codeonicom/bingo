@@ -5,11 +5,16 @@
 // about the network, the clock or the database.
 import { type BoardHow, findLogged, logBoard, ROOM_BOARD_CAP } from './board-log';
 import type { Game, Seat } from './game';
-import { patternBoard } from './patterns';
+import { patternBoard, patternOf } from './patterns';
 import { type Board, isValidBoard, type Random, randomBoard } from './rules';
 
 /** How long a Build room gives both players to use their board, once both are seated. */
 export const SETUP_SECONDS = 60;
+/**
+ * The room acts on the setup clock this long after the deadline the players are shown, so a board sent in the last
+ * second on a slow connection still arrives in time.
+ */
+export const SETUP_GRACE_MS = 2000;
 /** The most times one seat can jumble in a round. */
 export const JUMBLES_PER_ROUND = 20;
 
@@ -117,9 +122,10 @@ export function choosePattern(game: Game, seat: Seat, id: unknown, now: number):
 
 /**
  * A seat hands in its board. The label is the server's: a board the seat was given, or one it was given earlier this
- * round, keeps the label it was logged with; any other board is `edited` from the draft (keeping the draft's
- * pattern), or `placed` when the browser says it started from an empty board or the seat had no draft. A browser can
- * only make a label less special, never claim a deal or a pattern it did not get. Returns an error message, or null.
+ * round, keeps the label it was logged with; any other board is `edited` from the draft, or `placed` when the browser
+ * says it started from an empty board or the seat had no draft. A browser can only make a label less special, never
+ * claim a deal or a pattern it did not get. The pattern carried is the one the board IS (`patternOf`), never the one it
+ * started from, so the public index's pattern counts mean what they say. Returns an error message, or null.
  */
 export function takeBoard(
   game: Game,
@@ -133,14 +139,7 @@ export function takeBoard(
   const draft = draftOf(game, seat);
   if (!findLogged(game, seat, board)) {
     const edited = draft && !fromEmpty;
-    logBoard(
-      game,
-      seat,
-      board,
-      edited ? 'edited' : 'placed',
-      edited && draft.how === 'pattern' ? draft.pattern : null,
-      now
-    );
+    logBoard(game, seat, board, edited ? 'edited' : 'placed', patternOf(board), now);
   }
   game.players[seat]!.board = board;
   (game.edits ??= [null, null])[seat] = draft ? cellsChanged(draft.board, board) : null;
@@ -159,12 +158,11 @@ export function setupDeadline(game: Game, now: number): number | null {
 }
 
 /**
- * The setup clock ran out: each seat that has not handed in a board plays the one it has on screen, which is already
- * logged. Returns the seat that did hand in a board when exactly one did (it was there when the round began), else
- * null; the caller then starts the round.
+ * The setup clock ran out: each seat that has not handed in a board plays its draft, which is already logged. The
+ * caller then starts the round with nobody as `startedBy`: the clock began it, so nothing that follows (a first move
+ * that never comes) is charged to anyone.
  */
-export function playDrafts(game: Game, now: number, random?: Random): Seat | null {
-  const placed = ([0, 1] as const).filter((seat) => game.players[seat]?.board);
+export function playDrafts(game: Game, now: number, random?: Random): void {
   for (const seat of [0, 1] as const) {
     const player = game.players[seat];
     if (!player || player.board) continue;
@@ -174,5 +172,4 @@ export function playDrafts(game: Game, now: number, random?: Random): Seat | nul
     takeBoard(game, seat, board, false, now); // equal to the draft, so its entry is reused and nothing is logged
     (game.byClock ??= [false, false])[seat] = true;
   }
-  return placed.length === 1 ? placed[0] : null;
 }

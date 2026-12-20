@@ -2,7 +2,7 @@
 // clock running out, the refusals a player is shown, the limits, and a room saved before the builder.
 import { env, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { JUMBLES_PER_ROUND } from '../shared/builder';
+import { JUMBLES_PER_ROUND, SETUP_GRACE_MS } from '../shared/builder';
 import { join, newGame, type Seat } from '../shared/game';
 import type { RoomState } from '../shared/messages';
 import { patternBoard } from '../shared/patterns';
@@ -114,7 +114,7 @@ describe('a Build room', () => {
       [
         ['dealt', null, 0], // Ann's first board
         ['dealt', null, 0], // Bob's first board
-        ['edited', 'whirlpool', 1], // Ann's board: the pattern with two cells swapped, which she played
+        ['edited', null, 1], // Ann's board: the pattern with two cells swapped, which she played; it is no longer a pattern
         ['jumbled', null, 0],
         ['jumbled', null, 1], // Bob's second jumble, which he played as it was
         ['pattern', 'whirlpool', 0],
@@ -123,10 +123,10 @@ describe('a Build room', () => {
         .sort()
     );
     expect(await count('SELECT COUNT(*) AS n FROM board_flushes')).toBe(1);
-    // the pattern's own board and the edit that started from it both carry its id
+    // only the board that IS Whirlpool counts under it, not the edit that started from it
     expect(
       await count("SELECT value AS n FROM board_counts WHERE name = 'pattern:whirlpool'")
-    ).toBe(2);
+    ).toBe(1);
   });
 
   it("shows the draft again when a player comes back, and never the other player's", async () => {
@@ -256,7 +256,8 @@ describe('the setup clock in a real room', () => {
       await tell(room, sockets[1], { type: 'pattern', id: 'gallop' });
       const saved = await savedOf(room);
       const drafts = saved.game.drafts!.map((draft) => draft!.board);
-      (await (room as unknown as { load(): Promise<Saved> }).load()).game.deadline = Date.now() - 1;
+      (await (room as unknown as { load(): Promise<Saved> }).load()).game.deadline =
+        Date.now() - SETUP_GRACE_MS - 1;
       await room.alarm();
       const after = await savedOf(room);
       expect(after.game.phase).toBe('playing');
@@ -283,10 +284,100 @@ describe('the setup clock in a real room', () => {
       const deadline = (await savedOf(room)).game.deadline;
       await tell(room, sockets[1], { type: 'jumble' });
       expect((await savedOf(room)).game.deadline).toBe(deadline);
-      (await (room as unknown as { load(): Promise<Saved> }).load()).game.deadline = Date.now() - 1;
+      (await (room as unknown as { load(): Promise<Saved> }).load()).game.deadline =
+        Date.now() - SETUP_GRACE_MS - 1;
       await room.alarm();
       expect(lastState(heard[0])).toMatchObject({ phase: 'playing', boardByClock: false });
       expect(lastState(heard[1])).toMatchObject({ phase: 'playing', boardByClock: true });
+    });
+  });
+});
+
+describe('the setup clock, its grace window and late boards', () => {
+  const expire = async (room: Room, by: number) => {
+    (await (room as unknown as { load(): Promise<Saved> }).load()).game.deadline = Date.now() - by;
+    await room.alarm();
+  };
+
+  it('does not act inside the grace window, and still takes a board sent then, from a client that sends no `from`', async () => {
+    const stub = await newRoom(1, 'manual');
+    await runInDurableObject(stub, async (room: Room) => {
+      const { heard, sockets } = players();
+      await seat(room, sockets);
+      await expire(room, 1000); // past the deadline the players see, inside the grace window
+      expect((await savedOf(room)).game.phase).toBe('placing');
+      const board = lastState(heard[0]).draft!.board;
+      await tell(room, sockets[0], { type: 'place', board: swap(board, 0, 1) });
+      expect(lastState(heard[0]).board).toEqual(swap(board, 0, 1));
+      expect((await savedOf(room)).game.boardLog!.at(-1)).toMatchObject({ how: 'edited' });
+    });
+  });
+
+  it('refuses a board that arrives after the clock has acted, and changes nothing', async () => {
+    const stub = await newRoom(1, 'manual');
+    await runInDurableObject(stub, async (room: Room) => {
+      const { heard, sockets } = players();
+      await seat(room, sockets);
+      const draft = lastState(heard[0]).draft!.board;
+      await expire(room, SETUP_GRACE_MS + 1);
+      expect((await savedOf(room)).game.phase).toBe('playing');
+      await tell(room, sockets[0], { type: 'place', board: swap(draft, 0, 1) });
+      expect(lastError(heard[0])).toBe('The game has already started.');
+      expect((await savedOf(room)).game.players[0]!.board).toEqual(draft);
+    });
+  });
+
+  it('charges nobody when the first move runs out after the clock started the game, even for the player who placed at once', async () => {
+    const stub = await newRoom(1, 'manual');
+    await runInDurableObject(stub, async (room: Room) => {
+      const { heard, sockets } = players();
+      await seat(room, sockets);
+      await tell(room, sockets[0], { type: 'place', board: lastState(heard[0]).draft!.board });
+      await expire(room, SETUP_GRACE_MS + 1); // seat 1 never placed: the clock plays its draft
+      const started = (await savedOf(room)).game;
+      expect([started.phase, started.turn, started.startedBy]).toEqual(['playing', 0, undefined]);
+      await expire(room, 1); // seat 0 is to move first, and has left
+      const ended = (await savedOf(room)).game;
+      expect(ended.result).toEqual({ winner: null, reason: 'abandoned', by: null });
+    });
+    expect(await count('SELECT COUNT(*) AS n FROM abandons')).toBe(0);
+  });
+
+  it('tells the other player nothing when a player jumbles or picks a pattern', async () => {
+    const stub = await newRoom(1, 'manual');
+    await runInDurableObject(stub, async (room: Room) => {
+      const { heard, sockets } = players();
+      await seat(room, sockets);
+      const [mine, theirs] = [heard[0].length, heard[1].length];
+      await tell(room, sockets[0], { type: 'jumble' });
+      await tell(room, sockets[0], { type: 'pattern', id: 'snake' });
+      expect(heard[0].length).toBe(mine + 2); // the sender is answered each time
+      expect(heard[1].length).toBe(theirs); // the other player hears nothing
+      await tell(room, sockets[0], { type: 'place', board: lastState(heard[0]).draft!.board });
+      expect(lastState(heard[1]).players[0]).toMatchObject({ placed: true }); // but does learn when a board is used
+    });
+  });
+
+  it('cannot be pushed past the jumble cap by requests that overlap while the limit is being asked', async () => {
+    const stub = await newRoom(1, 'manual');
+    await runInDurableObject(stub, async (room: Room) => {
+      const slow = {
+        limit: async () => (await new Promise((done) => setTimeout(done, 5)), { success: true }),
+      };
+      (room as unknown as { env: unknown }).env = { ...env, ACTION_LIMITER: slow };
+      const { heard, sockets } = players('203.0.113.8');
+      await seat(room, sockets);
+      await Promise.all(
+        Array.from({ length: JUMBLES_PER_ROUND + 6 }, () =>
+          tell(room, sockets[0], { type: 'jumble' })
+        )
+      );
+      const game = (await savedOf(room)).game;
+      expect(game.jumbles![0]).toBe(JUMBLES_PER_ROUND);
+      expect(game.boardLog!.filter((entry) => entry.seat === 0)).toHaveLength(
+        1 + JUMBLES_PER_ROUND
+      );
+      expect(heard[0].filter((each) => each.type === 'error')).toHaveLength(6);
     });
   });
 });
