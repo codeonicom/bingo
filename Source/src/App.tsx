@@ -50,35 +50,43 @@ export function App() {
     >
       <ChalkDust />
       <header className="top">
-        <a
-          className="logo"
-          href="/"
-          onClick={(event) => {
-            event.preventDefault();
-            open(null);
-          }}
-        >
-          <svg viewBox="0 0 32 32" aria-hidden="true">
-            <rect
-              x="1.5"
-              y="1.5"
-              width="29"
-              height="29"
-              rx="6"
-              fill="var(--card)"
-              stroke="var(--ink)"
-              strokeWidth="2"
-            />
-            <path
-              d="M8 8l6 6M14 8l-6 6M18 18l6 6M24 18l-6 6"
-              stroke="var(--mine)"
-              strokeWidth="3"
-            />
-            <circle cx="21" cy="11" r="3.6" stroke="var(--theirs)" strokeWidth="3" />
-            <circle cx="11" cy="21" r="3.6" stroke="var(--theirs)" strokeWidth="3" />
-          </svg>
-          Bingo
-        </a>
+        <nav className="trail" aria-label="Where you are">
+          <a className="up" href={PLAYGROUND_ADDRESS}>
+            Playground
+          </a>
+          <span className="slash" aria-hidden="true">
+            /
+          </span>
+          <a
+            className="logo"
+            href="/"
+            onClick={(event) => {
+              event.preventDefault();
+              open(null);
+            }}
+          >
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <rect
+                x="1.5"
+                y="1.5"
+                width="29"
+                height="29"
+                rx="6"
+                fill="var(--card)"
+                stroke="var(--ink)"
+                strokeWidth="2"
+              />
+              <path
+                d="M8 8l6 6M14 8l-6 6M18 18l6 6M24 18l-6 6"
+                stroke="var(--mine)"
+                strokeWidth="3"
+              />
+              <circle cx="21" cy="11" r="3.6" stroke="var(--theirs)" strokeWidth="3" />
+              <circle cx="11" cy="21" r="3.6" stroke="var(--theirs)" strokeWidth="3" />
+            </svg>
+            Bingo
+          </a>
+        </nav>
         <div className="tools">
           <WhoAmI />
           <ThemePicker />

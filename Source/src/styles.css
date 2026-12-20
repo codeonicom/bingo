@@ -86,6 +86,24 @@ main {
   justify-content: space-between;
   gap: 8px 12px;
 }
+/* Where you are: the playground this game is part of, then the game. The playground is the quieter of the two. */
+.trail {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.trail .up,
+.trail .slash {
+  font-size: 0.9rem;
+  color: var(--soft);
+}
+.trail .up {
+  text-decoration: none;
+}
+.trail .up:hover {
+  text-decoration: underline;
+}
 .logo {
   flex: none;
   display: flex;
