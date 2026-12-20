@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { finishEstimate, RANDOM_FACTOR } from './estimate';
+import { birthdayDeals, finishEstimate, RANDOM_FACTOR } from './estimate';
 import { inWords } from './figures';
 import { boardCount } from './rank';
 
@@ -59,5 +59,17 @@ describe('the finish estimate', () => {
     // One board in a day: every digit of the answer comes from whole numbers.
     const one = estimate(1n, 1)!;
     expect(one.noRepeats.years).toMatchObject({ digits: '425', exp: 22 });
+  });
+});
+
+describe('the birthday problem', () => {
+  it('needs about 4.64 trillion random boards for an even chance of a repeat among all the boards', () => {
+    expect(inWords(birthdayDeals(ALL)!)).toBe('4.64 trillion');
+  });
+  it('works out 1.1774 times the square root, to three digits: 10,000 boards need about 118', () => {
+    expect(birthdayDeals(10_000n)).toMatchObject({ digits: '118', exp: 2 });
+  });
+  it('gives nothing for no boards', () => {
+    expect(birthdayDeals(0n)).toBeNull();
   });
 });

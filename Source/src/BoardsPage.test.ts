@@ -98,11 +98,13 @@ describe('an empty index', () => {
 
 describe('an index with boards', () => {
   const text = read(view({ reply: withData(), now: FIRST + 1.5 * DAY }));
-  it('shows the server figures, never the computer ones', () => {
+  it('shows the server figures, and the computer ones only in a section of their own', () => {
     expect(text).toContain('Boards dealt by this server1,500');
     expect(text).toContain('Different boards1,000');
     expect(text).toContain('Different shapes990');
-    expect(text).not.toContain('777');
+    const [server, computer] = text.split('From games against the computer');
+    expect(server).not.toContain('777');
+    expect(computer).toContain('Boards reported777');
   });
   it('writes the share with every zero, marked as about, and the bar to scale', () => {
     expect(text).toContain('Done, about0.00000000000000000000645 %');
@@ -141,6 +143,100 @@ describe('an index with boards', () => {
     // The last group has nothing after it that could break, so a full stop never ends up alone on a line.
     expect(html).toContain('<span class="grp">000</span></span>');
     expect(html).not.toContain('<span class="grp">000</span><wbr/></span>');
+  });
+});
+
+describe('repeats', () => {
+  const withRepeats = (): BoardsReply => {
+    const reply = withData();
+    reply.server.how = { dealt: 900, jumbled: 400, pattern: 150, edited: 40, placed: 10 };
+    return reply;
+  };
+  const text = read(view({ reply: withRepeats(), now: FIRST + 1.5 * DAY }));
+  it('counts the boards that came up again, and the turned or mirrored copies, from the totals', () => {
+    expect(text).toContain('Repeats');
+    expect(text).toContain('Times a board came up again500');
+    expect(text).toContain('Turned or mirrored copies10');
+  });
+  it('says dryly that chance does not repeat and what it would take, with the server\u2019s own count', () => {
+    expect(text).toContain(
+      'Nobody should see a board twice by chance. An even chance of one repeat takes about 4.64 trillion random boards, and this server has dealt 1,300 by chance.'
+    );
+    expect(text).toContain(
+      'Every repeat here was somebody\u2019s choice: a pattern, or a board built by hand.'
+    );
+  });
+  it('says so when there is none, and is not there before the first board', () => {
+    const none = withData();
+    none.server = { ...none.server, seen: 4, distinct: 4, shapes: 4 };
+    expect(read(view({ reply: none }))).toContain('So far, none have.');
+    expect(read(view())).not.toContain('Repeats');
+  });
+});
+
+describe('the named patterns', () => {
+  const reply = withData();
+  reply.server.patterns = { snake: 40, typewriter: 7, countdown: 7, rainfall: 2 };
+  const html = view({ reply });
+  const text = read(html);
+  it('lists all nine, the most used first and equal ones in the order the builder shows them', () => {
+    const order = [
+      ...text.matchAll(
+        /(Typewriter|Countdown|Snake|Rainfall|Whirlpool|Big Bang|Staircase|Abracadabra|Gallop)(\d+)/g
+      ),
+    ].map((found) => found[1] + ' ' + found[2]);
+    expect(order).toEqual([
+      'Snake 40',
+      'Typewriter 7',
+      'Countdown 7',
+      'Rainfall 2',
+      'Whirlpool 0',
+      'Big Bang 0',
+      'Staircase 0',
+      'Abracadabra 0',
+      'Gallop 0',
+    ]);
+  });
+  it('says how many of the boards dealt were one, and that three are one shape', () => {
+    expect(text).toContain('Nine boards have names. 56 of the 1,500 dealt were one of them.');
+    expect(text).toContain('Typewriter, Countdown and Rainfall are one shape');
+  });
+  it('is a table a screen reader can read, with its columns and rows named', () => {
+    expect(html).toContain('<table class="patterns">');
+    expect(html).toContain('<th scope="col">Boards</th>');
+    expect(html).toContain('<th scope="row">Snake</th>');
+  });
+  it('is left out before the first board', () => {
+    expect(read(view())).not.toContain('Named patterns');
+  });
+});
+
+describe('the games against the computer', () => {
+  it('are shown apart, with what is and is not counted, and never in the server figures', () => {
+    const reply = withData();
+    reply.browser = {
+      ...reply.browser,
+      seen: 30,
+      distinct: 28,
+      shapes: 27,
+      patterns: { snake: 3, gallop: 1 },
+    };
+    const text = read(view({ reply }));
+    expect(text).toContain('From games against the computer');
+    expect(text).toContain('counted apart and never added to the figures above');
+    expect(text).toContain('limited to 60 an hour');
+    expect(text).toContain('Boards reported30');
+    expect(text).toContain('Different boards28');
+    expect(text).toContain('Different shapes27');
+    expect(text).toContain('Times a board came up again2');
+    expect(text).toContain('Boards that were a named pattern4');
+    // The server's own figures are the same as without any computer boards.
+    expect(text).toContain('Boards dealt by this server1,500');
+    expect(text).toContain('Times a board came up again500');
+  });
+  it('say none yet on an empty index, which is the only place it says so', () => {
+    expect(read(view())).toContain('None yet.');
+    expect(read(view({ reply: withData() }))).toContain('Boards reported777');
   });
 });
 
