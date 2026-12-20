@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import wrangler from '../../wrangler.jsonc?raw';
-import { screenFor } from './screens';
+import { addressOf, screenFor } from './screens';
 
 it('reads every screen from the address', () => {
   expect(screenFor('/')).toEqual({ kind: 'home' });
@@ -13,6 +13,21 @@ it('reads every screen from the address', () => {
   expect(screenFor('/u/ab')).toEqual({ kind: 'home' });
   expect(screenFor('/u/' + 'a'.repeat(21))).toEqual({ kind: 'home' });
   expect(screenFor('/nowhere')).toEqual({ kind: 'home' });
+});
+
+it('reads the board index and one board of it from the address', () => {
+  expect(screenFor('/boards')).toEqual({ kind: 'boards', rank: null });
+  expect(screenFor('/boards/')).toEqual({ kind: 'boards', rank: null });
+  expect(screenFor('/boards/0')).toEqual({ kind: 'boards', rank: '0' });
+  expect(screenFor('/boards/0042/')).toEqual({ kind: 'boards', rank: '0042' });
+  expect(screenFor('/boards/15%2C511')).toEqual({ kind: 'boards', rank: '15,511' });
+  // A number that does not read is still the boards page, which says why.
+  expect(screenFor('/boards/abc')).toEqual({ kind: 'boards', rank: 'abc' });
+  expect(screenFor('/boards/%E0%A4%A')).toEqual({ kind: 'boards', rank: '%E0%A4%A' });
+  expect(screenFor('/boards/1/2')).toEqual({ kind: 'home' });
+  expect(screenFor('/boardsx')).toEqual({ kind: 'home' });
+  expect(addressOf({ kind: 'boards', rank: null })).toBe('/boards');
+  expect(addressOf({ kind: 'boards', rank: '15,511' })).toBe('/boards/15%2C511');
 });
 
 it('never mistakes a room code for a page, or a page for a room code', () => {

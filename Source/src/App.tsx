@@ -5,9 +5,12 @@
 //   /solo        a game against the computer
 //   /me          the player's own stats and games
 //   /u/HANDLE    a player's public profile
+//   /boards      the board index, and /boards/NUMBER one board of it
 import { useEffect, useState } from 'react';
 import { CODEONI_ADDRESS, PLAYGROUND_ADDRESS, PROJECT_ADDRESS } from '../shared/site';
+import { BoardsPage } from './BoardsPage';
 import { Home } from './Home';
+import { Link } from './Link';
 import { MyGames } from './MyGames';
 import { PlayerPage } from './PlayerPage';
 import { RoomScreen, SoloScreen } from './RoomScreen';
@@ -45,7 +48,9 @@ export function App() {
           ? ' wide'
           : screen.kind === 'room' || screen.kind === 'solo'
             ? ' playing'
-            : '')
+            : screen.kind === 'boards'
+              ? ' reading'
+              : '')
       }
     >
       <ChalkDust />
@@ -109,6 +114,8 @@ export function App() {
           <MyGames />
         ) : screen.kind === 'player' ? (
           <PlayerPage key={screen.handle} handle={screen.handle} />
+        ) : screen.kind === 'boards' ? (
+          <BoardsPage rank={screen.rank} />
         ) : (
           <Home onOpen={open} />
         )}
@@ -118,6 +125,7 @@ export function App() {
           <a href={CODEONI_ADDRESS}>by CodeOni</a>
           <a href={PLAYGROUND_ADDRESS}>Playground</a>
           <a href={PROJECT_ADDRESS}>About Bingo</a>
+          <Link href="/boards">Board index</Link>
         </nav>
       </footer>
     </div>

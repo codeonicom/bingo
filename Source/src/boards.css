@@ -1,0 +1,201 @@
+/* THE BOARD INDEX (/boards). The site's own look, drawn from its variables in both colour schemes: a calm page with a
+   few very large numbers. The numbers are written in groups of three that wrap between groups (Digits.tsx), so a number
+   of 26 digits folds onto a few lines at 360px instead of running off the screen. The share of all boards is written out
+   with every zero, the zeros in the quiet colour and the digits that matter in ink. Text uses only the pairs the contrast
+   test holds (ink and soft on the page and the cards, mine-text for what needs notice). */
+.page.reading {
+  max-width: 760px;
+}
+.boards-page a {
+  color: var(--ink);
+}
+.boards-page .digits {
+  font-variant-numeric: tabular-nums;
+}
+.boards-page .grp {
+  white-space: nowrap;
+}
+
+.hero {
+  gap: 10px;
+  padding: 24px 20px;
+}
+.hero .of {
+  color: var(--soft);
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+.hero .big {
+  display: block;
+  color: var(--ink);
+  font: var(--weight) clamp(2.4rem, 12vw, 4rem) / 1.05 var(--display);
+  letter-spacing: -0.02em;
+}
+.hero .big.total {
+  margin: 2px 0;
+  color: var(--soft);
+  font-size: clamp(1.25rem, 5.6vw, 1.9rem);
+  letter-spacing: 0;
+}
+.meter {
+  height: 14px;
+  margin-top: 6px;
+  border: 1.5px solid var(--soft);
+  border-radius: 999px;
+  background: var(--well);
+  overflow: hidden;
+}
+.meter .fill {
+  display: block;
+  height: 100%;
+  background: var(--mine);
+}
+.share {
+  color: var(--soft);
+  font:
+    500 clamp(0.88rem, 4.2vw, 1.5rem) / 1.3 'JetBrains Mono',
+    ui-monospace,
+    'Cascadia Code',
+    Consolas,
+    monospace;
+}
+.share .about {
+  display: block;
+  font:
+    400 0.95rem / 1.4 'Instrument Sans',
+    system-ui,
+    sans-serif;
+}
+.share .figure {
+  overflow-wrap: anywhere;
+}
+.share .zeros {
+  font-weight: 400;
+}
+.share .sig {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.counts {
+  margin: 0;
+  display: grid;
+  gap: 16px;
+}
+.counts dt {
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+.counts dd {
+  margin: 0;
+  font-size: clamp(1.15rem, 4.8vw, 1.5rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.counts dd.hint {
+  color: var(--soft);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.line {
+  height: 88px;
+  display: grid;
+  grid-template-columns: repeat(100, minmax(0, 1fr));
+  align-items: end;
+  gap: 1px;
+  border-bottom: 2px solid var(--ink);
+}
+.line span {
+  height: 2px;
+  background: var(--edge);
+}
+.line span.on {
+  background: var(--mine-text);
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: -6px 0 0;
+  color: var(--soft);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.axis span:last-child {
+  max-width: 60%;
+  text-align: right;
+}
+
+.lookup-form {
+  display: grid;
+  gap: 10px;
+}
+.lookup-form label {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.lookup-form .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.lookup-form .code {
+  min-width: 0;
+  flex: 1 1 11rem;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+}
+.lookup-form .links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 18px;
+  margin: 0;
+  font-size: 0.92rem;
+}
+.lookup-form .links a,
+.lookup-form .links .link-button {
+  padding: 4px 0;
+  color: var(--ink);
+}
+.found {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  animation: appear 0.25s ease-out;
+}
+.specimen {
+  width: 100%;
+  max-width: 300px;
+  margin: 0;
+}
+.facts {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.facts h3 {
+  margin: 0;
+  font: var(--weight) clamp(1.3rem, 6vw, 1.8rem) / 1.2 var(--display);
+  overflow-wrap: anywhere;
+}
+.facts p {
+  margin: 0;
+}
+.first .specimen {
+  max-width: 260px;
+}
+@media (min-width: 640px) {
+  .found {
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .found {
+    animation: none;
+  }
+}
