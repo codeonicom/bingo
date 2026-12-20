@@ -291,7 +291,7 @@ export interface BoardLogEntry {
   round: number;
   board: Board;
   how: BoardHow;
-  pattern: string | null; // set for 'pattern', and for 'edited' when the base was a pattern
+  pattern: string | null; // the pattern id when this board IS a named pattern (how 'pattern', or any board equal to one), else null
   at: number;
   played: boolean;        // set when the round ends counted: this was the seat's board in a counted game
 }
@@ -494,7 +494,7 @@ The builder replaces `PlaceBoard.tsx`. The player always holds a complete board,
 | **Start empty**: clear and place 1, 2, 3 by tapping, then "fill the rest at random" if wanted (today's tool) | browser only | `placed` |
 | **Use this board** | sends `place` | |
 
-In a room the server decides the label, not the browser. It keeps each seat's last board it gave (`draft`). When `place` arrives: equal to the draft, the draft's entry is reused (it is already logged); equal to another board logged for that seat this round, that entry is reused; otherwise it is logged as `edited`, with `edited` = the number of cells that differ from the draft and the base's pattern kept, or as `placed` if the browser says it started empty. The browser can only make a label less special, never claim a deal or a pattern it did not get. Every board still passes `isValidBoard` (`game.ts:314`).
+In a room the server decides the label, not the browser. It keeps each seat's last board it gave (`draft`). When `place` arrives: equal to the draft, the draft's entry is reused (it is already logged); equal to another board logged for that seat this round, that entry is reused; otherwise it is logged as `edited`, with `edited` = the number of cells that differ from the draft, carrying the pattern id only when the board now IS a named pattern (never the pattern it started from, so the public pattern counts mean what they say), or as `placed` if the browser says it started empty. The browser can only make a label less special, never claim a deal or a pattern it did not get. Every board still passes `isValidBoard` (`game.ts:314`).
 
 #### States and messages
 
@@ -515,7 +515,7 @@ Rules, in `game.ts` (pure, tested like the rest):
 - `join` in a Build room deals the seat a draft and logs it. `rematch` does the same for both seats.
 - `jumble(game, seat, now, random)`: only in `waiting` or `placing`, only while the seat has no board, and within the caps below. It replaces the draft and logs it.
 - `pattern(game, seat, id, now)`: same conditions, an id for which `patternBoard(id, n)` is not null. A pattern already logged for the seat this round is reused, not logged again.
-- **A setup clock.** Once both seats are taken, a Build room gives 60 seconds *(lead's proposal)* to press "Use this board", using the existing deadline and alarm. When it runs out, a seat that has not placed plays its current draft, reusing its log entry, and the game starts; nobody is charged an abandon. With no turn limit (`turnSeconds` 0) there is no setup clock, as there is no turn clock. This also ends today's unlimited wait in a manual room. `turnTimedOut` gains this case; the 15-second first-move clock starts when play starts, as today.
+- **A setup clock.** Once both seats are taken, a Build room gives 60 seconds *(lead's proposal)* to press "Use this board", using the existing deadline and alarm. When it runs out, a seat that has not placed plays its current draft, reusing its log entry, and the game starts; nobody is charged an abandon, including for a first move that then never comes (`startedBy` is left unset). The room acts 2 seconds after the deadline the players see, so a board sent in the last second still arrives. With no turn limit (`turnSeconds` 0) there is no setup clock, as there is no turn clock. This also ends today's unlimited wait in a manual room. `turnTimedOut` gains this case; the 15-second first-move clock starts when play starts, as today.
 - The draft is part of the saved game, so a reconnect or refresh shows it. Swaps not yet sent are kept in the browser's session storage for that room.
 - A room saved before this merge, waiting in `placing` with a seat that has no draft, shows that seat the builder in "start empty" mode, and has no setup clock (its deadline is null). Nothing breaks.
 
