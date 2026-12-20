@@ -466,16 +466,23 @@ export function turnTimedOut(game: Game, now: number, random?: Random): boolean 
   return true;
 }
 
-/**
- * A player asks to play again. When both have asked, a new round starts with
- * the same settings and the first turn goes to the other player.
- */
-export function rematch(game: Game, seat: Seat, now: number, random?: Random): string | null {
+/** Why a rematch cannot be asked for now, or null. Changes nothing, so a caller can ask before spending a limit. */
+export function rematchRefusal(game: Game): string | null {
   if (game.phase !== 'finished') return 'The game is not over yet.';
   // Every round logs at least its two boards, so a room that has logged its cap has no round left to play.
   // A game against the computer is in the browser and logs nothing that is kept, so it has no cap.
   if (!game.solo && (game.boardsLogged ?? 0) + 2 > ROOM_BOARD_CAP)
     return 'This game has dealt all its boards. Start a new game.';
+  return null;
+}
+
+/**
+ * A player asks to play again. When both have asked, a new round starts with
+ * the same settings and the first turn goes to the other player.
+ */
+export function rematch(game: Game, seat: Seat, now: number, random?: Random): string | null {
+  const refused = rematchRefusal(game);
+  if (refused) return refused;
   game.players[seat]!.wantsRematch = true;
   if (!game.players.every((player) => player?.wantsRematch)) return null;
 

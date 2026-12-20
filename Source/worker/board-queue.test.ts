@@ -3,7 +3,7 @@ import { logBoard } from '../shared/board-log';
 import { join, newGame } from '../shared/game';
 import { randomBoard } from '../shared/rules';
 import { type BoardBatch, BATCH_SIZE, batchesOf } from './board-batch';
-import { writeWaitingBoards } from './board-flush';
+import { BATCHES_PER_FLUSH, writeWaitingBoards } from './board-flush';
 import {
   BOARD_DROP_AFTER_MS,
   BOARD_ENTRIES_BEHIND,
@@ -90,6 +90,17 @@ describe('settling a round into the room', () => {
 });
 
 describe('the retry state of board batches', () => {
+  it('waits for the round to end while a game is being played, and wakes at the idle day, not at the retry', () => {
+    const s = saved();
+    queueBatches(s, [batch('a')]);
+    s.game.phase = 'playing';
+    s.game.deadline = 500;
+    expect(nextAlarmAt(s)).toBe(500); // the turn comes first
+    s.game.deadline = null;
+    expect(nextAlarmAt(s)).toBe(DAY); // not the retry, which would wake the room again and again
+    s.game.phase = 'finished';
+    expect(nextAlarmAt(s)).toBe(RETRY_FIRST_MS);
+  });
   it('is separate from the one of the records', () => {
     const s = saved();
     queueRecord(s, { id: 'r' } as GameRecord);
@@ -169,7 +180,7 @@ describe('writing board batches that fail', () => {
     expect(bound[0]!.slice(0, 5)).toEqual([
       'a',
       1,
-      50,
+      0,
       MAX_BOARD_TRIES,
       'not written after 12 tries',
     ]);
@@ -177,6 +188,24 @@ describe('writing board batches that fail', () => {
     // The next batch is tried as usual, and here fails on its own.
     expect(s.boardBatches!.map((each) => each.id)).toEqual(['b']);
     expect(s.boardRetries).toBe(1);
+  });
+  it('writes at most ten batches in one flush, oldest first, and leaves the rest for the next', async () => {
+    const s = saved();
+    queueBatches(
+      s,
+      Array.from({ length: BATCHES_PER_FLUSH + 5 }, (_, i) => batch('b' + i))
+    );
+    const written: string[] = [];
+    const db = {
+      prepare: () => ({ bind: () => ({}) }),
+      batch: async () => void written.push('x'),
+    } as unknown as D1Database;
+    // The database takes every batch; the batch id is the first thing each statement binds, so count calls instead.
+    await writeWaitingBoards(db, s, 1);
+    expect(written).toHaveLength(BATCHES_PER_FLUSH);
+    expect(s.boardBatches!.map((each) => each.id)).toEqual(['b10', 'b11', 'b12', 'b13', 'b14']);
+    await writeWaitingBoards(db, s, 2);
+    expect(s.boardBatches).toEqual([]);
   });
   it('drops a batch a week old whose dead write keeps failing, with one line in the logs', async () => {
     const s = saved();

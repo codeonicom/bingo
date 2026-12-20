@@ -25,6 +25,7 @@ import {
   pause,
   place,
   rematch,
+  rematchRefusal,
   resume,
   type Seat,
   type Settings,
@@ -45,7 +46,7 @@ import { COUNTS_ADDRESS, LIVE_ADDRESS } from '../shared/site';
 import type { Env } from './index';
 import { settleBoards } from './board-queue';
 import { withTimeout, writeWaitingBoards } from './board-flush';
-import { FIRST_EPOCH } from './epoch';
+import { epochOf } from './epoch';
 import { refuseRematch } from './rematch-guard';
 import { writeRecord } from './records-db';
 import {
@@ -97,12 +98,13 @@ export class Room extends DurableObject<Env> {
 
   /**
    * Writes the waiting records when it is time to: not while the room is waiting out a retry delay,
-   * so one wake never tries a database that has just failed a second time.
+   * so one wake never tries a database that has just failed a second time. Board batches go too, unless `boards` is
+   * false: the alarm leaves them while a game is being played, so a turn is never held up by them.
    */
-  private async flushIfDue(saved: Saved): Promise<void> {
+  private async flushIfDue(saved: Saved, withBoards = true): Promise<void> {
     const now = Date.now();
     const records = !!saved.pending?.length && now >= (saved.retryAt ?? 0);
-    const boards = !!saved.boardBatches?.length && now >= (saved.boardRetryAt ?? 0);
+    const boards = withBoards && !!saved.boardBatches?.length && now >= (saved.boardRetryAt ?? 0);
     if (records || boards) await this.flush(saved, records, boards);
   }
 
@@ -139,7 +141,7 @@ export class Room extends DurableObject<Env> {
         if (forced) await this.ctx.storage.delete('fail-next-record');
         if (forced === 'before') throw new Error('forced failure');
         if (!this.env.DB) throw new Error('no database');
-        await withTimeout(writeRecord(this.env.DB, record, saved.epoch ?? FIRST_EPOCH));
+        await withTimeout(writeRecord(this.env.DB, record, epochOf(saved)));
         if (forced === 'after') throw new Error('forced failure');
         recordWritten(saved, record.id);
       } catch (error) {
@@ -169,7 +171,12 @@ export class Room extends DurableObject<Env> {
   }
 
   /** Called by the Worker when someone starts a game. False means the code is taken. */
-  async create(code: string, settings: Settings, origin: string, epoch: number): Promise<boolean> {
+  async create(
+    code: string,
+    settings: Settings,
+    origin: string,
+    epoch: number | null
+  ): Promise<boolean> {
     if (await this.load()) return false;
     await this.save(newSaved(newGame(code, settings), origin, Date.now(), epoch));
     return true;
@@ -324,6 +331,7 @@ export class Room extends DurableObject<Env> {
       else if (message.type === 'call') problem = call(game, seat, message.number, now);
       else if (message.type === 'rematch')
         problem =
+          rematchRefusal(game) ??
           (await refuseRematch(saved, this.addressOf(socket), this.env.ACTION_LIMITER)) ??
           rematch(game, seat, now);
       else if (message.type === 'pause') problem = pause(game, seat, now);
@@ -376,11 +384,13 @@ export class Room extends DurableObject<Env> {
       if (finished) this.reportFinishedGame(saved);
     }
 
-    // Then the database: records that are due (a new one, or a retry whose time has come), once.
-    await this.flushIfDue(saved);
-
+    // Then the database: records that are due (a new one, or a retry whose time has come), once. Boards wait
+    // while a game is being played, unless the room has been idle a day: the turn clock is never delayed by them.
     const now = Date.now();
-    if (now >= saved.lastActive + DAY) {
+    const idle = now >= saved.lastActive + DAY;
+    await this.flushIfDue(saved, saved.game.phase !== 'playing' || idle);
+
+    if (idle) {
       // A game left half-played is recorded as abandoned (a finished one already has its record).
       if (saved.game.phase !== 'finished') {
         this.endRound(saved, now);

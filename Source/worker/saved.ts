@@ -27,7 +27,7 @@ export interface Saved {
   retryAt?: number | null;
   retries?: number;
   /** The data generation the room was made under (worker/epoch.ts); a room saved before it reads as the first. */
-  epoch?: number;
+  epoch?: number | null;
   /**
    * Boards of finished rounds not yet written, in batches (worker/board-batch.ts), with a retry state of their own
    * so neither the records nor these ever wait for the other. A room saved before has none of these three fields.
@@ -42,7 +42,7 @@ export function newSaved(
   game: Game,
   origin: string,
   now: number,
-  epoch: number = FIRST_EPOCH
+  epoch: number | null = FIRST_EPOCH
 ): Saved {
   return { game, origin, lastActive: now, uid: crypto.randomUUID(), epoch };
 }
@@ -111,7 +111,11 @@ const boardsWaiting = (saved: Saved): boolean => (saved.boardBatches?.length ?? 
 export function nextAlarmAt(saved: Saved): number {
   const times = [saved.game.deadline ?? Infinity];
   if (waiting(saved)) times.push(saved.retryAt ?? saved.lastActive + RETRY_FIRST_MS);
-  if (boardsWaiting(saved)) times.push(saved.boardRetryAt ?? saved.lastActive + RETRY_FIRST_MS);
+  if (boardsWaiting(saved)) {
+    const retry = saved.boardRetryAt ?? saved.lastActive + RETRY_FIRST_MS;
+    // While a game is being played the batches wait for the round to end, or for the room to be idle a day.
+    times.push(saved.game.phase === 'playing' ? Math.max(retry, saved.lastActive + DAY) : retry);
+  }
   if (!waiting(saved) && !boardsWaiting(saved)) times.push(saved.lastActive + DAY);
   return Math.min(...times);
 }

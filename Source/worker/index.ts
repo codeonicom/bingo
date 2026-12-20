@@ -4,7 +4,7 @@
 // the game's own page (or a local one while developing) can use them.
 //
 //   GET  /r/CODE                    the app's page with an invite's title and picture, for link previews (preview.ts)
-//   POST /api/rooms                 makes a room and replies with its code (5 a minute from one network address)
+//   POST /api/rooms                 makes a room and replies with its code (30 a minute from one network address)
 //   GET  /api/rooms/CODE/socket     opens the live connection to that room
 //   GET  /api/me                    the signed-in player's stats (api.ts)
 //   GET  /api/me/games?before=MS    their games, newest first, 20 at a time
@@ -63,16 +63,18 @@ async function tooManyRooms(request: Request, env: Env): Promise<boolean> {
 }
 
 async function createRoom(request: Request, env: Env): Promise<Response> {
+  // The cheap checks come first, so a request that would be refused anyway does not use up the address's limit.
+  const settings = readSettings(await request.json().catch(() => null));
+  if (!settings)
+    return Response.json({ error: 'Those game settings are not valid.' }, { status: 400 });
   if (await tooManyRooms(request, env))
     return Response.json(
       { error: 'You are making rooms too fast. Try again in a minute.' },
       { status: 429, headers: { 'Retry-After': '60' } }
     );
-  const settings = readSettings(await request.json().catch(() => null));
-  if (!settings)
-    return Response.json({ error: 'Those game settings are not valid.' }, { status: 400 });
 
-  // The room remembers which generation of data it was made under, so a reset can leave it behind.
+  // The room remembers which generation of data it was made under, so a reset can leave it behind. The read waits
+  // a moment at most and is kept for a minute; when it is not known the room is made with none and is not guarded.
   const epoch = await currentEpoch(env.DB);
   // A code that is already in use is refused by its room, so try another.
   for (let attempt = 0; attempt < 5; attempt++) {

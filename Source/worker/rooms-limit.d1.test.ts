@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { currentEpoch, EPOCH_CACHE_MS, EPOCH_READ_TIMEOUT_MS, epochOf, forgetEpoch } from './epoch';
 import worker, { type Env } from './index';
 
 const BODY = JSON.stringify({ word: 'BINGO' });
@@ -66,7 +67,7 @@ describe('making rooms', () => {
       (await make({ ROOMS: rooms([]), ROOM_LIMITER: broken } as unknown as Partial<Env>)).status
     ).toBe(200);
   });
-  it('makes the room under the epoch the database is at, and under the first one when there is no database', async () => {
+  it('makes the room under the epoch the database is at, and under none when there is no database', async () => {
     const made: unknown[][] = [];
     const env = (await import('cloudflare:workers')).env as unknown as Env;
     await env.DB!.prepare("UPDATE meta SET value = 3 WHERE key = 'epoch'").run();
@@ -76,6 +77,61 @@ describe('making rooms', () => {
     } finally {
       await env.DB!.prepare("UPDATE meta SET value = 1 WHERE key = 'epoch'").run();
     }
-    expect(made.map((args) => args[3])).toEqual([3, 1]);
+    expect(made.map((args) => args[3])).toEqual([3, null]);
+  });
+  it('does not use up the limit on a request with settings that are refused', async () => {
+    const { binding, keys } = limiter(100);
+    const env = { ROOMS: rooms([]), ROOM_LIMITER: binding } as unknown as Partial<Env>;
+    const bad = await worker.fetch(
+      new Request('http://127.0.0.1:8788/api/rooms', {
+        method: 'POST',
+        body: JSON.stringify({ turnSeconds: 45 }),
+        headers: { 'CF-Connecting-IP': '203.0.113.7' },
+      }),
+      env as Env
+    );
+    expect(bad.status).toBe(400);
+    expect(keys).toEqual([]);
+  });
+});
+
+describe('the epoch a room is made under', () => {
+  beforeEach(() => forgetEpoch());
+  /** A database whose reads count themselves and answer with `answer`, or never. */
+  const counting = (answer: 'never' | number) => {
+    const reads = { n: 0 };
+    const db = {
+      prepare: () => ({
+        first: () => (reads.n++, answer === 'never' ? new Promise(() => {}) : { value: answer }),
+      }),
+    } as unknown as D1Database;
+    return { reads, db };
+  };
+  it('answers quickly with an unknown epoch when the database never answers', async () => {
+    const made: unknown[][] = [];
+    const { db } = counting('never');
+    const started = Date.now();
+    const response = await make({ ROOMS: rooms(made), DB: db });
+    expect(response.status).toBe(200);
+    expect(Date.now() - started).toBeLessThan(EPOCH_READ_TIMEOUT_MS + 1500);
+    expect(made[0]![3]).toBeNull();
+  });
+  it('asks the database once a minute, not for every room, and asks again after that', async () => {
+    const { db, reads } = counting(4);
+    expect(await currentEpoch(db, 1000)).toBe(4);
+    expect(await currentEpoch(db, 1000 + EPOCH_CACHE_MS - 1)).toBe(4);
+    expect(reads.n).toBe(1);
+    expect(await currentEpoch(db, 1000 + EPOCH_CACHE_MS)).toBe(4);
+    expect(reads.n).toBe(2);
+  });
+  it('does not keep an epoch it failed to read', async () => {
+    const { db } = counting('never');
+    expect(await currentEpoch(db, 1)).toBeNull();
+    expect(await currentEpoch(counting(2).db, 2)).toBe(2);
+  });
+  it('reads a saved room with no epoch field as the first, and one with null as unknown', () => {
+    expect(epochOf({})).toBe(1);
+    expect(epochOf({ epoch: null })).toBeNull();
+    expect(epochOf({ epoch: 2 })).toBe(2);
   });
 });
