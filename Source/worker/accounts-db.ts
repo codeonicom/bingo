@@ -42,6 +42,13 @@ export async function mergeAccount(db: D1Database, fromId: string, toId: string)
       .bind(fromId, toId),
     db.prepare(`UPDATE merged SET to_id = ${to} WHERE to_id = ?1 AND ${real}`).bind(fromId, toId),
     db.prepare(`DELETE FROM players WHERE account_id = ?1 AND ${real}`).bind(fromId, toId),
+    // The abandons move with the account. One that lands on a forgotten account is let go: it has no count.
+    db
+      .prepare(`UPDATE abandons SET account_id = ${to} WHERE account_id = ?1 AND ${real}`)
+      .bind(fromId, toId),
+    db
+      .prepare(`DELETE FROM abandons WHERE account_id = ${to} AND substr(${to}, 1, ?3) = ?4`)
+      .bind(fromId, toId, GONE_PREFIX.length, GONE_PREFIX),
   ]);
 }
 
@@ -63,6 +70,7 @@ export async function forgetAccount(db: D1Database, id: string): Promise<void> {
     db.prepare(`UPDATE game_players SET opponent_id = ${gone} WHERE opponent_id = ?1`).bind(id),
     db.prepare(`UPDATE merged SET to_id = ${gone} WHERE to_id = ?1 AND from_id != ?1`).bind(id),
     db.prepare('DELETE FROM players WHERE account_id = ?1').bind(id),
+    db.prepare('DELETE FROM abandons WHERE account_id = ?1').bind(id),
   ]);
 }
 

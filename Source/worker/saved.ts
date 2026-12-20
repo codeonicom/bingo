@@ -1,6 +1,7 @@
 // What a room keeps in storage, and how it is read back. Kept apart from
 // room.ts so it can be tested without Cloudflare.
 import type { Game } from '../shared/game';
+import type { AbandonNote } from './abandons-db';
 import type { BoardBatch } from './board-batch';
 import { FIRST_EPOCH } from './epoch';
 import { type GameRecord, gameRecord } from './record';
@@ -23,6 +24,11 @@ export interface Saved {
    * these three fields, and reads as waiting for nothing.
    */
   pending?: GameRecord[];
+  /**
+   * Abandoned games not yet written: the one player charged for each (worker/abandon-queue.ts). They wait and retry
+   * together with the records, on the same `retryAt` and `retries`. A room saved before has none.
+   */
+  abandons?: AbandonNote[];
   /** When the room tries the oldest pending record again; null until a write has failed. */
   retryAt?: number | null;
   retries?: number;
@@ -73,7 +79,7 @@ export function queueRecord(saved: Saved, record: GameRecord): void {
     pending[same] = record;
     return;
   }
-  if (pending.length === 0) {
+  if (!waiting(saved)) {
     saved.retryAt = null;
     saved.retries = 0;
   }
@@ -83,7 +89,12 @@ export function queueRecord(saved: Saved, record: GameRecord): void {
 /** The database has the record; forget it. With none left the back-off starts afresh. */
 export function recordWritten(saved: Saved, id: string): void {
   saved.pending = (saved.pending ?? []).filter((waiting) => waiting.id !== id);
-  if (saved.pending.length === 0) {
+  settleBackoff(saved);
+}
+
+/** With nothing left to write, the back-off starts afresh. */
+export function settleBackoff(saved: Saved): void {
+  if (!waiting(saved)) {
     saved.retryAt = null;
     saved.retries = 0;
   }
@@ -99,7 +110,9 @@ export function recordFailed(saved: Saved, now: number): void {
 export const retryDelay = (failures: number): number =>
   Math.min(RETRY_FIRST_MS * 2 ** (failures - 1), RETRY_MAX_MS);
 
-const waiting = (saved: Saved): boolean => (saved.pending?.length ?? 0) > 0;
+/** A record or an abandoned game waits for the database; they share one retry state. */
+export const waiting = (saved: Saved): boolean =>
+  (saved.pending?.length ?? 0) > 0 || (saved.abandons?.length ?? 0) > 0;
 const boardsWaiting = (saved: Saved): boolean => (saved.boardBatches?.length ?? 0) > 0;
 
 /**

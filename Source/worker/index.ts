@@ -13,9 +13,12 @@
 //   POST /api/rooms/CODE/status     how a game stands, for a browser that holds a seat in it
 //   POST /api/rooms/CODE/fail-next-record   local copies only: the live test makes a record write fail
 //
+// Once a day the Worker also runs `scheduled`, which clears the abandons older than 30 days (abandons-db.ts).
+//
 // A room is a Durable Object (room.ts): one small server per game that both
 // players reach by the room's code, wherever they are.
 import { readSettings } from '../shared/game';
+import { clearOldAbandons } from './abandons-db';
 import { apiRoute, boundedText } from './api';
 import { currentEpoch } from './epoch';
 import { LOCAL_HOSTS, originAllowed } from './origins';
@@ -151,5 +154,11 @@ export default {
     if (socket && request.method === 'GET') return roomFor(env, socket[1]).fetch(request);
 
     return Response.json({ error: 'Not found.' }, { status: 404 });
+  },
+
+  // Once a day (the cron trigger in wrangler.jsonc): deletes the abandons older than 30 days. The count filters by
+  // date anyway, so a run that fails or is missed changes no number.
+  async scheduled(_controller, env, ctx): Promise<void> {
+    if (env.DB) ctx.waitUntil(clearOldAbandons(env.DB, Date.now()));
   },
 } satisfies ExportedHandler<Env>;

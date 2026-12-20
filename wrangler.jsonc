@@ -28,6 +28,8 @@
     { "name": "ROOM_LIMITER", "namespace_id": "310011", "simple": { "limit": 30, "period": 60 } },
     { "name": "ACTION_LIMITER", "namespace_id": "310012", "simple": { "limit": 60, "period": 60 } }
   ],
+  // Once a day, at 03:23 UTC: deletes the abandons older than 30 days (the count of the last 30 days ignores them anyway).
+  "triggers": { "crons": ["23 3 * * *"] },
   // The public half of the CodeOni Passport's signing key, as JSON text (the live key; local runs take the development key from .dev.vars). If it is ever empty,
   // no ticket is checked and every seat falls back to the browser secret. Previews get no vars.
   "vars": { "TICKET_PUBLIC_KEY": "{\"key_ops\":[\"verify\"],\"ext\":true,\"alg\":\"Ed25519\",\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"gMrienCpVZFXEDWNJYoliycuqX7QcMJ1JeKeFTKwxEg\"}" },
