@@ -117,4 +117,17 @@ export interface ComputerReport {
   boards: [Board, Board];
   called: number[];
   result: Result;
+  /**
+   * Every board each seat was given or handed in this round, as the browser logged it: the player's (at most 31)
+   * and the computer's (one), each ending with the board played. Missing from a tab opened before the builder
+   * came to the computer game, whose two played boards are indexed as dealt.
+   */
+  boardLogs?: [BoardLogged[], BoardLogged[]];
+}
+
+/** One board in a computer report: its number as text, how the browser says it was made, and the pattern it says it is. The server checks every word of it. */
+export interface BoardLogged {
+  rank: string;
+  how: BoardHow;
+  pattern: string | null;
 }
