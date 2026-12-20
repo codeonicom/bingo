@@ -256,7 +256,12 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
           deadline={state.phase === 'placing' ? state.deadline : null}
           clockAhead={clockAhead}
           clockWaits={state.phase === 'waiting' && state.turnSeconds !== 0}
-          other={them && { name: them.name, ready: them.placed, here: them.connected }}
+          other={
+            them && !challenge
+              ? { name: them.name, ready: them.placed, here: them.connected }
+              : null
+          }
+          useLabel={challenge ? 'Play' : undefined}
           problem={problem}
           storeKey={code && code + ':' + state.round}
           onJumble={() => send({ type: 'jumble' })}
