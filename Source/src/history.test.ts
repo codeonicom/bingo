@@ -34,7 +34,7 @@ it('writes rates as whole percentages', () => {
 it('says how a game ended', () =>
   expect(
     ['win', 'draw', 'forfeit', 'resign', 'abandoned'].map((r) => howItEnded(r as Reason))
-  ).toEqual(['Lines complete', 'Both complete', 'On the clock', 'Resigned', 'Not finished']));
+  ).toEqual(['Lines complete', 'Both complete', 'On the clock', 'Resigned', 'Called off']));
 
 it('says what a game came to', () =>
   expect((['win', 'loss', 'draw', 'abandoned'] as const).map(outcomeWord)).toEqual([

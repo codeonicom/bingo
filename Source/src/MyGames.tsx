@@ -16,7 +16,7 @@ import {
 import { Link } from './Link';
 import { Board } from './Board';
 import { MiniBoard } from './MiniBoard';
-import { StatsBlocks } from './StatsBlocks';
+import { AbandonedLine, StatsBlocks } from './StatsBlocks';
 import { Themed } from './themes/Themed';
 import { useAccount } from './WhoAmI';
 
@@ -35,7 +35,6 @@ const RESULTS: [SeatOutcome | undefined, string][] = [
   ['win', 'Won'],
   ['loss', 'Lost'],
   ['draw', 'Drawn'],
-  ['abandoned', 'Abandoned'],
 ];
 
 const when = (ms: number) =>
@@ -370,6 +369,7 @@ export function MyGames() {
         <div className="stats-pair">
           <StatsBlocks people={load.me.people} computer={load.me.computer} />
         </div>
+        <AbandonedLine count={load.me.abandonedLast30Days} own />
         <section aria-labelledby="history-title" className="history">
           <h2 id="history-title">Your games</h2>
           <form

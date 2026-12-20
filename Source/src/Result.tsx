@@ -9,6 +9,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { otherSeat } from '../shared/game';
 import { oneAway } from '../shared/rules';
 import type { RoomState } from '../shared/messages';
+import { abandonLine } from './abandon';
 import { Board, type Call } from './Board';
 import { Calls } from './Calls';
 import { Bubble } from './Reactions';
@@ -70,7 +71,10 @@ export function Result({
   const detail = draw ? (
     'You both crossed out the word on the same number.'
   ) : result.reason === 'abandoned' ? (
-    'It ended before you had both made a first move, so it does not count.'
+    <>
+      It was called off before it was played out, so it does not count as a game.{' '}
+      {abandonLine(state)}
+    </>
   ) : result.reason === 'resign' ? (
     <>{loser} gave up.</>
   ) : result.reason === 'forfeit' ? (

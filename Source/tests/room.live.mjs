@@ -186,7 +186,7 @@ await ann.until(
 step('the room calls a number for a player whose 30 seconds run out');
 
 await idleAnn.until((p) => p.state.phase === 'finished', 'the idle game to be called off', 5000);
-assert.deepEqual(idleAnn.state.result, { winner: null, reason: 'abandoned' });
+assert.deepEqual(idleAnn.state.result, { winner: null, reason: 'abandoned', by: 0 }); // Ann was to move first
 assert.equal(idleAnn.state.deadline, null);
 await idleBob.until((p) => p.state.phase === 'finished', 'the idle game called off for Bob');
 idleAnn.send({ type: 'rematch' });
@@ -373,8 +373,10 @@ step('a rematch starts when both ask, with the first turn going to the other pla
   await callFirst(c, d);
   d.send({ type: 'give-up' });
   await c.until((p) => p.state.phase === 'finished', 'the early game to end');
-  assert.deepEqual(c.state.result, { winner: null, reason: 'abandoned' });
-  step('giving up before both have moved calls the game off');
+  assert.deepEqual(c.state.result, { winner: null, reason: 'abandoned', by: 1 }); // Di is to move and gave up: she walked away
+  step(
+    'giving up before both have moved calls the game off, charged to the one who gave up when it was their move'
+  );
 
   for (const p of [a, b, c, d]) p.socket.close();
 }
@@ -789,6 +791,38 @@ step('with hand-placed boards the game starts once both are in');
   });
   assert.equal(hook.status, 403);
   step('another site cannot use the test hook, and a code with no room cannot be given one');
+
+  // A game called off is no game, and counts only against the player who stopped responding.
+  {
+    const abandoned = async (sub, kind, name, tag) =>
+      (
+        await authed(
+          '/api/me',
+          await ticketFor(sub, kind, name, kind === 'full' ? `live_abn_${tag}_${run}` : undefined)
+        )
+      ).abandonedLast30Days;
+    const timed = await freshGame('t', `live_abn_t_${run}`); // its first move is left to run out, below
+    const off = await freshGame('o', `live_abn_o_${run}`);
+    // Bob calls it off while Ann, who is to make the first move, has not moved: Ann stopped responding.
+    off.b.send({ type: 'give-up', callOff: true });
+    await off.a.until((p) => p.state.phase === 'finished', 'the game to be called off');
+    assert.deepEqual(off.a.state.result, { winner: null, reason: 'abandoned', by: 0 });
+    await sleep(1500);
+    assert.equal(await abandoned(`live-anno-${run}`, 'full', 'Ann', 'o'), 1);
+    assert.equal(await abandoned(`live-bobo-${run}`, 'guest', 'Bob'), 0);
+    assert.equal((await games(`live-anno-${run}`, 'full', 'Ann', `live_abn_o_${run}`)).length, 0);
+    assert.equal((await games(`live-bobo-${run}`, 'guest', 'Bob')).length, 0);
+    step(
+      'a game called off is no game, and counts only against the player who was left waiting on'
+    );
+    await timed.a.until((p) => p.state.phase === 'finished', 'the first move to run out', 20000);
+    assert.deepEqual(timed.a.state.result, { winner: null, reason: 'abandoned', by: 0 });
+    await sleep(1500);
+    assert.equal(await abandoned(`live-annt-${run}`, 'full', 'Ann', 't'), 1);
+    assert.equal(await abandoned(`live-bobt-${run}`, 'guest', 'Bob'), 0);
+    step('a first move that runs out counts against the player whose move it was, and nobody else');
+    for (const p of [timed.a, timed.b, off.a, off.b]) p.socket.close();
+  }
 
   // A game against the computer, played here at random, reported the way the app's own fetch sends it.
   {

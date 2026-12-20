@@ -5,7 +5,7 @@ import type { ProfileReply } from '../shared/history';
 import { isBanned } from './account';
 import { fetchProfile, whoIsSignedIn } from './history';
 import { Link } from './Link';
-import { StatsBlocks } from './StatsBlocks';
+import { AbandonedLine, StatsBlocks } from './StatsBlocks';
 import { useAccount } from './WhoAmI';
 
 type Load =
@@ -83,6 +83,7 @@ export function PlayerPage({ handle }: { handle: string }) {
         </p>
       )}
       <StatsBlocks people={profile.people} computer={profile.computer} />
+      <AbandonedLine count={profile.abandonedLast30Days} />
     </div>
   );
 }

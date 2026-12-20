@@ -41,3 +41,11 @@ export function StatsBlocks({ people, computer }: { people: StatsLine; computer:
     </>
   );
 }
+
+/** The games abandoned in the last 30 days: the player's own count ("you"), or anyone's on a public profile. */
+export const abandonedText = (count: number, own: boolean): string =>
+  `Games ${own ? 'you' : 'this player'} abandoned in the last 30 days: ${count}`;
+
+export function AbandonedLine({ count, own = false }: { count: number; own?: boolean }) {
+  return <p className="muted abandons">{abandonedText(count, own)}</p>;
+}

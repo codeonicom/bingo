@@ -2,6 +2,7 @@
 // the Passport ticket in `Authorization: Bearer` says; an account id is never read from the address
 // or a body. The game's page and these routes are served by the same Worker, so there is no CORS here.
 import type { MeReply, ProfileReply, SeatOutcome, TypeFilter } from '../shared/history';
+import { abandonCount } from './abandons-db';
 import { checkComputerReport, COMPUTER_GAMES_PER_HOUR } from './computer-report';
 import {
   findProfile,
@@ -41,7 +42,7 @@ function beforeOf(url: URL): number | null {
 }
 
 const TYPES: readonly string[] = ['people', 'computer'];
-const RESULTS: readonly string[] = ['win', 'loss', 'draw', 'abandoned'];
+const RESULTS: readonly string[] = ['win', 'loss', 'draw'];
 const KEY = /^[A-Za-z0-9_-]{1,64}$/;
 
 // A filter that is not one of the known words reads as none.
@@ -145,6 +146,7 @@ async function handle(
     const body: MeReply = {
       player: { name: claims.name, kind: claims.kind, handle: claims.handle },
       ...(await playerStats(db, claims.sub)),
+      abandonedLast30Days: await abandonCount(db, claims.sub, Date.now()),
       opponents: await opponentsOf(db, claims.sub),
     };
     return reply(body);
@@ -157,6 +159,7 @@ async function handle(
     const body: ProfileReply = {
       player: { name: found.name, handle: found.handle },
       ...(await playerStats(db, found.accountId)),
+      abandonedLast30Days: await abandonCount(db, found.accountId, Date.now()),
       headToHead:
         viewer && viewer.sub !== found.accountId
           ? await headToHead(db, viewer.sub, found.accountId)
