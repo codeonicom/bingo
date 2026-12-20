@@ -1,13 +1,14 @@
 // Plays against a running copy of the server, as two real players would, to
 // check the room end to end: joining, a full game, a dropped connection, a
-// third visitor, the turn clock, a game called off, pause, giving up and a rematch.
+// third visitor, the turn clock, a game called off, pause, giving up, a rematch and a Build room's jumbles, patterns and setup clock.
 //
 //   cp .dev.vars.example .dev.vars     (once; lets a local copy trust the development ticket key)
 //   npx wrangler d1 migrations apply bingo --local   (in the repo's top folder; once before the first run)
 //   npx wrangler dev --port 8788 --local-upstream 127.0.0.1:8788   (in the repo's top folder)
 //   node tests/room.live.mjs            (in Source; add an address to test another copy)
 //
-// It takes about 90 seconds, because it waits for one turn to run out and for the room to retry a record.
+// It takes about 90 seconds, because it waits for one turn to run out and for the room to retry a record; a Build
+// room's 60-second setup clock runs out beside it.
 // (The game left alone waits out its 15 seconds while that turn does, and the nudge test, which waits
 // 15 seconds and then 11, runs beside the database checks.)
 import assert from 'node:assert/strict';
@@ -536,6 +537,98 @@ await dee.until((p) => p.state.phase === 'playing', 'manual game starts');
 assert.deepEqual(dee.state.board, inOrder);
 step('with hand-placed boards the game starts once both are in');
 
+// --- Build: jumble, a pattern, a swap, every refusal, the caps and the setup clock; the minute's wait runs beside the rest ---
+async function buildRound() {
+  const room = await makeRoom({ fill: 'manual', starts: 'creator' });
+  const a = player(room, 'Fay');
+  await a.until((p) => p.state?.phase === 'waiting' && p.state.draft, 'Fay to get a draft');
+  assert.equal(a.state.board, null);
+  assert.equal(a.state.jumblesLeft, 20);
+  assert.equal(a.state.deadline, null); // the clock starts when the second player is seated
+  const b = player(room, 'Gus');
+  await b.until((p) => p.state?.phase === 'placing' && p.state.draft, 'Gus to get a draft');
+  await a.until((p) => p.state?.phase === 'placing', 'Fay to see Gus');
+  assert.ok(b.state.deadline - b.state.now > 55000 && b.state.deadline - b.state.now <= 60000);
+  assert.notDeepEqual(a.state.draft.board, b.state.draft.board);
+  assert.equal(a.state.draft.how, 'dealt');
+  step('a Build room gives each player a board to work on, and a 60-second clock once both are in');
+
+  // A jumble is a new board from the room, and the other player is told nothing about it.
+  const dealt = a.state.draft.board;
+  a.send({ type: 'jumble' });
+  await a.until((p) => p.state.jumblesLeft === 19, 'a jumble');
+  assert.equal(a.state.draft.how, 'jumbled');
+  assert.notDeepEqual(a.state.draft.board, dealt);
+  assert.equal(b.state.players[0].placed, false);
+  assert.ok(!JSON.stringify(b.state).includes(JSON.stringify(a.state.draft.board)));
+  const snake = [
+    1, 2, 3, 4, 5, 10, 9, 8, 7, 6, 11, 12, 13, 14, 15, 20, 19, 18, 17, 16, 21, 22, 23, 24, 25,
+  ];
+  a.send({ type: 'pattern', id: 'snake' });
+  await a.until((p) => p.state.draft.pattern === 'snake', 'the Snake pattern');
+  assert.deepEqual(a.state.draft.board, snake);
+  assert.equal(a.state.jumblesLeft, 19); // a pattern costs no jumble
+  step('a jumble and a pattern are made by the room, and shown only to the player who asked');
+
+  const refused = [
+    [{ type: 'pattern', id: 'nonsense' }, 'That pattern is not offered for this board size.'],
+    [{ type: 'place', board: [1, 2, 3] }, 'A board needs every number from 1 to 25, each once.'],
+    [
+      { type: 'place', board: snake.map(() => 1) },
+      'A board needs every number from 1 to 25, each once.',
+    ],
+  ];
+  for (const [message, error] of refused) {
+    const count = a.errors.length;
+    a.send(message);
+    await a.until((p) => p.errors.length > count, 'a refusal');
+    assert.equal(a.errors.at(-1), error);
+  }
+  step('a pattern that does not exist and a board that is not a permutation are refused');
+
+  // Gus can jumble 20 times; the 21st is refused and the board he has stays.
+  for (let each = 1; each <= 20; each++) {
+    b.send({ type: 'jumble' });
+    await b.until((p) => p.state.jumblesLeft === 20 - each, 'jumble ' + each, 10000);
+  }
+  const lastDraft = b.state.draft.board;
+  b.send({ type: 'jumble' });
+  await b.until((p) => p.errors.length > 0, 'the 21st jumble refused');
+  assert.equal(b.errors.at(-1), 'No jumbles left. Swap cells or pick a pattern.');
+  assert.deepEqual(b.state.draft.board, lastDraft);
+  step('twenty jumbles are allowed and the twenty-first is refused');
+
+  // Fay swaps two cells of Snake and uses it; Gus is only told that she is ready.
+  const swapped = [...snake];
+  [swapped[0], swapped[24]] = [swapped[24], swapped[0]];
+  a.send({ type: 'place', board: swapped });
+  await a.until((p) => p.state.board !== null, 'Fay to use her board');
+  assert.deepEqual(a.state.board, swapped);
+  assert.equal(a.state.draft, null);
+  await b.until((p) => p.state.players[0].placed, 'Gus to see Fay ready');
+  assert.equal(b.state.phase, 'placing');
+  assert.ok(!JSON.stringify(b.state).includes(JSON.stringify(swapped)));
+  a.send({ type: 'jumble' });
+  await a.until(
+    (p) => p.errors.at(-1) === 'Your board is already set.',
+    'a jumble after the board is set'
+  );
+  step('a board with two cells swapped is used, and the other player only sees that she is ready');
+
+  // The minute runs out for Gus: the board on his screen is played, nobody is charged.
+  await b.until((p) => p.state.phase === 'playing', 'the setup clock to run out', 65000);
+  assert.deepEqual(b.state.board, lastDraft);
+  assert.equal(b.state.boardByClock, true);
+  assert.equal(a.state.boardByClock, false);
+  assert.equal(b.state.result, null);
+  assert.ok(b.state.deadline - b.state.now > 13000 && b.state.deadline - b.state.now <= 15000); // the first move's 15 seconds
+  await a.until((p) => p.state.phase === 'playing', 'Fay to see the game start');
+  await callNext(a, b); // the creator starts
+  for (const p of [a, b]) p.socket.close();
+  step('when the setup clock runs out each board on screen is played, and the game can go on');
+}
+const buildDone = buildRound();
+
 // --- tickets from the CodeOni Passport ---
 {
   const room = await makeRoom({ fill: 'random', starts: 'creator' });
@@ -907,5 +1000,6 @@ step('with hand-placed boards the game starts once both are in');
 }
 
 await noLimitDone;
+await buildDone;
 for (const p of [ann, bob, dee, eve]) p.socket.close();
 console.log('All checks passed.');
