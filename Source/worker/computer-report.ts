@@ -7,6 +7,7 @@ import type { BoardStep, GameRecord, SeatRecord } from './record';
 export const COMPUTER_GAMES_PER_HOUR = 60;
 
 const SIZE = 5;
+const byHand = (how: string): boolean => how === 'edited' || how === 'placed';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SIX_HOURS = 6 * 3_600_000;
 const CANNOT_READ = 'That game report could not be read.';
@@ -80,13 +81,13 @@ export function checkComputerReport(
       boardHow: how,
       boardPattern: pattern,
       boardPath: path,
-      edited: how === 'dealt' ? 0 : null,
+      edited: byHand(how) ? null : 0, // as a room records it: 0 for a board as the game gave it; unknown for one built by hand
     };
   };
   return {
     id: 'c:' + id,
     mode: 'computer',
-    fill: input.boardLogs === undefined ? 'random' : 'manual', // the builder is how a computer game's board is made now
+    fill: byHand(steps[0].at(-1)![1]) ? 'manual' : 'random', // 'manual' only for a board the player made by hand, so the figures on boards placed by hand keep their meaning
     word: 'BINGO',
     called: called as number[],
     reason: claimed.reason,

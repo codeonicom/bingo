@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { place } from '../shared/game';
 import { builtGame, realGame } from '../shared/computer.test-helpers';
 import { computerReportFor } from '../shared/computer-report';
 import { checkComputerReport, COMPUTER_GAMES_PER_HOUR } from './computer-report';
@@ -47,6 +48,18 @@ describe('checking a report of a game against the computer', () => {
       boardHow: 'dealt',
       edited: 0,
       boardPath: [[computers[0]!.rank, 'dealt', null]],
+    });
+  });
+
+  it('is a manual fill only when the played board was made by hand, and edited is 0 otherwise', () => {
+    const handMade = checkComputerReport(computerReportFor(builtGame(), UUID, NOW), ann, NOW);
+    expect(handMade).toMatchObject({ fill: 'manual', seats: [{ edited: null }, { edited: 0 }] });
+    const asDealt = builtGame(2, (game) => {
+      place(game, 0, game.drafts![0]!.board, 1000);
+    });
+    expect(checkComputerReport(computerReportFor(asDealt, UUID, NOW), ann, NOW)).toMatchObject({
+      fill: 'random',
+      seats: [{ boardHow: 'dealt', edited: 0 }, { edited: 0 }],
     });
   });
 
