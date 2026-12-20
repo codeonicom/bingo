@@ -768,7 +768,7 @@ describe('a game against the computer, reported by the browser', () => {
       (await post('/api/games/computer', body, browser(ticket, 'https://evil.example'))).status
     ).toBe(403);
     expect((await post('/api/games/computer', body, browser(ticket, 'null'))).status).toBe(403);
-    const big = await post('/api/games/computer', 'x'.repeat(5000), browser(ticket));
+    const big = await post('/api/games/computer', 'x'.repeat(9000), browser(ticket));
     expect(big.status).toBe(400);
     expect(await big.json()).toEqual({ error: 'That game report could not be read.' });
     // a body of valid JSON that is over the cap is still too big
@@ -776,7 +776,7 @@ describe('a game against the computer, reported by the browser', () => {
       (
         await post(
           '/api/games/computer',
-          JSON.stringify({ pad: 'x'.repeat(5000) }),
+          JSON.stringify({ pad: 'x'.repeat(9000) }),
           browser(ticket)
         )
       ).status

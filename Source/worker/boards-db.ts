@@ -62,12 +62,12 @@ function dealStatements(
   ];
 }
 
-/** Writes the batch once. Resolves when D1 has it, or when the epoch has moved on and nothing was to be changed. */
-export async function writeBoardBatch(
+/** The statements that write the batch once, to run in one `db.batch`: alone, or with a game's record. */
+export function boardBatchStatements(
   db: D1Database,
   batch: BoardBatch,
   epoch: number | null
-): Promise<void> {
+): D1PreparedStatement[] {
   const head = [batch.id, epoch, batch.n, batch.dealtIn];
   const statements = batch.deals.flatMap((deal, seq) =>
     dealStatements(db, batch, epoch, deal, seq)
@@ -94,7 +94,16 @@ export async function writeBoardBatch(
       )
       .bind(batch.id, epoch, dayOf(batch.at))
   );
-  await db.batch(statements);
+  return statements;
+}
+
+/** Writes the batch once. Resolves when D1 has it, or when the epoch has moved on and nothing was to be changed. */
+export async function writeBoardBatch(
+  db: D1Database,
+  batch: BoardBatch,
+  epoch: number | null
+): Promise<void> {
+  await db.batch(boardBatchStatements(db, batch, epoch));
 }
 
 /** Sets a batch that could not be written aside as one row, to be replayed later with a script. Written once. */
