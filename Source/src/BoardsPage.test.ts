@@ -169,7 +169,7 @@ describe('repeats', () => {
   it('says so when there is none, and is not there before the first board', () => {
     const none = withData();
     none.server = { ...none.server, seen: 4, distinct: 4, shapes: 4 };
-    expect(read(view({ reply: none }))).toContain('So far, none have.');
+    expect(read(view({ reply: none }))).toContain('So far, nobody has.');
     expect(read(view())).not.toContain('Repeats');
   });
 });

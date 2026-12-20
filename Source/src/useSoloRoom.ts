@@ -4,10 +4,15 @@
 // the screen the same things useRoom does, so the screen does not know the
 // difference. Nothing is kept after the page closes; when a game ends it is reported once so it counts in the player's stats.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { settleLog } from '../shared/board-log';
 import { choosePattern, jumble } from '../shared/builder';
 import { computerPick } from '../shared/computer';
-import { COMPUTER, computerPlaces, PLAYER, startComputerGame } from '../shared/computer-game';
+import {
+  COMPUTER,
+  computerPlaces,
+  endRound,
+  PLAYER,
+  startComputerGame,
+} from '../shared/computer-game';
 import {
   type Game,
   call,
@@ -21,7 +26,7 @@ import {
   turnTimedOut,
 } from '../shared/game';
 import type { ClientMessage, RoomState } from '../shared/messages';
-import { computerReportFor, newGameId, reportComputerGame } from './report';
+import { newGameId, reportComputerGame } from './report';
 import { NO_REACTIONS, type NudgeEvent } from './signals';
 import type { Connection } from './useRoom';
 
@@ -76,12 +81,7 @@ export function useSoloRoom(name: string) {
     if (state.phase !== 'finished' || round.current.reported) return;
     round.current.reported = true;
     // Called off: nothing to count, and so no boards to index.
-    const report =
-      state.result?.reason === 'abandoned'
-        ? null
-        : computerReportFor(game, newGameId(), round.current.startedAt ?? Date.now());
-    settleLog(game); // the round's boards are with the report now
-    game.boardsLogged = 0; // the room's cap on boards is for the server's rooms: each round here is reported on its own
+    const report = endRound(game, newGameId(), round.current.startedAt ?? Date.now());
     if (report) void reportComputerGame(report, name);
   }, [state.phase, state.result, game, name]);
 

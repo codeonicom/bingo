@@ -115,7 +115,7 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
             </div>
             <button className="play" type="button" onClick={playTheComputer}>
               <b>Play the computer</b>
-              <span>It starts right away.</span>
+              <span>Build your board, or just press Play.</span>
             </button>
           </div>
           {problem && (

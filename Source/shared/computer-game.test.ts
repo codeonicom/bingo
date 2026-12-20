@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { settleLog } from './board-log';
 import { choosePattern, jumble } from './builder';
 import { builtGame, playOut, seeded } from './computer.test-helpers';
-import { COMPUTER, computerPlaces, PLAYER, startComputerGame } from './computer-game';
+import { COMPUTER, computerPlaces, endRound, PLAYER, startComputerGame } from './computer-game';
 import { computerReportFor } from './computer-report';
-import { place, rematch } from './game';
+import { giveUp, place, rematch } from './game';
 import { patternBoard } from './patterns';
 import { rankKey, rankOf } from './rank';
 
@@ -82,5 +82,43 @@ describe('a game against the computer', () => {
     expect(game.phase).toBe('placing');
     expect(game.boardLog!.map((entry) => entry.round)).toEqual([2, 2]);
     expect(game.jumbles).toEqual([0, 0]);
+  });
+});
+
+describe('the rounds of a game against the computer, as the screen plays them', () => {
+  const ID = '3f1c2a4e-5b6d-4e8f-9a0b-1c2d3e4f5a6b';
+  it('builds, plays, reports its boards, and builds again with a fresh log', () => {
+    const game = startComputerGame('Ann', 1000, seeded(8));
+    jumble(game, PLAYER, 1000, seeded(9));
+    const used = [...game.drafts![PLAYER]!.board];
+    expect(place(game, PLAYER, used, 2000)).toBeNull();
+    playOut(game, seeded(10));
+    const report = endRound(game, ID, 2000)!;
+    expect(report.boardLogs![0].map((entry) => entry.how)).toEqual(['dealt', 'jumbled']);
+    expect(report.boardLogs![0].at(-1)!.rank).toBe(keyOf(used));
+    // settled: nothing is carried to the next round, and the room's cap starts afresh
+    expect(game.boardLog).toEqual([]);
+    expect(game.boardsLogged).toBe(0);
+    rematch(game, COMPUTER, 3000);
+    rematch(game, PLAYER, 3000);
+    computerPlaces(game, 3000);
+    expect(game.boardLog!.map((entry) => [entry.round, entry.how])).toEqual([
+      [2, 'dealt'],
+      [2, 'dealt'],
+    ]);
+    place(game, PLAYER, game.drafts![PLAYER]!.board, 4000);
+    playOut(game, seeded(11));
+    const second = endRound(game, ID, 4000)!;
+    expect(second.boardLogs![0]).toHaveLength(1);
+    expect(second.boardLogs![0][0]!.rank).not.toBe(report.boardLogs![0][0]!.rank);
+  });
+
+  it('sends nothing for a game called off, and still settles it', () => {
+    const game = startComputerGame('Ann', 1000, seeded(12));
+    place(game, PLAYER, game.drafts![PLAYER]!.board, 2000);
+    giveUp(game, PLAYER, true);
+    expect(game.result!.reason).toBe('abandoned');
+    expect(endRound(game, ID, 2000)).toBeNull();
+    expect(game.boardLog).toEqual([]);
   });
 });
