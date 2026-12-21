@@ -1,98 +1,45 @@
-// The top of the board index page: how many different boards out of all of them, the bar that shows how far that is,
-// the share written out with every zero, and the counts. Every figure is worked out in whole numbers (shared/figures.ts).
+// The count, as four tiles: boards dealt, different boards, different shapes and boards that came up again. Small
+// numbers, so they are written out in full.
 import type { PlaceTotals } from '../shared/boards-reply';
-import { grouped, percentOf } from '../shared/figures';
 import { symmetries } from '../shared/shape';
 import { Digits } from './Digits';
 
-export function BoardsCount({
-  totals,
-  possible,
-  n,
-}: {
-  totals: PlaceTotals;
-  possible: bigint;
-  n: number;
-}) {
-  const different = BigInt(totals.distinct);
-  const share = percentOf(different, possible);
-  const about = share.exact ? '' : 'about ';
-  const meaning = `${about}${share.text} percent done: ${grouped(different)} of ${grouped(possible)} boards`;
+function Tile({ title, value, hint }: { title: string; value: number; hint: string }) {
   return (
-    <>
-      <section className="card hero" aria-labelledby="hero-title">
-        <h2 id="hero-title" className="sr">
-          How far along
-        </h2>
-        <p className="of">
-          <b className="big">
-            <Digits value={different} />
-          </b>{' '}
-          of{' '}
-          <span className="big total">
-            <Digits value={possible} />
-          </span>{' '}
-          boards
-        </p>
-        {totals.seen === 0 && <p className="muted">No boards yet.</p>}
-        <div
-          className="meter"
-          role="progressbar"
-          aria-label="Different boards seen, as a share of all boards"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={0}
-          aria-valuetext={meaning}
-        >
-          <span className="fill" style={{ width: share.text + '%' }} />
-        </div>
-        <p className="share">
-          <span className="about">{share.exact ? 'Done' : 'Done, about'}</span>
-          <span className="figure">
-            <span className="zeros">{share.lead}</span>
-            <span className="sig">{share.rest}</span>
-          </span>{' '}
-          %
-        </p>
-        <p className="muted">The bar is to scale.</p>
-      </section>
+    <div className="tile">
+      <dt>{title}</dt>
+      <dd className="value">
+        <Digits value={value} />
+      </dd>
+      <dd className="hint">{hint}</dd>
+    </div>
+  );
+}
 
-      <section className="card" aria-labelledby="count-title">
-        <h2 id="count-title">The count</h2>
-        <dl className="counts">
-          <div>
-            <dt>Boards dealt by this server</dt>
-            <dd>
-              <Digits value={totals.seen} />
-            </dd>
-          </div>
-          <div>
-            <dt>Different boards</dt>
-            <dd>
-              <Digits value={totals.distinct} />
-            </dd>
-          </div>
-          <div>
-            <dt>Different shapes</dt>
-            <dd>
-              <Digits value={totals.shapes} />
-            </dd>
-            <dd className="hint">
-              A shape is a board and its turned or mirrored copies: {symmetries(n).length} versions
-              of each on {n} by {n}.
-            </dd>
-          </div>
-          <div>
-            <dt>Boards there could be</dt>
-            <dd>
-              <Digits value={possible} />
-            </dd>
-            <dd className="hint">
-              {n * n}! = {n * n} × {n * n - 1} × {n * n - 2} × … × 2 × 1
-            </dd>
-          </div>
-        </dl>
-      </section>
-    </>
+export function BoardsCount({ totals, n }: { totals: PlaceTotals; n: number }) {
+  return (
+    <section className="span-all" aria-labelledby="count-title">
+      <h2 id="count-title" className="sr">
+        The count
+      </h2>
+      <dl className="tiles">
+        <Tile
+          title="Boards dealt by this server"
+          value={totals.seen}
+          hint="Every board handed out, counting each time."
+        />
+        <Tile title="Different boards" value={totals.distinct} hint="Each board counted once." />
+        <Tile
+          title="Different shapes"
+          value={totals.shapes}
+          hint={`A board and its turned or mirrored copies: ${symmetries(n).length} versions of each.`}
+        />
+        <Tile
+          title="Times a board came up again"
+          value={totals.seen - totals.distinct}
+          hint="The same board, dealt again."
+        />
+      </dl>
+    </section>
   );
 }

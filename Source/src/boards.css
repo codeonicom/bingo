@@ -1,12 +1,29 @@
-/* THE BOARD INDEX (/boards). The site's own look, drawn from its variables in both colour schemes: a calm page with a
-   few very large numbers. The numbers are written in groups of three that wrap between groups (Digits.tsx), so a number
-   of 26 digits folds onto a few lines at 360px instead of running off the screen. The share of all boards is written out
-   with every zero, the zeros in the quiet colour and the digits that matter in ink. Text uses only the pairs the contrast
-   test holds (ink and soft on the page and the cards, mine-text for what needs notice). */
-.page.reading {
-  max-width: 760px;
+/* THE BOARD INDEX (/boards). The site's own look, drawn from its variables in both colour schemes. A dashboard: one
+   column on a phone, two from 700 pixels, the page as wide as the home page's (1180) on a desktop and 1560 from 2000
+   pixels, as on codeoni.com. Big figures are in words ("15.5 septillion"); the 26 digits of 25! are written once, under
+   "The exact numbers". Text uses only the pairs the contrast test holds (ink and soft on the page and the cards,
+   mine-text for what needs notice); the orange fill carries no text. Motion is short, starts on a press or on screen,
+   and with reduced motion asked for nothing moves (boards-motion.css). */
+.boards-page {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  padding-top: clamp(4px, 2vw, 20px);
 }
-.boards-page a {
+.span-all,
+.boards-page > .intro,
+.boards-page > .intro + .lookup,
+.boards-page > .status,
+.boards-page > .problem {
+  grid-column: 1 / -1;
+}
+.boards-page .card {
+  align-content: start;
+}
+.boards-page h2 {
+  font-size: clamp(1.25rem, 2.4vw, 1.6rem);
+}
+.boards-page a,
+.boards-page .link-button {
   color: var(--ink);
 }
 .boards-page .digits {
@@ -15,34 +32,73 @@
 .boards-page .grp {
   white-space: nowrap;
 }
-
-.hero {
-  gap: 10px;
-  padding: 24px 20px;
-}
-.hero .of {
+.boards-page .label {
+  display: block;
   color: var(--soft);
-  font-size: 1.05rem;
-  line-height: 1.3;
+  font-size: 0.95rem;
+}
+.boards-page .lead {
+  max-width: 40em;
+}
+.boards-page .links {
+  font-size: 0.95rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 18px;
+  margin: 0;
+}
+.boards-page details summary {
+  cursor: pointer;
+  color: var(--soft);
+  font-size: 0.92rem;
+  padding: 4px 0;
+}
+.boards-page details[open] summary {
+  margin-bottom: 8px;
+}
+.intro {
+  display: grid;
+  gap: 8px;
+}
+.intro h1 {
+  font: var(--weight) clamp(2.2rem, 5vw, 3.7rem) / 1.04 var(--display);
+  letter-spacing: -0.02em;
+}
+
+/* the hero: so far, out of 15.5 septillion, and the bar */
+.hero {
+  gap: 16px;
+  padding: clamp(20px, 3vw, 36px);
+  border: 2px solid var(--ink);
+}
+.hero-figures {
+  display: grid;
+  gap: 14px;
+  align-items: end;
 }
 .hero .big {
   display: block;
-  color: var(--ink);
-  font: var(--weight) clamp(2.4rem, 12vw, 4rem) / 1.05 var(--display);
+  font: var(--weight) clamp(2.6rem, 9vw, 4.6rem) / 1 var(--display);
   letter-spacing: -0.02em;
 }
-.hero .big.total {
-  margin: 2px 0;
-  color: var(--soft);
-  font-size: clamp(1.25rem, 5.6vw, 1.9rem);
-  letter-spacing: 0;
+.huge {
+  display: block;
+  color: var(--mine-text);
+  font: var(--weight) clamp(2.8rem, 11vw, 6.4rem) / 0.95 var(--display);
+  letter-spacing: -0.03em;
+  overflow-wrap: normal;
+}
+.rate .huge {
+  font-size: clamp(2.2rem, 7vw, 3.8rem);
 }
 .meter {
-  height: 14px;
-  margin-top: 6px;
-  border: 1.5px solid var(--soft);
+  height: 22px;
+  border: 2px solid var(--ink);
   border-radius: 999px;
-  background: var(--well);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 1.5px), var(--edge) 0 10%),
+    var(--well);
   overflow: hidden;
 }
 .meter .fill {
@@ -50,31 +106,83 @@
   height: 100%;
   background: var(--mine);
 }
-.share {
+.zoom {
+  display: grid;
+  gap: 6px;
+}
+.ends {
+  display: flex;
+  justify-content: space-between;
   color: var(--soft);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.zoom-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.zoom-row .button {
+  padding: 11px 15px;
+}
+.sun {
+  font-size: 1.12rem;
+  max-width: 46em;
+}
+.exact .counts {
+  gap: 12px;
+}
+.share {
+  overflow-wrap: anywhere;
   font:
-    500 clamp(0.88rem, 4.2vw, 1.5rem) / 1.3 'JetBrains Mono',
+    500 clamp(0.9rem, 2.6vw, 1.2rem) / 1.3 'JetBrains Mono',
     ui-monospace,
     'Cascadia Code',
     Consolas,
     monospace;
 }
-.share .about {
-  display: block;
-  font:
-    400 0.95rem / 1.4 'Instrument Sans',
-    system-ui,
-    sans-serif;
-}
-.share .figure {
-  overflow-wrap: anywhere;
-}
 .share .zeros {
+  color: var(--soft);
   font-weight: 400;
 }
 .share .sig {
-  color: var(--ink);
   font-weight: 700;
+}
+
+/* the four counts */
+.tiles {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.tile {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 16px;
+  background: var(--card);
+  border: 1.5px solid var(--edge);
+  border-radius: var(--card-corner);
+  box-shadow: inset 0 5px 0 var(--mine);
+}
+.tile dt {
+  color: var(--soft);
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+.tile dd {
+  margin: 0;
+}
+.tile .value {
+  font: var(--weight) clamp(1.7rem, 4vw, 2.4rem) / 1.1 var(--display);
+  overflow-wrap: anywhere;
+}
+.tile .hint {
+  color: var(--soft);
+  font-size: 0.85rem;
 }
 
 .counts {
@@ -88,7 +196,7 @@
 }
 .counts dd {
   margin: 0;
-  font-size: clamp(1.15rem, 4.8vw, 1.5rem);
+  font-size: clamp(1.15rem, 3vw, 1.5rem);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -98,128 +206,116 @@
   font-size: 0.9rem;
   font-weight: 400;
 }
-
-.patterns {
-  width: 100%;
-  border-collapse: collapse;
-}
-.patterns th,
-.patterns td {
-  padding: 9px 0;
-  border-bottom: 1px solid var(--edge);
-  font-size: 1.05rem;
-  text-align: left;
-}
-.patterns th {
-  font-weight: 400;
-}
-.patterns td {
-  font-weight: 700;
+.race .racing b {
+  font: var(--weight) clamp(1.6rem, 5vw, 2.4rem) / 1.1 var(--display);
   font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-.patterns tr:last-child th,
-.patterns tr:last-child td {
-  border-bottom: 0;
 }
 
-.line {
-  height: 88px;
+/* the ladder: the picture of a thousand dots beside the list of steps */
+.ladder-body {
   display: grid;
-  grid-template-columns: repeat(100, minmax(0, 1fr));
-  align-items: end;
-  gap: 1px;
-  border-bottom: 2px solid var(--ink);
+  gap: 18px;
 }
-.line span {
-  height: 2px;
-  background: var(--edge);
+.ladder .picture {
+  display: grid;
+  gap: 10px;
+  align-content: start;
 }
-.line span.on {
-  background: var(--mine-text);
+.dots {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  overflow: hidden;
+  border: 1.5px solid var(--edge);
+  border-radius: 8px;
+  background: var(--well);
 }
-.axis {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  margin: -6px 0 0;
+.dots pattern rect {
+  fill: var(--soft);
+}
+.dots .blank {
+  fill: var(--well);
+}
+.dots pattern .small {
+  fill: var(--mine);
+}
+.dots .frame {
+  fill: none;
+  stroke: var(--mine);
+  stroke-width: 0.8;
+}
+.rungs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.rungs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border-left: 4px solid var(--edge);
+  background: var(--well);
+}
+.rungs .name {
+  font-weight: 700;
+}
+.rungs .zeros {
   color: var(--soft);
   font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
-}
-.axis span:last-child {
-  max-width: 60%;
   text-align: right;
 }
+.rungs .time {
+  grid-column: 1 / -1;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+.rungs li.past {
+  border-left-color: var(--soft);
+}
+.rungs li.here,
+.rungs li.boards {
+  border-left-color: var(--mine);
+  background: var(--card);
+  outline: 1.5px solid var(--edge);
+}
+.rungs li.boards .name {
+  color: var(--mine-text);
+}
 
-.lookup-form {
-  display: grid;
-  gap: 10px;
+/* the comparisons */
+.references h2 {
+  margin-bottom: 12px;
 }
-.lookup-form label {
-  font-weight: 600;
-  font-size: 0.92rem;
-}
-.lookup-form .row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.lookup-form .code {
-  min-width: 0;
-  flex: 1 1 11rem;
-  font-size: 1rem;
-  letter-spacing: 0.02em;
-}
-.lookup-form .links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 18px;
+.reference-list {
+  grid-auto-flow: dense;
   margin: 0;
-  font-size: 0.92rem;
-}
-.lookup-form .links a,
-.lookup-form .links .link-button {
-  padding: 4px 0;
-  color: var(--ink);
-}
-.found {
+  padding: 0;
+  list-style: none;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-  animation: appear 0.25s ease-out;
+  gap: 12px;
 }
-.specimen {
-  width: 100%;
-  max-width: 300px;
-  margin: 0;
-}
-.facts {
-  display: grid;
+.reference {
+  align-content: start;
   gap: 8px;
-  min-width: 0;
+  padding: 18px;
 }
-.facts h3 {
-  margin: 0;
-  font: var(--weight) clamp(1.3rem, 6vw, 1.8rem) / 1.2 var(--display);
-  overflow-wrap: anywhere;
+.reference .figure b {
+  display: block;
+  color: var(--mine-text);
+  font: var(--weight) clamp(1.7rem, 4.4vw, 2.3rem) / 1.05 var(--display);
+  letter-spacing: -0.01em;
 }
-.facts p {
-  margin: 0;
+.reference .figure span {
+  color: var(--soft);
+  font-size: 0.92rem;
 }
-.first .specimen {
-  max-width: 260px;
-}
-@media (min-width: 640px) {
-  .found {
-    grid-template-columns: 300px minmax(0, 1fr);
-    gap: 24px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .found {
-    animation: none;
-  }
+.reference.oceans .figure b,
+.reference.you .figure b {
+  color: var(--theirs-text);
 }

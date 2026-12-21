@@ -11,13 +11,19 @@ export function BoardsFirst({ first, n }: { first: NonNullable<PlaceTotals['firs
   const board = boardAt(rank, n);
   if (!board) return null;
   return (
-    <section className="card first" aria-labelledby="first-title">
+    <section className="card board-card" aria-labelledby="first-title">
       <h2 id="first-title">The first board</h2>
-      <BoardPicture board={board} caption={`The first board, number ${rank}`} />
-      <p>
-        Board no. <Digits value={rank} />, first dealt on {dayLabel(first.at)}.{' '}
-        <Link href={addressOfBoard(rank)}>Look it up</Link>
-      </p>
+      <div>
+        <BoardPicture board={board} caption={`The first board, number ${rank}`} />
+        <div className="about">
+          <p>
+            Board no. <Digits value={rank} />, first dealt on {dayLabel(first.at)}.
+          </p>
+          <p className="links">
+            <Link href={addressOfBoard(rank)}>Look it up</Link>
+          </p>
+        </div>
+      </div>
     </section>
   );
 }

@@ -1834,15 +1834,59 @@ path.drawn {
     min-height: 80px;
   }
 }
+/* "Did you know?": after joining with a code on a phone, under the example game from 900 pixels (one card, drawn in
+   whichever place fits). */
+.aside {
+  display: grid;
+  gap: 22px;
+  align-content: start;
+}
+.dyk {
+  gap: 8px;
+  border-left: 5px solid var(--mine);
+}
+.dyk h2 {
+  color: var(--mine-text);
+  font-size: 1.05rem;
+}
+.dyk .fact {
+  font: 600 1.12rem/1.4 var(--display);
+  min-height: 4.2em;
+}
+.dyk .links {
+  font-size: 0.95rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 18px;
+}
+.dyk a {
+  color: var(--ink);
+  font-weight: 600;
+}
+.dyk .link-button {
+  font-size: inherit;
+}
+.dyk.in-aside {
+  display: none;
+}
 @media (min-width: 900px) {
   .landing {
     grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
     align-items: start;
   }
-  .landing .stage {
+  .landing .aside {
     position: sticky;
     top: 28px;
     margin-top: 18px;
+  }
+  .dyk.in-side {
+    display: none;
+  }
+  .dyk.in-aside {
+    display: grid;
+    width: min(100%, 600px);
+    justify-self: center;
   }
 }
 

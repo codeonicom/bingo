@@ -1,24 +1,31 @@
 // /boards and /boards/NUMBER: the board index. Every board has a number, and every board the server deals is written down
-// under it. This page shows how far that has got out of all of them, takes a number and shows its board, and keeps a
-// straight face about the rest. The figures come from `GET /api/boards` (worker/boards-route.ts).
+// under it. This page shows how far that has got out of all of them, what 15.5 septillion is like, takes a number and
+// shows its board, and keeps a straight face about the rest. The figures come from `GET /api/boards`
+// (worker/boards-route.ts); what does not need them (the ladder and the comparisons) shows even when it cannot be had.
 import { useEffect, useState } from 'react';
 import type { BoardsReply } from '../shared/boards-reply';
 import { SHOWN_SIZE } from '../shared/boards-reply';
 import { readBoardNumber } from '../shared/board-number';
 import { finishEstimate } from '../shared/estimate';
 import { grouped } from '../shared/figures';
+import { boardCount } from '../shared/rank';
 import { BoardsComputer } from './BoardsComputer';
 import { BoardsCount } from './BoardsCount';
 import { BoardsFirst } from './BoardsFirst';
+import { BoardsHero } from './BoardsHero';
+import { BoardsLadder } from './BoardsLadder';
 import { BoardsLine } from './BoardsLine';
 import { LookupCard } from './BoardsLookup';
+import { BoardsMilestones } from './BoardsMilestones';
 import { BoardsPatterns } from './BoardsPatterns';
+import { BoardsRace } from './BoardsRace';
 import { BoardsRate } from './BoardsRate';
+import { BoardsReferences } from './BoardsReferences';
 import { BoardsRepeats } from './BoardsRepeats';
-import { addressOfBoard, fetchBoards, lastBoardRank } from './boards';
-import { Digits } from './Digits';
-import { Link } from './Link';
+import { BoardsSample, BoardsYours } from './BoardsYours';
+import { fetchBoards, lastBoardRank, randomRank } from './boards';
 import './boards.css';
+import './boards-more.css';
 
 type Load = { reply: BoardsReply } | 'failed' | 'loading';
 
@@ -29,6 +36,7 @@ export function BoardsPage({ rank }: { rank: string | null }) {
   const [load, setLoad] = useState<Load>('loading');
   const [now] = useState(Date.now);
   const [last] = useState(lastBoardRank);
+  const [sample] = useState(() => randomRank());
   const title =
     entry?.ok === true ? `Board no. ${grouped(entry.rank)} - Bingo` : 'Board index - Bingo';
 
@@ -61,7 +69,55 @@ export function BoardsPage({ rank }: { rank: string | null }) {
       rank={rank}
       now={now}
       last={last}
+      sample={sample}
     />
+  );
+}
+
+/** The figures from the index, in the order the page shows them. */
+function Figures({
+  reply,
+  now,
+  last,
+  sample,
+}: {
+  reply: BoardsReply;
+  now: number;
+  last: bigint | null;
+  sample: bigint;
+}) {
+  const possible = BigInt(reply.possible);
+  const { server } = reply;
+  const different = BigInt(server.distinct);
+  const estimate = server.first
+    ? finishEstimate({ different, possible, firstDay: server.first.at, now })
+    : null;
+  const chance = server.line.reduce((sum, count) => sum + count, 0);
+  return (
+    <>
+      <BoardsHero totals={server} possible={possible} />
+      <BoardsCount totals={server} n={reply.n} />
+      <BoardsLadder possible={possible} />
+      <BoardsReferences possible={possible} />
+      <BoardsRace possible={possible} />
+      <BoardsRate
+        estimate={estimate}
+        different={different}
+        possible={possible}
+        firstDay={server.first?.at ?? null}
+        now={now}
+      />
+      <BoardsMilestones different={different} possible={possible} />
+      <div className="span-all board-row">
+        {last !== null && <BoardsYours last={last} possible={possible} />}
+        <BoardsSample first={sample} different={different} possible={possible} />
+        {server.first && <BoardsFirst first={server.first} n={reply.n} />}
+      </div>
+      {server.seen > 0 && <BoardsPatterns totals={server} n={reply.n} />}
+      {chance > 0 && <BoardsLine line={server.line} />}
+      {server.seen > 0 && <BoardsRepeats totals={server} possible={possible} />}
+      <BoardsComputer totals={reply.browser} />
+    </>
   );
 }
 
@@ -75,72 +131,43 @@ export function BoardsView({
   rank,
   now,
   last,
+  sample,
 }: {
   reply: BoardsReply | null;
   failed: boolean;
   rank: string | null;
   now: number;
   last: bigint | null;
+  sample: bigint;
 }) {
   const finding = <LookupCard rank={rank} lookup={reply?.lookup ?? null} failed={failed} />;
-
-  const intro = (
-    <header className="intro">
-      <h1>The board index</h1>
-      <p className="lead">
-        Every board this server deals is given its number and written down. This is how far that has
-        got.
-      </p>
-    </header>
-  );
-
-  if (!reply) {
-    return (
-      <div className="home boards-page">
-        {intro}
-        {finding}
-        {failed ? (
-          <p className="problem" role="alert">
-            The index could not be reached just now. Please try again in a moment.
-          </p>
-        ) : (
-          <p className="status">Loading…</p>
-        )}
-      </div>
-    );
-  }
-
-  const possible = BigInt(reply.possible);
-  const { server } = reply;
-  const estimate = server.first
-    ? finishEstimate({
-        different: BigInt(server.distinct),
-        possible,
-        firstDay: server.first.at,
-        now,
-      })
-    : null;
-  const chance = server.line.reduce((sum, count) => sum + count, 0);
+  const possible = boardCount(SHOWN_SIZE);
   return (
     <div className="home boards-page">
-      {intro}
+      <header className="intro span-all">
+        <p className="eyebrow">Every board has a number</p>
+        <h1>The board index</h1>
+        <p className="lead">
+          Every board this server deals is given its number and written down. This is how far that
+          has got.
+        </p>
+      </header>
       {rank !== null && finding}
-      <BoardsCount totals={server} possible={possible} n={reply.n} />
-      {last !== null && (
-        <section className="card" aria-labelledby="last-title">
-          <h2 id="last-title">Your last board</h2>
-          <p>
-            Your last board was no. <Digits value={last} /> of <Digits value={possible} />.{' '}
-            <Link href={addressOfBoard(last)}>Look it up</Link>
-          </p>
-        </section>
+      {reply ? (
+        <Figures reply={reply} now={now} last={last} sample={sample} />
+      ) : (
+        <>
+          {failed ? (
+            <p className="problem span-all" role="alert">
+              The index could not be reached just now. Please try again in a moment.
+            </p>
+          ) : (
+            <p className="status span-all">Loading…</p>
+          )}
+          <BoardsLadder possible={possible} />
+          <BoardsReferences possible={possible} />
+        </>
       )}
-      {estimate && <BoardsRate estimate={estimate} different={BigInt(server.distinct)} />}
-      {chance > 0 && <BoardsLine line={server.line} possible={possible} />}
-      {server.seen > 0 && <BoardsRepeats totals={server} possible={possible} />}
-      {server.seen > 0 && <BoardsPatterns totals={server} n={reply.n} />}
-      {server.first && <BoardsFirst first={server.first} n={reply.n} />}
-      <BoardsComputer totals={reply.browser} />
       {rank === null && finding}
     </div>
   );

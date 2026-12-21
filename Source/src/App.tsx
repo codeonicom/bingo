@@ -49,7 +49,7 @@ export function App() {
           : screen.kind === 'room' || screen.kind === 'solo'
             ? ' playing'
             : screen.kind === 'boards'
-              ? ' reading'
+              ? ' wide board-index'
               : '')
       }
     >
