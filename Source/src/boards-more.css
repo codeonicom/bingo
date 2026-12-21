@@ -112,13 +112,61 @@
   gap: 10px;
 }
 .pattern-cards li {
+  position: relative;
+  border: 1.5px solid var(--edge);
+  border-radius: 12px;
+}
+.pattern-cards li.open {
+  border-color: var(--mine);
+  z-index: 3;
+}
+.pattern-cards .face {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px 10px;
+  width: 100%;
   padding: 10px 12px;
-  border: 1.5px solid var(--edge);
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pattern-pop {
+  position: absolute;
+  z-index: 5;
+  width: 250px;
+  max-width: calc(100vw - 16px);
+  padding: 6px 0;
+}
+.pattern-pop .pop-body {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--card);
+  border: 1.5px solid var(--ink);
   border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+}
+.pattern-pop p {
+  margin: 0;
+  font-size: 0.92rem;
+}
+.pattern-pop .specimen {
+  max-width: none;
+}
+.pattern-pop .links .link-button,
+.pattern-pop .links a {
+  display: inline-block;
+  padding: 6px 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pattern-pop {
+    animation: appear 0.15s ease-out;
+  }
 }
 .pattern-cards .preview {
   grid-row: span 2;
