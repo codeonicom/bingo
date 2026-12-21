@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { type BoardsReply, emptyReply } from '../shared/boards-reply';
 import { boardCount } from '../shared/rank';
 import { BoardsView } from './BoardsPage';
+import { rowsText } from './BoardsPatterns';
 import type { Theme } from './look';
 
 const look = vi.hoisted(() => ({ theme: 'paper' as Theme }));
@@ -238,6 +239,16 @@ describe('the named patterns', () => {
     );
     expect(text).toContain('Snake40 boards');
     expect(text).toContain('Whirlpool0 boards');
+  });
+  it('is nine buttons, each closed until its preview is asked for', () => {
+    expect(html.match(/<button type="button" class="face" aria-expanded="false"/g)).toHaveLength(9);
+    expect(html).not.toContain('pattern-pop');
+    expect(html).not.toContain('aria-controls');
+  });
+  it('writes a board for a screen reader row by row', () => {
+    expect(rowsText([1, 2, 3, 4, 5, 6, 7, 8, 9], 3)).toBe(
+      'Row 1: 1, 2, 3. Row 2: 4, 5, 6. Row 3: 7, 8, 9.'
+    );
   });
   it('is left out before the first board', () => {
     expect(read(view())).not.toContain('Named patterns');
