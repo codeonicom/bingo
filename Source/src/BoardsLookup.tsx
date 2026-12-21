@@ -6,6 +6,7 @@ import { type BoardLookup, SHOWN_SIZE } from '../shared/boards-reply';
 import { type NumberRead, readBoardNumber, type Refusal } from '../shared/board-number';
 import { PATTERNS, patternOf } from '../shared/patterns';
 import { boardAt, boardCount } from '../shared/rank';
+import { wordsOf } from '../shared/references';
 import { shapeOf, symmetries } from '../shared/shape';
 import { BoardPicture } from './BoardPicture';
 import { addressOfBoard, dayLabel, go, randomRank, timesText } from './boards';
@@ -27,7 +28,7 @@ export function RefusalText({ why, n }: { why: Refusal; n: number }) {
     case 'too-big':
       return (
         <>
-          That is past the last board. There are <Digits value={total} /> boards, numbered 0 to{' '}
+          That is past the last board. There are {wordsOf(total, 1n)} boards, numbered 0 to{' '}
           <Digits value={total - 1n} />.
         </>
       );

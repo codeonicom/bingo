@@ -4,8 +4,9 @@
 // It runs only while it is on screen and the tab is in front, with one timer at a time. With
 // reduced motion it is a still picture of the finished game. The boards are for show: they are
 // hidden from screen readers, and a tap on a number starts a game against the computer.
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Board, type Call } from './Board';
+import { useOnScreen, useReducedMotion, useTabInFront } from './motion';
 import { DEMO_N, DEMO_OPPONENT, DEMO_WORD, demoGame, demoStart, linesAfter } from './demoGame';
 import { Themed } from './themes/Themed';
 import { Pens, movePen } from './Tool';
@@ -18,41 +19,6 @@ const LEAVE = 560;
 const ARRIVE = 800;
 
 type Phase = 'play' | 'leave' | 'arrive';
-
-function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(
-    () => matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-  useEffect(() => {
-    const query = matchMedia('(prefers-reduced-motion: reduce)');
-    const change = () => setReduced(query.matches);
-    query.addEventListener('change', change);
-    return () => query.removeEventListener('change', change);
-  }, []);
-  return reduced;
-}
-
-function useTabInFront(): boolean {
-  const [front, setFront] = useState(!document.hidden);
-  useEffect(() => {
-    const change = () => setFront(!document.hidden);
-    document.addEventListener('visibilitychange', change);
-    return () => document.removeEventListener('visibilitychange', change);
-  }, []);
-  return front;
-}
-
-function useOnScreen(ref: RefObject<Element | null>): boolean {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    const observer = new IntersectionObserver((entries) =>
-      setOn(entries[entries.length - 1].isIntersecting)
-    );
-    observer.observe(ref.current!);
-    return () => observer.disconnect();
-  }, [ref]);
-  return on;
-}
 
 /** Where the example game has got to. The page's headline follows it too. */
 export function useExample() {

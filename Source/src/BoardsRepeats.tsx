@@ -15,13 +15,6 @@ export function BoardsRepeats({ totals, possible }: { totals: PlaceTotals; possi
       <h2 id="repeats-title">Repeats</h2>
       <dl className="counts">
         <div>
-          <dt>Times a board came up again</dt>
-          <dd>
-            <Digits value={again} />
-          </dd>
-          <dd className="hint">The same board, dealt again.</dd>
-        </div>
-        <div>
           <dt>Turned or mirrored copies</dt>
           <dd>
             <Digits value={turned} />

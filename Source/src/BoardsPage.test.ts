@@ -28,6 +28,7 @@ const view = (
     rank: string | null;
     now: number;
     last: bigint | null;
+    sample: bigint;
   }> = {}
 ) =>
   renderToStaticMarkup(
@@ -37,6 +38,7 @@ const view = (
       rank: null,
       now: FIRST,
       last: null,
+      sample: 7n,
       ...props,
     })
   );
@@ -65,19 +67,33 @@ describe('an empty index', () => {
   const text = read(html);
   it('says 0 of all the boards, with a straight face', () => {
     expect(text).toContain('The board index');
-    expect(text).toContain(`0 of ${ALL} boards`);
+    expect(text).toContain(
+      'Different boards dealt so far0out of15.5 septillionboards there could be'
+    );
     expect(text).toContain('No boards yet.');
+  });
+  it('writes all 26 digits of the boards there could be once, under the exact numbers', () => {
+    expect(text.split(ALL)).toHaveLength(2);
+    expect(text.indexOf(ALL)).toBeGreaterThan(text.indexOf('The exact numbers'));
   });
   it('has a bar with a text equivalent, empty, and a share of 0', () => {
     expect(html).toContain('role="progressbar"');
     expect(html).toContain('aria-valuenow="0"');
-    expect(html).toContain(`aria-valuetext="0 percent done: 0 of ${ALL} boards"`);
+    expect(html).toContain(`aria-valuetext="0 percent done: 0 of 15.5 septillion boards"`);
     expect(html).toContain('style="width:0%"');
     expect(text).toContain('Done0 %');
-    expect(text).not.toContain('about');
+    expect(text).not.toContain('Done, about');
   });
-  it('hides the rate, the number line and the first board, and says nothing is NaN', () => {
-    expect(text).not.toContain('At this rate');
+  it('stretches one board to the Sun, as there is no orange part yet', () => {
+    expect(text).toContain(
+      'Stretch this bar from here to the Sun and one board would be about 11,000 times smaller than one hydrogen atom.'
+    );
+  });
+  it('says the end has not started, and puts the first milestone at 16 boards', () => {
+    expect(text).toContain('NeverIt has not started. That is one way never to finish.');
+    expect(text).toContain('1 in every septillion16 boards16 to go');
+  });
+  it('hides the number line and the first board, and says nothing is NaN', () => {
     expect(text).not.toContain('Where the boards fall');
     expect(text).not.toContain('The first board');
     expect(text).not.toMatch(/NaN|Infinity|undefined/);
@@ -85,7 +101,7 @@ describe('an empty index', () => {
   it('shows the count with its zeros and the explanation of a shape', () => {
     expect(text).toContain('Boards dealt by this server0');
     expect(text).toContain('Different shapes0');
-    expect(text).toContain('32 versions of each on 5 by 5');
+    expect(text).toContain('32 versions of each.');
     expect(text).toContain('25! = 25 × 24 × 23 × … × 2 × 1');
   });
   it('offers the lookup below, with the first and last boards a click away', () => {
@@ -109,19 +125,34 @@ describe('an index with boards', () => {
   it('writes the share with every zero, marked as about, and the bar to scale', () => {
     expect(text).toContain('Done, about0.00000000000000000000645 %');
     expect(text).toContain('The bar is to scale.');
-    expect(read(view({ reply: withData() }))).toContain(`1,000 of ${ALL} boards`);
+    expect(read(view({ reply: withData() }))).toContain('Different boards dealt so far1,000out of');
+    expect(text).toContain(
+      'the orange part would be about 11 times smaller than one hydrogen atom.'
+    );
   });
-  it('gives the estimate once there is a full day, set against the universe and the Sun', () => {
-    expect(text).toContain('At this rate');
-    expect(text).toContain('1,000 different boards in 1.5 days: about 667 a day.');
-    expect(text).toContain('If no board ever came up twice');
-    expect(text).toContain('Dealing at random, as the game does (about 58 times longer)');
-    expect(text).toMatch(/about [\d.]+ sextillion years/);
-    expect(text).toContain('times the age of the universe');
-    expect(text).toContain('times the time the Sun has left');
+  it('gives the year it is done once there is a full day, set against the universe', () => {
+    expect(text).toContain('When will it be done?');
+    // 58 × 25! × 1.5 days / 1,000 boards, in years, from 2026
+    expect(text).toContain('the last board turns up in about the year3.69 sextillion');
+    expect(text).toContain('about 667 new boards a day, over 1.5 days.');
+    expect(text).toContain('times the age of the universe from now.');
+    expect(text).toContain('about 58 times longer. If no board ever came up twice');
   });
   it('gives no estimate before a full day', () => {
-    expect(read(view({ reply: withData(), now: FIRST + DAY - 1 }))).not.toContain('At this rate');
+    expect(read(view({ reply: withData(), now: FIRST + DAY - 1 }))).toContain(
+      'Ask tomorrowThe estimate needs a full day of boards.'
+    );
+  });
+  it('marks the milestones reached and says how far the next one is', () => {
+    expect(text).toContain('1 in every septillion16 boardsReached');
+    expect(text).toContain('1 in every sextillion15,512 boards14,512 to go');
+    expect(text).toContain('1 in every quintillion15.5 million boardsNot yet');
+  });
+  it('picks a board at random and gives the chance it was dealt', () => {
+    expect(text).toContain('A board picked at random');
+    expect(text).toContain('Board no. 7.');
+    expect(text).toContain('It sits right at the start from the first board to the last.');
+    expect(text).toContain('The chance it has ever been dealt here: about 1 in 15.5 sextillion.');
   });
   it('draws the number line, described in words', () => {
     const html = view({ reply: withData() });
@@ -130,7 +161,7 @@ describe('an index with boards', () => {
       'aria-label="Boards dealt by chance, in 100 equal parts of the range from board 0 to the last board. 12 boards fall in 2 of the 100 parts. The busiest part holds 9."'
     );
     expect(html.match(/<span class="on"/g)).toHaveLength(2);
-    expect(read(html)).toContain('Board 15,511,210,043,330,985,983,999,999');
+    expect(read(html)).toContain('Board 0The last board');
   });
   it('shows the first board with its day', () => {
     const text = read(view({ reply: withData() }));
@@ -201,10 +232,12 @@ describe('the named patterns', () => {
     expect(text).toContain('Nine boards have names. 56 of the 1,500 dealt were one of them.');
     expect(text).toContain('Typewriter, Countdown and Rainfall are one shape');
   });
-  it('is a table a screen reader can read, with its columns and rows named', () => {
-    expect(html).toContain('<table class="patterns">');
-    expect(html).toContain('<th scope="col">Boards</th>');
-    expect(html).toContain('<th scope="row">Snake</th>');
+  it('is a list a screen reader can read, with each count said as boards', () => {
+    expect(html).toContain(
+      '<ol class="pattern-cards" aria-label="Boards that were exactly each named pattern, most used first">'
+    );
+    expect(text).toContain('Snake40 boards');
+    expect(text).toContain('Whirlpool0 boards');
   });
   it('is left out before the first board', () => {
     expect(read(view())).not.toContain('Named patterns');
@@ -310,7 +343,7 @@ describe('a lookup', () => {
   it('is kind about a number that is not a board, and useful', () => {
     const say = (rank: string) => read(view({ reply: withData(), rank }));
     expect(say('15511210043330985984000000')).toContain(
-      `That is past the last board. There are ${ALL} boards, numbered 0 to 15,511,210,043,330,985,983,999,999.`
+      'That is past the last board. There are 15.5 septillion boards, numbered 0 to 15,511,210,043,330,985,983,999,999.'
     );
     expect(say('abc')).toContain('That is not a number. Digits only; commas and spaces are fine.');
     expect(say('-4')).toContain('Boards start at 0, so there is nothing below it.');
@@ -329,8 +362,10 @@ describe('the last board this browser played', () => {
     const last = boardCount(5) - 1n;
     const html = view({ reply: withData(), last });
     expect(read(html)).toContain(
-      `Your last board was no. ${ALL.replace('984,000,000', '983,999,999')} of ${ALL}.`
+      `Your last board was no. ${ALL.replace('984,000,000', '983,999,999')}.`
     );
+    expect(read(html)).toContain('It sits about 99% of the way from the first board to the last.');
+    expect(read(html)).toContain('The chance of being dealt it again: 1 in 15.5 septillion.');
     expect(html).toContain('href="/boards/15511210043330985983999999"');
     expect(read(view({ reply: withData() }))).not.toContain('Your last board');
   });
@@ -342,5 +377,36 @@ describe('before the index answers', () => {
     const failed = view({ reply: null, failed: true });
     expect(read(failed)).toContain('The index could not be reached just now.');
     expect(failed).toContain('role="alert"');
+  });
+  it('still shows what 15.5 septillion is like, which needs no figures from the index', () => {
+    const text = read(view({ reply: null, failed: true }));
+    expect(text).toContain('How big is 15.5 septillion?');
+    expect(text).toContain('Put another way');
+  });
+});
+
+describe('what 15.5 septillion is like', () => {
+  const html = view();
+  const text = read(html);
+  it('climbs from a thousand to a septillion, with how long counting takes', () => {
+    expect(text).toContain('A thousand is a thousand ones. Each dot is one.');
+    expect(text).toContain('A million1 and 6 zerosCounting to it: 11.6 days');
+    expect(text).toContain('A septillion1 and 24 zerosCounting to it: 31.7 quadrillion years');
+    expect(text).toContain(
+      '15.5 septillion boards15.5 times a septillionCounting to it: 492 quadrillion years'
+    );
+    expect(html).toContain('Zoom out a thousand times');
+  });
+  it('sets it beside ten things, each with its sum a tap away, and estimates marked', () => {
+    expect(html.match(/class="card reference /g)).toHaveLength(10);
+    expect(text).toContain('1.89 quadrillion boards for every person on Earth');
+    expect(text).toContain('The sum, from an estimate');
+  });
+  it('has the machine dealing a million a second as a still sum when it cannot move', () => {
+    expect(text).toContain('Dealt in the first minute60,000,000');
+    expect(text).toContain('Time it needsabout 492 billion years');
+  });
+  it('offers a zoom on the bar, starting to scale', () => {
+    expect(text).toContain('The bar is to scale.Zoom in a thousand times');
   });
 });

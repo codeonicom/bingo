@@ -1,0 +1,305 @@
+/* THE BOARD INDEX, continued: the milestones, the drawn boards, the named patterns, the number line, the lookup, how the page widens, and its motion. */
+/* milestones */
+.badges {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+@media (min-width: 480px) {
+  .badges {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.badges li {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--edge);
+  border-radius: 12px;
+}
+.badges .what {
+  font-weight: 700;
+}
+.badges .need,
+.badges .state {
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+.badges .reached {
+  border-color: var(--mine);
+  background: color-mix(in srgb, var(--mine) 16%, var(--card));
+}
+.badges .next {
+  border: 2px dashed var(--ink);
+}
+.badges .next .state {
+  color: var(--mine-text);
+  font-weight: 600;
+}
+.badges .later {
+  opacity: 0.75;
+}
+
+/* boards drawn: yours, one at random, the first */
+.board-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 18px;
+}
+.board-card {
+  align-content: start;
+  container-type: inline-size;
+}
+.board-card > div {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+@container (min-width: 520px) {
+  .board-card > div {
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+.specimen {
+  width: 100%;
+  max-width: 300px;
+  margin: 0;
+}
+.board-card .specimen {
+  max-width: 240px;
+}
+.place {
+  display: grid;
+  gap: 6px;
+}
+.place .track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--soft);
+  background: var(--well);
+}
+.place .spot {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--mine);
+}
+.boards-page .links .link-button {
+  padding: 4px 0;
+  font-size: inherit;
+}
+.board-card .about {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.pattern-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  gap: 10px;
+}
+.pattern-cards li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--edge);
+  border-radius: 12px;
+}
+.pattern-cards .preview {
+  grid-row: span 2;
+  width: 44px;
+  height: 44px;
+  fill: var(--mine);
+}
+.pattern-cards .name {
+  font-weight: 600;
+  overflow-wrap: normal;
+}
+.pattern-cards .count {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pattern-cards .use {
+  grid-column: 2 / -1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--well);
+  overflow: hidden;
+}
+.pattern-cards .use span {
+  display: block;
+  height: 100%;
+  background: var(--mine);
+}
+
+.line {
+  height: 88px;
+  display: grid;
+  grid-template-columns: repeat(100, minmax(0, 1fr));
+  align-items: end;
+  gap: 1px;
+  border-bottom: 2px solid var(--ink);
+}
+.line span {
+  height: 2px;
+  background: var(--edge);
+}
+.line span.on {
+  background: var(--mine-text);
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: -6px 0 0;
+  color: var(--soft);
+  font-size: 0.85rem;
+}
+
+.lookup-form {
+  display: grid;
+  gap: 10px;
+}
+.lookup-form label {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.lookup-form .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.lookup-form .code {
+  min-width: 0;
+  flex: 1 1 11rem;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+}
+.lookup-form .links {
+  font-size: 0.92rem;
+}
+.lookup-form .links a,
+.lookup-form .links .link-button {
+  padding: 4px 0;
+}
+.found {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.facts {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.facts h3 {
+  margin: 0;
+  font: var(--weight) clamp(1.3rem, 4vw, 1.8rem) / 1.2 var(--display);
+  overflow-wrap: anywhere;
+}
+.facts p {
+  margin: 0;
+}
+
+/* wider: two columns of cards, the counts in a row of four, the comparisons in two, three and four */
+@media (min-width: 640px) {
+  .found {
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+@media (min-width: 700px) {
+  .boards-page {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+  }
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .reference-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* two of the ten are twice as wide, so the rows come out even at two, three and four across */
+  .reference.people,
+  .reference.everyone {
+    grid-column: span 2;
+  }
+}
+@media (min-width: 861px) {
+  .hero-figures {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 40px;
+  }
+  .hero .out-of {
+    text-align: right;
+  }
+  .ladder-body {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 28px;
+  }
+}
+@media (min-width: 1100px) {
+  .reference-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 2000px) {
+  .page.board-index {
+    max-width: 1560px;
+  }
+  .reference-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* motion: a zoom redraws the ruler from far apart, the fill grows into place, and the ladder shrinks the last picture
+   into one dot. None of it repeats on its own, and with reduced motion asked for there is none. */
+@media (prefers-reduced-motion: no-preference) {
+  .meter.zoomed {
+    animation: ruler 0.7s ease-out;
+  }
+  .meter.zoomed .fill {
+    animation: grow 0.9s ease-out;
+  }
+  .dots .out {
+    transform-box: view-box;
+    transform-origin: 1px 1px;
+    animation: shrink 1.1s cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  .found {
+    animation: appear 0.25s ease-out;
+  }
+}
+@keyframes ruler {
+  from {
+    background-size:
+      1000% 100%,
+      auto;
+  }
+}
+@keyframes grow {
+  from {
+    width: 0;
+  }
+}
+@keyframes shrink {
+  from {
+    transform: scale(50);
+  }
+}

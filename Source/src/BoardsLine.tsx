@@ -2,9 +2,8 @@
 // fall, in 100 equal parts of that range. Dealt fairly they spread evenly. It is a picture, so it is described in
 // words for a screen reader, with the same figures.
 import { grouped } from '../shared/figures';
-import { Digits } from './Digits';
 
-export function BoardsLine({ line, possible }: { line: number[]; possible: bigint }) {
+export function BoardsLine({ line }: { line: number[] }) {
   const most = Math.max(...line);
   const used = line.filter((count) => count > 0).length;
   const total = line.reduce((sum, count) => sum + count, 0);
@@ -31,9 +30,7 @@ export function BoardsLine({ line, possible }: { line: number[]; possible: bigin
       </div>
       <p className="axis">
         <span>Board 0</span>
-        <span>
-          Board <Digits value={possible - 1n} />
-        </span>
+        <span>The last board</span>
       </p>
     </section>
   );

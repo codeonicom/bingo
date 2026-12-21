@@ -1,39 +1,61 @@
-// "At this rate": when the index would be finished. Two estimates, each set against the age of the universe and the time
-// the Sun has left. Shown only when there is a full day of data (shared/estimate.ts decides).
-import { type Estimate, type Horizon, RANDOM_FACTOR } from '../shared/estimate';
-import { grouped, inWords, writtenText } from '../shared/figures';
+// "When will it be done?": the year the last board turns up, at the pace so far, dealing at random as the game does,
+// and set against the age of the universe. Shown once there is a full day of data (shared/estimate.ts decides).
+import { type Estimate, RANDOM_FACTOR } from '../shared/estimate';
+import { writtenText } from '../shared/figures';
+import { finishYear } from '../shared/progress';
+import { words } from '../shared/references';
 
-function Years({ title, horizon }: { title: string; horizon: Horizon }) {
+export function BoardsRate({
+  estimate,
+  different,
+  possible,
+  firstDay,
+  now,
+}: {
+  estimate: Estimate | null;
+  different: bigint;
+  possible: bigint;
+  firstDay: number | null;
+  now: number;
+}) {
+  const year =
+    estimate && firstDay !== null
+      ? finishYear({
+          different,
+          possible,
+          elapsed: BigInt(Math.floor(now - firstDay)),
+          year: new Date(now).getUTCFullYear(),
+        })
+      : null;
   return (
-    <div>
-      <dt>{title}</dt>
-      <dd>
-        about <b className="years">{inWords(horizon.years)}</b> years
-      </dd>
-      <dd className="hint">
-        {inWords(horizon.universe)} times the age of the universe, and {inWords(horizon.sun)} times
-        the time the Sun has left.
-      </dd>
-    </div>
-  );
-}
-
-export function BoardsRate({ estimate, different }: { estimate: Estimate; different: bigint }) {
-  const days = writtenText(estimate.days) === '1' ? 'day' : 'days';
-  return (
-    <section className="card" aria-labelledby="rate-title">
-      <h2 id="rate-title">At this rate</h2>
-      <p>
-        {grouped(different)} different {different === 1n ? 'board' : 'boards'} in{' '}
-        {inWords(estimate.days)} {days}: about {inWords(estimate.perDay)} a day.
-      </p>
-      <dl className="counts">
-        <Years title="If no board ever came up twice" horizon={estimate.noRepeats} />
-        <Years
-          title={`Dealing at random, as the game does (about ${RANDOM_FACTOR} times longer)`}
-          horizon={estimate.atRandom}
-        />
-      </dl>
+    <section className="card rate" aria-labelledby="rate-title">
+      <h2 id="rate-title">When will it be done?</h2>
+      {estimate && year ? (
+        <>
+          <p className="label">At today&rsquo;s pace, the last board turns up in about the year</p>
+          <p className="huge">{words(year)}</p>
+          <p>
+            That is about {words(estimate.atRandom.universe)} times the age of the universe from
+            now. The pace so far: about {words(estimate.perDay)} new boards a day, over{' '}
+            {words(estimate.days)} {writtenText(estimate.days) === '1' ? 'day' : 'days'}.
+          </p>
+          <p className="muted">
+            The game deals at random, so near the end it mostly deals boards it has seen, which
+            takes about {RANDOM_FACTOR.toString()} times longer. If no board ever came up twice, it
+            would still take about {words(estimate.noRepeats.years)} years.
+          </p>
+        </>
+      ) : different === 0n ? (
+        <>
+          <p className="huge">Never</p>
+          <p>It has not started. That is one way never to finish.</p>
+        </>
+      ) : (
+        <>
+          <p className="huge">Ask tomorrow</p>
+          <p>The estimate needs a full day of boards.</p>
+        </>
+      )}
     </section>
   );
 }

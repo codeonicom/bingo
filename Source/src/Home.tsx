@@ -5,6 +5,7 @@ import { type FormEvent, type KeyboardEvent, useState } from 'react';
 import { type Fill, NAME_MAX_LENGTH, type Starts, type TurnSeconds } from '../shared/game';
 import { fullAccount } from './account';
 import { Demo, useExample } from './Demo';
+import { DidYouKnow, useDidYouKnow } from './DidYouKnow';
 import { DEMO_WORD } from './demoGame';
 import { GamesInProgress } from './GamesInProgress';
 import { turnLength } from './labels';
@@ -22,6 +23,7 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
   const signedIn = fullAccount(known);
   const recent = useRecentGames(known);
   const example = useExample();
+  const didYouKnow = useDidYouKnow();
   const [fill, setFill] = useState<Fill>('random');
   const [starts, setStarts] = useState<Starts>('random');
   const [turnSeconds, setTurnSeconds] = useState<TurnSeconds>(30);
@@ -221,6 +223,9 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
           </div>
         </form>
 
+        {/* On a phone the card follows joining with a code; from 900 pixels it sits under the example game instead. */}
+        <DidYouKnow card={didYouKnow} className="in-side" />
+
         <GamesInProgress onOpen={onOpen} />
 
         {recent === 'loading' ? null : recent ? (
@@ -234,7 +239,10 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
         )}
       </div>
 
-      <Demo example={example} onPlay={playTheComputer} />
+      <div className="aside">
+        <Demo example={example} onPlay={playTheComputer} />
+        <DidYouKnow card={didYouKnow} className="in-aside" />
+      </div>
     </div>
   );
 }
