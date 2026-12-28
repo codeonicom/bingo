@@ -1,0 +1,66 @@
+/* The cards and notices of a game room: inviting and being invited, the rules, the result's extras, copying a link by
+   hand, the history notice and the question before leaving. Loaded after styles.css, which holds everything else. */
+.room .tray > .button {
+  justify-self: center;
+}
+.room .rules-panel {
+  order: 9;
+  flex: 1 0 100%;
+  padding: 12px 14px;
+  color: var(--ink);
+  text-align: left;
+  background: var(--card);
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+}
+.room .result .link-button {
+  color: var(--ink);
+}
+.result .rematch {
+  font-weight: 600;
+  color: var(--ink);
+}
+.result .rematch:empty {
+  display: none;
+}
+.invite .leave {
+  justify-self: start;
+}
+.invite .by-hand,
+.result .by-hand {
+  display: grid;
+  gap: 4px;
+  flex: 1 0 100%;
+  font-weight: 600;
+}
+.by-hand input {
+  font: inherit;
+  font-weight: 400;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+}
+.invited .steps + p {
+  font-weight: 600;
+}
+.room .unsaved {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 4px;
+}
+/* asked before a link leaves a running game: at the top of the window, wherever the link was */
+.ask.leaving {
+  position: fixed;
+  z-index: 30;
+  inset: max(8px, env(safe-area-inset-top)) 8px auto;
+  max-width: 28rem;
+  margin: 0 auto;
+  border: 2px solid var(--ink);
+  box-shadow: 0 4px 14px #0005;
+}

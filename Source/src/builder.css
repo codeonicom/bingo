@@ -20,6 +20,15 @@
   text-align: center;
   align-content: start;
 }
+/* one line each, so a player leaving or coming back moves nothing under a thumb */
+.builder .gist bdi {
+  display: inline-block;
+  max-width: 8em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
 .builder .setup {
   margin: 0;
 }
@@ -47,6 +56,9 @@
   position: relative;
   min-width: 0;
   min-height: 0;
+  /* the lettering the same board is played in */
+  font-family: var(--display);
+  font-weight: var(--weight);
   /* big numbers on a 5 by 5 board, smaller as the board widens, so an 8 by 8 board still fits 360 pixels */
   font-size: clamp(0.8rem, calc(32vw / var(--n)), 1.7rem);
   border-color: var(--ink);
@@ -131,6 +143,45 @@
   visibility: hidden;
 }
 
+.builder .dock {
+  display: grid;
+}
+.builder .dock-time {
+  display: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.builder .dock-time.low {
+  color: var(--mine-text);
+}
+@media (max-width: 599px) {
+  .builder .dock {
+    position: fixed;
+    z-index: 15;
+    inset: auto 0 0;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+    background: var(--card);
+    border-top: 2px solid var(--edge);
+  }
+  .builder .dock:has(.dock-time) {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-auto-flow: row;
+  }
+  .builder .dock-time {
+    display: block;
+  }
+  /* what is scrolled or tabbed to stops above the bar, and the end of the page can be scrolled clear of it */
+  html:has(.builder) {
+    scroll-padding-bottom: 92px;
+  }
+  .page.playing:has(.builder) {
+    padding-bottom: 80px;
+  }
+}
 .builder .use {
   width: 100%;
   min-height: 56px;

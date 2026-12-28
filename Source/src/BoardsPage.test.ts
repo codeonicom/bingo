@@ -40,6 +40,7 @@ const view = (
       now: FIRST,
       last: null,
       sample: 7n,
+      onRetry: () => {},
       ...props,
     })
   );

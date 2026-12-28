@@ -1,5 +1,5 @@
-// What the board index page needs besides drawing: asking the server, picking a number, reading the last board
-// this browser played, and going to another address without reloading.
+// What the board index page needs besides drawing: asking the server, picking a number, and reading the last board
+// this browser played.
 import type { BoardsReply } from '../shared/boards-reply';
 import { SHOWN_SIZE } from '../shared/boards-reply';
 import { boardCount, rankOf } from '../shared/rank';
@@ -18,12 +18,6 @@ export async function fetchBoards(key: string | null): Promise<BoardsReply | nul
   } catch {
     return null;
   }
-}
-
-/** Goes to another address of the app, as a link inside it does. */
-export function go(href: string): void {
-  history.pushState(null, '', href);
-  window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
 /** The address of one board. */

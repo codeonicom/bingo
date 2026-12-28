@@ -24,6 +24,7 @@ import { BoardsReferences } from './BoardsReferences';
 import { BoardsRepeats } from './BoardsRepeats';
 import { BoardsSample, BoardsYours } from './BoardsYours';
 import { fetchBoards, lastBoardRank, randomRank } from './boards';
+import { LoadProblem } from './LoadProblem';
 import './boards.css';
 import './boards-more.css';
 
@@ -37,6 +38,7 @@ export function BoardsPage({ rank }: { rank: string | null }) {
   const [now] = useState(Date.now);
   const [last] = useState(lastBoardRank);
   const [sample] = useState(() => randomRank());
+  const [attempt, setAttempt] = useState(0);
   const title =
     entry?.ok === true ? `Board no. ${grouped(entry.rank)} - Bingo` : 'Board index - Bingo';
 
@@ -48,12 +50,12 @@ export function BoardsPage({ rank }: { rank: string | null }) {
     return () => {
       current = false;
     };
-  }, [key]);
+  }, [key, attempt]);
 
-  // A new number moves the lookup to the top of the page, and a visit starts at the top.
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [rank]);
+  function tryAgain() {
+    setLoad('loading');
+    setAttempt((was) => was + 1);
+  }
 
   useEffect(() => {
     document.title = title;
@@ -66,6 +68,7 @@ export function BoardsPage({ rank }: { rank: string | null }) {
     <BoardsView
       reply={typeof load === 'object' ? load.reply : null}
       failed={load === 'failed'}
+      onRetry={tryAgain}
       rank={rank}
       now={now}
       last={last}
@@ -128,6 +131,7 @@ function Figures({
 export function BoardsView({
   reply,
   failed,
+  onRetry,
   rank,
   now,
   last,
@@ -135,6 +139,7 @@ export function BoardsView({
 }: {
   reply: BoardsReply | null;
   failed: boolean;
+  onRetry: () => void;
   rank: string | null;
   now: number;
   last: bigint | null;
@@ -158,9 +163,9 @@ export function BoardsView({
       ) : (
         <>
           {failed ? (
-            <p className="problem span-all" role="alert">
+            <LoadProblem className="span-all" onRetry={onRetry}>
               The index could not be reached just now. Please try again in a moment.
-            </p>
+            </LoadProblem>
           ) : (
             <p className="status span-all">Loading…</p>
           )}

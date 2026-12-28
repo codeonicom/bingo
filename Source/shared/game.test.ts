@@ -20,6 +20,7 @@ import {
   RESUME_AT_LEAST_MS,
   resume,
   type Seat,
+  peekFor,
   stateFor,
   statusFor,
   TIMEOUTS_TO_FORFEIT,
@@ -1241,5 +1242,63 @@ describe('a game saved before the clock setting', () => {
     place(game, 0, inOrder(5), NOW + 1000);
     place(game, 1, inOrder(5), NOW + 1000);
     expect(game.deadline).toBe(NOW + 1000 + FIRST);
+  });
+});
+
+describe('what the screen is told about how a turn or a game ended', () => {
+  const see = (game: Game) => stateFor(game, 0, [true, true], NOW);
+
+  it('says when the clock made the latest call, and only then', () => {
+    const game = moved();
+    expect(see(game).lastByClock).toBe(false);
+    expect(turnTimedOut(game, NOW + TURN, () => 0)).toBe(true);
+    expect(see(game).lastByClock).toBe(true);
+    expect(call(game, game.turn, 25, NOW + TURN)).toBeNull();
+    expect(see(game).lastByClock).toBe(false);
+  });
+
+  it('gives the number the clock called for you, only on your turn right after it', () => {
+    const game = moved();
+    const missing = game.turn;
+    const seen = () => stateFor(game, missing, [true, true], NOW).missedNumber;
+    turnTimedOut(game, NOW + TURN, () => 0);
+    const forced = game.called.at(-1);
+    expect(seen()).toBeNull(); // still the other's turn
+    call(game, game.turn, 25, NOW + TURN);
+    expect(seen()).toBe(forced);
+    call(game, game.turn, 24, NOW + TURN);
+    call(game, game.turn, 23, NOW + TURN);
+    expect(seen()).toBeNull();
+  });
+
+  it('says why a game was called off, and forgets it at a rematch', () => {
+    const late = started();
+    turnTimedOut(late, NOW + FIRST);
+    expect(see(late).calledOff).toBe('clock');
+
+    const left = started();
+    expect(giveUp(left, 1, true)).toBeNull();
+    expect(see(left).calledOff).toBe('player');
+    rematch(left, 0, NOW);
+    rematch(left, 1, NOW);
+    expect(see(left).calledOff).toBeNull();
+
+    const given = moved();
+    expect(giveUp(given, 0)).toBeNull();
+    expect(see(given).calledOff).toBeNull();
+  });
+
+  it('tells a browser about to join whether it has a seat, naming nobody', () => {
+    const game = newGame('abc234', {
+      word: 'BINGO',
+      fill: 'random',
+      starts: 'creator',
+      turnSeconds: 30,
+    });
+    join(game, 'key-a', 'Ann', NOW);
+    expect(peekFor(game, 'key-b')).toEqual({ seat: 'free', fill: 'random', turnSeconds: 30 });
+    join(game, 'key-b', 'Bob', NOW);
+    expect(peekFor(game, 'key-b').seat).toBe('yours');
+    expect(peekFor(game, 'key-c').seat).toBe('taken');
   });
 });

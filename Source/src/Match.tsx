@@ -9,8 +9,9 @@ import { Board, type Call } from './Board';
 import { Calls } from './Calls';
 import type { useAttention } from './attention';
 import { type Mute, Controls } from './Controls';
-import { MuteButton, Reactions } from './Reactions';
-import { type Challenge, Result } from './Result';
+import { Reactions } from './Reactions';
+import { Result } from './Result';
+import type { Challenge } from './ResultActions';
 import { type Bubbles, newest, Scores } from './Scores';
 import { canReact, type NudgeEvent } from './signals';
 import { Pens, flyInk, movePen, reducedMotion } from './Tool';
@@ -125,6 +126,7 @@ interface MatchProps {
   /** Given in a game against the computer. */
   challenge?: Challenge;
   send: (message: ClientMessage) => void;
+  onLeave: () => void;
 }
 
 /** The game on the table: the players, the turn, the board and its calls, and after the end the result. */
@@ -139,6 +141,7 @@ export function Match({
   mute,
   challenge,
   send,
+  onLeave,
 }: MatchProps) {
   // This function is long: the board, the bar and the result are one picture drawn from the same few values.
   const board = state.board!;
@@ -183,17 +186,16 @@ export function Match({
           state={state}
           calls={calls}
           onRematch={() => send({ type: 'rematch' })}
+          onLeave={onLeave}
           challenge={challenge}
           bubble={onLines ? newest(bubbles) : null}
           extra={
             !challenge && (
-              <>
-                <Reactions
-                  enabled={canReact(state)}
-                  onSend={(id) => send({ type: 'reaction', id })}
-                />
-                <MuteButton name={theirName} muted={mute.muted} onToggle={mute.toggle} />
-              </>
+              <Reactions
+                enabled={canReact(state)}
+                onSend={(id) => send({ type: 'reaction', id })}
+                mute={{ name: theirName, muted: mute.muted, onToggle: mute.toggle }}
+              />
             )
           }
         />

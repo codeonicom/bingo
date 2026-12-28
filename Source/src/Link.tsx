@@ -23,6 +23,16 @@ export function staysInApp(event: {
   );
 }
 
+/**
+ * Moves to another address of the app, which opens at its top. Every move the app makes goes through here; back and
+ * forward do not, so there the browser puts the page back where it was.
+ */
+export function go(href: string): void {
+  history.pushState(null, '', href);
+  window.scrollTo(0, 0);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
 export function Link({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a
@@ -30,8 +40,7 @@ export function Link({ href, children }: { href: string; children: ReactNode }) 
       onClick={(event) => {
         if (!staysInApp({ ...event, target: event.currentTarget.target })) return;
         event.preventDefault();
-        history.pushState(null, '', href);
-        window.dispatchEvent(new PopStateEvent('popstate'));
+        go(href);
       }}
     >
       {children}

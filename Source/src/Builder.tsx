@@ -51,6 +51,8 @@ export interface BuilderProps {
    * board had its rest filled at random first, and `differed` that the board is not the one the room gave.
    */
   onUse: (board: Board, info: UseInfo) => void;
+  /** A later round: the heading takes the focus if nothing has it. */
+  focusHeading?: boolean;
 }
 
 export function Builder(props: BuilderProps) {
@@ -63,6 +65,13 @@ export function Builder(props: BuilderProps) {
   const useButton = useRef<HTMLButtonElement>(null);
   const section = useRef<HTMLElement>(null);
   const sent = useRef(false);
+  // Back here for a new round: the button that was pressed has gone with the result, so the heading takes the focus.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { focusHeading } = props;
+  useEffect(() => {
+    if (focusHeading && (!document.activeElement || document.activeElement === document.body))
+      heading.current?.focus();
+  }, [focusHeading]);
   function use(byTimer = false) {
     if (sent.current) return; // pressed at the last moment, or sent by the timer: once
     sent.current = true;
@@ -97,6 +106,8 @@ export function Builder(props: BuilderProps) {
   }
   /** A pattern that is already the board the room gave is put back on screen here, and asks the room for nothing. */
   function pattern(id: string) {
+    // On a phone the patterns are below the board they change.
+    section.current?.querySelector('.board.build')?.scrollIntoView({ block: 'nearest' });
     if (isDraftPattern(props.draft, id, n)) mine.restore(patternSaid(id));
     else props.onPattern(id);
   }
@@ -105,28 +116,37 @@ export function Builder(props: BuilderProps) {
   const rank = full ? rankOf(work.cells) : null;
   return (
     <section className="place builder" aria-labelledby={headingId} ref={section}>
-      <h2 id={headingId}>Build your board</h2>
+      <h2 id={headingId} tabIndex={-1} ref={heading}>
+        Build your board
+      </h2>
 
-      <div className="gist">
-        {deadline !== null ? (
-          <p role="timer" className={seconds !== null && seconds <= 10 ? 'setup low' : 'setup'}>
-            <b className="time">{clockText(seconds ?? 0)}</b> left. When time runs out you play the
-            board you see.
-          </p>
-        ) : (
-          clockWaits && (
-            <p className="setup">
-              Take your time. You get {SETUP_SECONDS} seconds once your friend joins.
+      {/* Against the computer there is no clock and nobody to wait for, so no room is kept for them. */}
+      {(deadline !== null || clockWaits || other) && (
+        <div className="gist">
+          {deadline !== null ? (
+            <p role="timer" className={seconds !== null && seconds <= 10 ? 'setup low' : 'setup'}>
+              <b className="time">{clockText(seconds ?? 0)}</b> left. When time runs out you play
+              the board you see.
             </p>
-          )
-        )}
-        {other && (
-          <p className="muted">
-            <bdi>{other.name}</bdi> {other.ready ? 'has used their board.' : 'is still building.'}
-            {!other.here && ' They are away right now.'}
-          </p>
-        )}
-      </div>
+          ) : (
+            clockWaits && (
+              <p className="setup">
+                Take your time. You get {SETUP_SECONDS} seconds once your friend joins.
+              </p>
+            )
+          )}
+          {other && (
+            <p className="muted">
+              <bdi>{other.name}</bdi>{' '}
+              {!other.here
+                ? 'is away.'
+                : other.ready
+                  ? 'has used their board.'
+                  : 'is still building.'}
+            </p>
+          )}
+        </div>
+      )}
 
       <BuilderSquares
         n={n}
@@ -138,17 +158,6 @@ export function Builder(props: BuilderProps) {
         onPutBack={mine.putBack}
       />
 
-      <p className="number" aria-live="off">
-        {rank === null ? (
-          'The board has a number once every square is filled.'
-        ) : (
-          <>
-            Board no. <Digits value={rank.toString()} /> of{' '}
-            <Digits value={boardCount(n).toString()} />
-          </>
-        )}
-      </p>
-
       <div className={'talk' + (problem ? ' refused' : '')}>
         <p role="status" className="said">
           <span aria-hidden="true">{mine.said.shown}</span>
@@ -159,15 +168,23 @@ export function Builder(props: BuilderProps) {
         </p>
       </div>
 
-      <button
-        ref={useButton}
-        type="button"
-        className="button primary use"
-        disabled={!full}
-        onClick={() => use()}
-      >
-        {props.useLabel ?? 'Use this board'}
-      </button>
+      {/* On a phone this is a bar fixed to the bottom, with the time left, so both stay in reach while choosing. */}
+      <div className="dock">
+        {seconds !== null && (
+          <span className={seconds <= 10 ? 'dock-time low' : 'dock-time'} aria-hidden="true">
+            <b>{clockText(seconds)}</b> left
+          </span>
+        )}
+        <button
+          ref={useButton}
+          type="button"
+          className="button primary use"
+          disabled={!full}
+          onClick={() => use()}
+        >
+          {props.useLabel ?? 'Use this board'}
+        </button>
+      </div>
 
       <div className="kit">
         <button type="button" className="button" disabled={jumblesLeft <= 0} onClick={jumble}>
@@ -190,6 +207,16 @@ export function Builder(props: BuilderProps) {
       </div>
 
       <PatternPicker n={n} current={work.cells} onPick={pattern} />
+      <p className="number" aria-live="off">
+        {rank === null ? (
+          'The board has a number once every square is filled.'
+        ) : (
+          <>
+            Board no. <Digits value={rank.toString()} /> of{' '}
+            <Digits value={boardCount(n).toString()} />
+          </>
+        )}
+      </p>
     </section>
   );
 }

@@ -2,6 +2,7 @@
 // It asks each room how it stands without joining it, so it makes no guest account and needs no ticket.
 import { useEffect, useState } from 'react';
 import type { RoomStatus } from '../shared/messages';
+import { CopyLink, roomLink } from './CopyLink';
 import { mySecret } from './me';
 import { forgetGame, myGames } from './rememberedGames';
 
@@ -16,9 +17,10 @@ function describe(row: Row) {
   return row.yourTurn ? (
     'Your turn'
   ) : (
-    <>
+    // one item of the row, so the row's gap does not part the name from its "'s"
+    <span>
       <bdi>{row.opponent}</bdi>'s turn
-    </>
+    </span>
   );
 }
 
@@ -94,10 +96,18 @@ export function GamesInProgress({ onOpen }: { onOpen: (code: string) => void }) 
                 </span>
               )}
               <span className={yourMove(row) ? 'now' : 'muted'}>{describe(row)}</span>
+              {row.phase === 'waiting' && (
+                <span className="muted">
+                  Code <strong className="code">{row.code}</strong>
+                </span>
+              )}
             </span>
-            <button className="button" onClick={() => onOpen(row.code)}>
-              Continue
-            </button>
+            <span className="do">
+              {row.phase === 'waiting' && <CopyLink link={roomLink(row.code)} />}
+              <button className="button" onClick={() => onOpen(row.code)}>
+                Continue
+              </button>
+            </span>
           </li>
         ))}
       </ul>

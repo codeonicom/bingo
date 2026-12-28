@@ -11,7 +11,9 @@ import type {
   SeatOutcome,
   StatsLine,
 } from '../shared/history';
+import type { Seat } from '../shared/game';
 import type { Board } from '../shared/rules';
+import type { MoveEntry } from '../shared/turn-timing';
 import { mergeAccount } from './accounts-db';
 import { GONE_PREFIX } from './records-db';
 import { statsLine } from './stats';
@@ -50,6 +52,8 @@ interface GameRow {
   outcome: SeatOutcome;
   calls: number;
   called: string;
+  moves: string | null;
+  seat: Seat;
   board: string | null;
   opponent_board: string | null;
   opponent_id: string | null;
@@ -172,7 +176,7 @@ export async function gamesPage(
 ): Promise<GamesPage> {
   const { results } = await db
     .prepare(
-      `SELECT g.id, g.started_at, g.finished_at, g.mode, g.word, g.reason, mine.outcome, g.calls, g.called, mine.board,
+      `SELECT g.id, g.started_at, g.finished_at, g.mode, g.word, g.reason, mine.outcome, g.calls, g.called, g.moves, mine.seat, mine.board,
               theirs.board AS opponent_board, theirs.account_id AS opponent_id, theirs.account_kind AS opponent_account_kind, theirs.name AS opponent_name,
               p.handle AS player_handle
        FROM game_players mine
@@ -206,6 +210,9 @@ export async function gamesPage(
     outcome: row.outcome,
     calls: row.calls,
     called: JSON.parse(row.called) as number[],
+    calledByMe: row.moves
+      ? (JSON.parse(row.moves) as MoveEntry[]).map(([seat]) => seat === row.seat)
+      : null,
     board: row.board ? (JSON.parse(row.board) as Board) : null,
     opponentBoard: row.opponent_board ? (JSON.parse(row.opponent_board) as Board) : null,
     opponent: opponentOf(row),

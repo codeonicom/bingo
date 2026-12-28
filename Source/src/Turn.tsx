@@ -10,42 +10,48 @@ import type { ClientMessage, RoomState } from '../shared/messages';
 import { clockText } from './labels';
 import { nudgeButton, type NudgeEvent } from './signals';
 
-/** What the bar says under "Your turn." `missed` is how many turns the player has lost to the clock this round; `last` is the latest number called, if any. */
+/**
+ * What the bar says under "Your turn." `missed` is how many turns the player has lost to the clock this round; `last` is
+ * the latest number called, if any, `byClock` says the clock called it because the other player ran out of time, and
+ * `missedNumber` is the number the clock called for this player on their last turn, when that is how it went.
+ */
 export function yourTurnSaid(input: {
   name: ReactNode;
   firstMove: boolean;
   missed: number;
   nudged: boolean;
   last: number | undefined;
+  byClock?: boolean;
+  missedNumber?: number | null;
 }): ReactNode {
-  const { name, firstMove, missed, nudged, last } = input;
+  const { name, firstMove, missed, nudged, last, byClock, missedNumber } = input;
   // What is at stake is never hidden by a nudge.
   if (firstMove) return 'Make your first move, or the game is called off.';
+  if (nudged) {
+    return missed > 0 ? (
+      <>{name} is waiting. Miss one more and you lose.</>
+    ) : (
+      <>{name} is waiting for you.</>
+    );
+  }
+  const called = !last ? null : byClock ? (
+    <>
+      {name} ran out of time, so {last} was called.
+    </>
+  ) : (
+    <>
+      {name} called {last}.
+    </>
+  );
   if (missed > 0) {
     return (
       <>
-        {nudged ? (
-          <>{name} is waiting. </>
-        ) : last ? (
-          <>
-            {name} called {last}.{' '}
-          </>
-        ) : (
-          ''
-        )}
-        Miss one more and you lose.
+        {!!missedNumber && `You missed a turn, so ${missedNumber} was called for you. `}
+        {called} Miss one more and you lose.
       </>
     );
   }
-  if (nudged) return <>{name} is waiting for you.</>;
-  if (last) {
-    return (
-      <>
-        {name} called {last}.
-      </>
-    );
-  }
-  return 'Call a number.';
+  return called ?? 'Call a number.';
 }
 
 /** The words on the left of the bar: who paused, or whose turn it is and what they are asked or told. */
@@ -84,6 +90,8 @@ export function turnWords(input: {
             missed: state.players[state.you]!.missed ?? 0,
             nudged,
             last,
+            byClock: state.lastByClock,
+            missedNumber: state.missedNumber,
           })}
         </span>
       </>
@@ -92,16 +100,26 @@ export function turnWords(input: {
   if (firstMove) {
     return (
       <strong className="head">
-        {name}'s first move.{dots}
+        {name}
+        <span>'s first move.</span>
+        {dots}
       </strong>
     );
   }
   return (
     <>
       <strong className="head">
-        {name}'s turn.{dots}
+        {name}
+        <span>'s turn.</span>
+        {dots}
       </strong>{' '}
-      <span className="said">{last ? 'You called ' + last + '.' : ''}</span>
+      <span className="said">
+        {!last
+          ? ''
+          : state.lastByClock
+            ? `You ran out of time, so ${last} was called for you.`
+            : `You called ${last}.`}
+      </span>
     </>
   );
 }
@@ -160,6 +178,13 @@ export function Turn({
   // Focus goes with the buttons: to Resume when the pause starts, and back to the bar when it ends and Resume goes away.
   const bar = useRef<HTMLDivElement>(null);
   const action = useRef<HTMLButtonElement>(null);
+  // Play has started: the bar is brought into view, and takes the focus when the button that had it has gone.
+  useEffect(() => {
+    const turn = bar.current!;
+    if (turn.getBoundingClientRect().top < 0) turn.closest('.room')?.scrollIntoView();
+    if (!document.activeElement || document.activeElement === document.body)
+      turn.focus({ preventScroll: true });
+  }, []);
   const paused = !!state.pause;
   const wasPaused = useRef(paused);
   useEffect(() => {

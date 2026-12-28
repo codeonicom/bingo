@@ -12,13 +12,14 @@
 //   GET  /api/players/HANDLE        a full account's public profile
 //   POST /api/games/computer        a finished game against the computer, to be counted (api.ts)
 //   POST /api/rooms/CODE/status     how a game stands, for a browser that holds a seat in it
+//   POST /api/rooms/CODE/peek       whether a browser about to join has a seat, and the kind of game
 //   POST /api/rooms/CODE/fail-next-record   local copies only: the live test makes a record write fail
 //
 // Once a day the Worker also runs `scheduled`, which clears the abandons older than 30 days (abandons-db.ts).
 //
 // A room is a Durable Object (room.ts): one small server per game that both
 // players reach by the room's code, wherever they are.
-import { readSettings } from '../shared/game';
+import { CODE_LENGTH, readSettings } from '../shared/game';
 import { clearOldAbandons } from './abandons-db';
 import { apiRoute, boundedText } from './api';
 import { boardsRoute } from './boards-route';
@@ -46,9 +47,8 @@ export interface Env {
 
 // Letters and digits that are hard to mix up when read aloud or typed: no i, l, o, 0 or 1.
 const CODE_CHARACTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
-const CODE_LENGTH = 6;
-/** A status request is a secret and a pair of braces. */
-const MAX_STATUS_BYTES = 1024;
+/** Asking about a room (status or peek) sends a secret and a pair of braces. */
+const MAX_ASK_BYTES = 1024;
 
 function randomCode(): string {
   const picks = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
@@ -90,11 +90,17 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
   return Response.json({ error: 'Could not make a room. Please try again.' }, { status: 503 });
 }
 
-// The one browser that holds a seat is told how its game stands; anyone else, and a code with no room, gets a 404.
-async function roomStatus(request: Request, env: Env, code: string): Promise<Response> {
+// status: the one browser that holds a seat is told how its game stands; anyone else gets a 404.
+// peek: any browser with the code is told whether it can join. A code with no room is a 404 for both.
+async function askRoom(
+  request: Request,
+  env: Env,
+  code: string,
+  question: 'status' | 'peek'
+): Promise<Response> {
   const reply = (body: unknown, status = 200) =>
     Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
-  const text = await boundedText(request, MAX_STATUS_BYTES);
+  const text = await boundedText(request, MAX_ASK_BYTES);
   let body: { secret?: unknown } | null = null;
   try {
     body = text === null ? null : JSON.parse(text);
@@ -104,8 +110,11 @@ async function roomStatus(request: Request, env: Env, code: string): Promise<Res
   const secret = body?.secret;
   if (typeof secret !== 'string' || secret.length < 16 || secret.length > 200)
     return reply({ error: 'That request could not be read.' }, 400);
-  const found = await roomFor(env, code).status(secret);
-  return found ? reply(found) : reply({ error: 'There is no game for you with that code.' }, 404);
+  const room = roomFor(env, code);
+  const found = question === 'status' ? await room.status(secret) : await room.peek(secret);
+  // `gone` tells the app this is an answer about the room, not an address that does not exist.
+  const none = { error: 'There is no game for you with that code.', gone: true };
+  return found ? reply(found) : reply(none, 404);
 }
 
 export default {
@@ -152,8 +161,9 @@ export default {
         : Response.json({ error: 'There is no game with that code.' }, { status: 404 });
     }
 
-    const status = pathname.match(/^\/api\/rooms\/([a-z0-9]{6})\/status$/);
-    if (status && request.method === 'POST') return roomStatus(request, env, status[1]);
+    const asked = pathname.match(/^\/api\/rooms\/([a-z0-9]{6})\/(status|peek)$/);
+    if (asked && request.method === 'POST')
+      return askRoom(request, env, asked[1], asked[2] as 'status' | 'peek');
 
     const socket = pathname.match(/^\/api\/rooms\/([a-z0-9]{6})\/socket$/);
     if (socket && request.method === 'GET') return roomFor(env, socket[1]).fetch(request);

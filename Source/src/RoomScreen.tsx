@@ -3,8 +3,8 @@
 // The room on the server decides what is happening and sends the whole state
 // after every change (see shared/messages.ts). This screen only draws that
 // state and sends the player's actions.
-import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { NAME_MAX_LENGTH, otherSeat, type Seat } from '../shared/game';
+import { useEffect, useRef, useState } from 'react';
+import { otherSeat, type Seat } from '../shared/game';
 import { Board, type Call } from './Board';
 import { ALREADY_STARTED } from '../shared/builder';
 import { BoardSet } from './BoardSet';
@@ -14,19 +14,23 @@ import { rememberLastBoard } from './boards';
 import { accountsAddress, fullAccount, noticeKind } from './account';
 import { useAttention } from './attention';
 import { type Mute } from './Controls';
+import { AskName } from './AskName';
+import { HowToPlay } from './HowToPlay';
 import { Invite } from './Invite';
-import { myName, rememberName } from './me';
+import { LeaveGuard } from './LeaveGuard';
+import { myName } from './me';
 import { Match } from './Match';
 import { isMuted, setMuted } from './mute';
 import { Bubble, MuteButton, Reactions, useBubble } from './Reactions';
-import type { Challenge } from './Result';
+import type { Challenge } from './ResultActions';
 import { type Bubbles, newest, Scores } from './Scores';
 import { canReact } from './signals';
 import { SoundButton } from './SoundButton';
 import { startRoom } from './startRoom';
+import { type Stopped, StoppedCard } from './StoppedCard';
 import { closePicker } from './ThemePicker';
 import { Themed } from './themes/Themed';
-import { type Connection, useRoom } from './useRoom';
+import { useRoom } from './useRoom';
 import { useSoloRoom } from './useSoloRoom';
 import { useAccount } from './WhoAmI';
 
@@ -50,7 +54,7 @@ export function RoomScreen({
     if (!looked) return <p className="status">Connecting…</p>;
     const account = fullAccount(known);
     // Someone who opened a shared link has not been asked for a name yet.
-    if (!account && !name) return <AskName onDone={setName} />;
+    if (!account && !name) return <AskName code={code} onDone={setName} onLeave={onLeave} />;
     joinedAs.current = account ? account.name : name;
   }
   // eslint-disable-next-line react-hooks/refs -- the name joined with is remembered in a ref on purpose so a later name change does not move the player to another game
@@ -106,38 +110,6 @@ function Online({ code, name, onLeave }: { code: string; name: string; onLeave: 
   return <Room room={room} code={code} onLeave={onLeave} />;
 }
 
-function AskName({ onDone }: { onDone: (name: string) => void }) {
-  const [typed, setTyped] = useState('');
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const name = typed.trim() || 'Guest';
-    rememberName(name);
-    onDone(name);
-  }
-  return (
-    <form className="card narrow" onSubmit={submit}>
-      <h2>You have been invited to a game</h2>
-      <label className="field">
-        <span>Your name</span>
-        <input
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-          maxLength={NAME_MAX_LENGTH}
-          placeholder="Shown to the other player"
-          autoFocus
-        />
-      </label>
-      <button className="button primary">Join the game</button>
-    </form>
-  );
-}
-
-const CONNECTION_PROBLEMS: Partial<Record<Connection, string>> = {
-  full: 'This game already has two players.',
-  replaced: 'This game is open in another tab or window. Carry on there.',
-  gone: 'There is no game with this code. It may have ended.',
-};
-
 interface RoomProps {
   room: ReturnType<typeof useRoom>;
   code: string;
@@ -182,6 +154,7 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
   // board from the builder in this visit (so focus goes to what replaces it).
   const [lastSecond, setLastSecond] = useState<LastSecond | null>(null);
   const [usedHere, setUsedHere] = useState(false);
+  const [noticeRead, setNoticeRead] = useState(false);
   // The board a player is settled on is the one the board index page shows as "your last board".
   const settled = state?.board;
   const settledSize = state?.n;
@@ -194,17 +167,8 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
   const theirs = useBubble(reactions[other]);
   const bubbles: Bubbles = { mine, theirs: muted ? null : theirs };
 
-  const stopped = CONNECTION_PROBLEMS[connection];
-  if (stopped) {
-    return (
-      <div className="card narrow">
-        <h2>{stopped}</h2>
-        <button className="button" onClick={onLeave}>
-          Back to the start
-        </button>
-      </div>
-    );
-  }
+  if (connection === 'full' || connection === 'replaced' || connection === 'gone')
+    return <StoppedCard why={connection satisfies Stopped} onLeave={onLeave} />;
   if (!state) return <p className="status">Connecting…</p>;
 
   const them = state.players[otherSeat(state.you)];
@@ -227,6 +191,16 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
 
   return (
     <Themed className="room">
+      <h1 className="hidden">
+        {them ? (
+          <>
+            Bingo game with <bdi>{them.name}</bdi>
+          </>
+        ) : (
+          'Bingo game'
+        )}
+      </h1>
+      <LeaveGuard active={state.phase === 'playing'} />
       <p className="hidden" role="status">
         {attention.said}
       </p>
@@ -236,17 +210,30 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
         </p>
       )}
 
-      {notice !== 'none' && (
+      {notice === 'banned' && (
         <p className="notice" role="status">
-          {notice === 'banned'
-            ? 'This account cannot be used, so this game is not being recorded. The game itself works.'
-            : 'This game will not be saved to your history because your account could not be reached. The game itself works.'}
+          This account cannot be used, so this game is not being recorded. The game itself works.
         </p>
+      )}
+      {notice === 'unreached' && !noticeRead && (
+        <div className="notice unsaved">
+          <span role="status">This game will not be saved to your history.</span>
+          <button className="link-button" onClick={() => setNoticeRead(true)}>
+            Dismiss
+          </button>
+        </div>
       )}
 
       {!inMatch && <Scores state={state} bubbles={bubbles} />}
 
-      {state.phase === 'waiting' && <Invite code={code} build={state.fill === 'manual'} />}
+      {state.phase === 'waiting' && (
+        <Invite
+          code={code}
+          build={state.fill === 'manual'}
+          turnSeconds={state.turnSeconds}
+          onLeave={onLeave}
+        />
+      )}
 
       {building && (
         <Builder
@@ -263,7 +250,8 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
           }
           useLabel={challenge ? 'Play' : undefined}
           problem={problem}
-          storeKey={code && code + ':' + state.round}
+          focusHeading={state.round > 1}
+          storeKey={(code || 'solo') + ':' + state.round}
           onJumble={() => send({ type: 'jumble' })}
           onPattern={(id) => send({ type: 'pattern', id })}
           onUse={(board, info) => {
@@ -287,6 +275,7 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
         <div className="actions controls">
           <Reactions enabled={canReact(state)} onSend={(id) => send({ type: 'reaction', id })} />
           <MuteButton name={theirName} muted={mute.muted} onToggle={mute.toggle} />
+          <HowToPlay />
         </div>
       )}
 
@@ -302,6 +291,7 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
           mute={mute}
           challenge={challenge}
           send={send}
+          onLeave={onLeave}
         />
       )}
 
@@ -321,6 +311,7 @@ export function Room({ room, code, onLeave, challenge }: RoomProps) {
       {state.phase === 'waiting' && (
         <div className="actions">
           <SoundButton />
+          <HowToPlay />
         </div>
       )}
 

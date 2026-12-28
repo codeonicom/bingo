@@ -99,6 +99,9 @@ main {
   color: var(--soft);
 }
 .trail .up {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   text-decoration: none;
 }
 .trail .up:hover {
@@ -186,6 +189,8 @@ main {
   white-space: nowrap;
 }
 .who-am-i a {
+  padding-block: 2px;
+  margin-block: -2px;
   color: var(--soft);
 }
 .who-am-i .name {
@@ -208,9 +213,11 @@ main {
 .bottom nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
+  gap: 2px 18px;
 }
 .bottom a {
+  display: inline-block;
+  padding-block: 2px;
   color: var(--soft);
 }
 
@@ -344,7 +351,7 @@ input[type='radio'] {
 .field input {
   font: inherit;
   padding: 12px 14px;
-  border: 1.5px solid var(--edge);
+  border: 2px solid var(--ink);
   border-radius: 12px;
   background: var(--card);
   color: var(--ink);
@@ -506,15 +513,27 @@ input[type='radio'] {
   stroke: var(--theirs);
   stroke-width: 6;
 }
+/* hidden until its stroke starts: round caps would show a dot on a stroke of no length */
 .word.live .cross {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: draw 0.16s ease-out 0.7s forwards;
+  opacity: 0;
+  animation: strike-out 0.16s ease-out 0.7s forwards;
 }
 .word .fresh .cross {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: draw 0.16s ease-out var(--d, 0s) forwards;
+  opacity: 0;
+  animation: strike-out 0.16s ease-out var(--d, 0s) forwards;
+}
+@keyframes strike-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
 }
 
 /* the turn bar keeps one height through a game, so the board never jumps: a solid bar for your turn, an outlined one for theirs */
@@ -522,8 +541,10 @@ input[type='radio'] {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
   align-items: center;
-  gap: 0 12px;
+  gap: 2px 12px;
+  container-type: inline-size;
   height: 5.8rem;
   padding: 8px 16px 14px;
   border: 2px dashed var(--edge);
@@ -549,21 +570,45 @@ input[type='radio'] {
   color: var(--theirs-text);
   border-color: var(--theirs);
 }
+/* The heading has the first row to itself but for the clock; what is said has the second, beside the nudge. */
+.turn .words,
+.turn .side {
+  display: contents;
+}
 .turn .head {
-  display: block;
+  grid-area: 1 / 1 / 2 / -1;
+  display: flex;
+  gap: 0;
+  align-items: baseline;
+  min-width: 0;
+  padding-right: 3.2rem;
   font: var(--weight) 1.9rem/1.1 var(--display);
+  font-size: clamp(1.15rem, 7.4cqi, 1.9rem);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+/* "No limit" is wider than a time. */
+.turn:has(.clock.none) .head {
+  padding-right: 5rem;
+}
+/* A long name is cut; the words after it and the dots are always whole. */
+.turn .head > span {
+  flex: none;
 }
 .turn .head.small {
+  display: block;
   font:
     700 1.05rem/1.25rem system-ui,
     sans-serif;
   white-space: normal;
 }
 .turn .head bdi {
-  max-width: 5.5em;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
+  overflow: hidden;
+}
+.turn .head.small bdi {
+  max-width: 8em;
   vertical-align: bottom;
 }
 .turn.mine .head {
@@ -576,6 +621,7 @@ input[type='radio'] {
   }
 }
 .turn .said {
+  grid-area: 2 / 1;
   display: block;
   font-size: 0.94rem;
   line-height: 1.2;
@@ -600,13 +646,43 @@ input[type='radio'] {
     transform: translateY(-5px);
   }
 }
-.turn .side {
-  display: grid;
-  justify-items: end;
-  gap: 6px;
+.turn .clock {
+  grid-area: 1 / 2;
+  justify-self: end;
+}
+.turn .slot,
+.turn .actions {
+  grid-area: 2 / 2;
+  justify-self: end;
 }
 .turn .actions {
   display: flex;
+}
+/* On your own turn there is no nudge to keep a place for, so the words take the whole row. */
+.turn.mine .said {
+  grid-column: 1 / -1;
+}
+@media (max-width: 480px) {
+  .turn {
+    height: 6.6rem;
+    padding-inline: 12px;
+  }
+  .turn .said {
+    font-size: 0.86rem;
+  }
+}
+/* The narrowest phones: a smaller heading, so "Computer's turn." and its dots are whole. */
+@media (max-width: 360px) {
+  .turn .head {
+    padding-right: 2.8rem;
+    font-size: clamp(1rem, 6.6cqi, 1.9rem);
+  }
+  .turn .clock.none {
+    font-size: 0.86rem;
+  }
+  .turn:has(.clock.none) .head {
+    padding-right: 3.7rem;
+  }
 }
 .turn .button {
   padding: 10px 16px;
@@ -732,12 +808,14 @@ input[type='radio'] {
 }
 .resume li {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
   min-width: 0;
 }
 .resume .what {
+  flex: 1 1 10rem;
   display: grid;
   gap: 2px;
   min-width: 0;
@@ -748,9 +826,20 @@ input[type='radio'] {
   min-width: 0;
   white-space: nowrap;
 }
+.resume .what > span > span {
+  display: flex;
+  min-width: 0;
+}
 .resume bdi {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.resume .do {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
 }
 .resume .button {
   flex: none;
@@ -876,15 +965,6 @@ input[type='radio'] {
 .key .mine {
   flex: none;
 }
-.key span::before {
-  content: '';
-  display: inline-block;
-  width: 0.6em;
-  height: 0.6em;
-  margin-right: 5px;
-  border-radius: 50%;
-  background: currentColor;
-}
 .calls ol {
   list-style: none;
   margin: 0;
@@ -902,6 +982,22 @@ input[type='radio'] {
 }
 .calls .none {
   color: var(--pencil);
+}
+/* each player's own mark, as on the board, so the two are told apart without colour */
+.callmark {
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 3px;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.callmark path {
+  stroke-width: 13;
+}
+.callmark path:not(.blot) {
+  stroke: currentColor;
 }
 .calls .mine,
 .key .mine {
@@ -1254,19 +1350,13 @@ path.drawn {
   align-content: stretch;
 }
 .mini span {
-  display: grid;
-  place-items: center;
   aspect-ratio: 1;
   min-width: 0;
-  overflow: hidden;
-  font-size: 0.5rem;
-  line-height: 1;
-  color: var(--soft);
+  color: var(--ink);
   background: var(--well);
   border-radius: 2px;
 }
 .mini span.on {
-  color: var(--ink);
   background: color-mix(in srgb, var(--mine) 35%, var(--card));
 }
 .mini.none span {
@@ -1301,6 +1391,9 @@ path.drawn {
   padding: 16px 0 8px;
   background: var(--paper);
 }
+.game-dialog-head .button {
+  flex: none;
+}
 .game-dialog h2 {
   font: var(--weight) 1.4rem/1.15 var(--display);
   overflow-wrap: anywhere;
@@ -1323,6 +1416,7 @@ path.drawn {
     transform: none;
   }
 }
+.home a,
 .game-dialog a,
 .status a,
 .notice a {
@@ -1332,8 +1426,9 @@ path.drawn {
   text-align: left;
 }
 
-/* THE HOME PAGE: the headline, then the two ways to play, then joining with a code, then the player's own games, with
-   an example game beside them. On a phone it is one column in that order, and the example comes last. */
+/* THE HOME PAGE: the headline, the player's games in progress when there are any, the two ways to play, joining with a
+   code, then how the last games went (or the rules), with an example game and "Did you know?" beside them. On a phone it
+   is one column in that order. */
 .page.wide {
   max-width: 1180px;
   padding: 0 clamp(16px, 3vw, 24px);
@@ -1405,7 +1500,8 @@ path.drawn {
   font-size: 0.92rem;
 }
 .start .name input,
-.join .code {
+.join .code,
+.lookup-form .code {
   min-height: 48px;
   padding: 10px 13px;
   border: 2px solid var(--ink);
@@ -1419,7 +1515,8 @@ path.drawn {
   min-width: 0;
 }
 .start .name input::placeholder,
-.join .code::placeholder {
+.join .code::placeholder,
+.lookup-form .code::placeholder {
   color: var(--soft);
   opacity: 1;
 }
@@ -1428,6 +1525,7 @@ path.drawn {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+  align-items: start;
   padding: 0 6px 6px 0;
 }
 .friend {
@@ -1436,10 +1534,12 @@ path.drawn {
   align-content: start;
 }
 /* Quick or Build, directly under "Play a friend": two pills in one row, the chosen one filled, and one short line */
+/* the margin and the column's gap leave 14px above the pills, clear of the hard shadow */
 .ways {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
+  margin-top: 6px;
 }
 .ways label {
   position: relative;
@@ -1532,6 +1632,10 @@ path.drawn {
   color: var(--ink);
   font-weight: 600;
 }
+/* a long summary breaks between the two settings, not inside one */
+.set summary b span {
+  display: inline-block;
+}
 .set .inner {
   display: flex;
   flex-wrap: wrap;
@@ -1557,6 +1661,9 @@ path.drawn {
 .join .code {
   flex: 1;
   width: 0;
+}
+.join .code,
+.lookup-form .code {
   font-family: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
 }
 .landing .button {
@@ -1621,6 +1728,7 @@ path.drawn {
 }
 .tally a {
   justify-self: start;
+  padding-block: 2px;
   color: var(--ink);
   text-underline-offset: 3px;
 }
@@ -1793,6 +1901,37 @@ path.drawn {
     width: 44px;
     height: 44px;
   }
+  /* text links are 44px to a finger; in the header the margins give the extra height back */
+  .who-am-i a {
+    display: inline-block;
+    padding-block: 12px;
+    margin-block: -12px;
+  }
+  .bottom a,
+  .dyk .links a,
+  .dyk .link-button,
+  .tally a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .logo {
+    min-height: 44px;
+    margin-block: -7px;
+  }
+  .bottom {
+    padding-block: 8px 12px;
+  }
+  .bottom nav {
+    row-gap: 0;
+  }
+}
+/* The trail's first link, above the width where it is a back arrow with its own size. */
+@media (pointer: coarse) and (min-width: 401px) {
+  .trail .up {
+    min-height: 44px;
+    margin-block: -10px;
+  }
 }
 
 /* a player's pen, which comes to the square and goes again */
@@ -1834,8 +1973,7 @@ path.drawn {
     min-height: 80px;
   }
 }
-/* "Did you know?": after joining with a code on a phone, under the example game from 900 pixels (one card, drawn in
-   whichever place fits). */
+/* "Did you know?": under the example game, which makes it the last thing on a phone. */
 .aside {
   display: grid;
   gap: 22px;
@@ -1843,7 +1981,6 @@ path.drawn {
 }
 .dyk {
   gap: 8px;
-  border-left: 5px solid var(--mine);
 }
 .dyk h2 {
   color: var(--mine-text);
@@ -1864,11 +2001,12 @@ path.drawn {
   color: var(--ink);
   font-weight: 600;
 }
+.dyk .links a {
+  display: inline-block;
+  padding-block: 2px;
+}
 .dyk .link-button {
   font-size: inherit;
-}
-.dyk.in-aside {
-  display: none;
 }
 @media (min-width: 900px) {
   .landing {
@@ -1880,11 +2018,7 @@ path.drawn {
     top: 28px;
     margin-top: 18px;
   }
-  .dyk.in-side {
-    display: none;
-  }
-  .dyk.in-aside {
-    display: grid;
+  .dyk {
     width: min(100%, 600px);
     justify-self: center;
   }
@@ -2372,6 +2506,10 @@ path.drawn {
   .burst path {
     animation: none;
     stroke-dashoffset: 0;
+  }
+  .word.live .cross,
+  .word .fresh .cross {
+    opacity: 1;
   }
   .latest,
   .calls li:last-child,

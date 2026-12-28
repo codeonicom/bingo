@@ -42,6 +42,7 @@ async function play(
     reason?: GameRecord['reason'];
     mode?: GameRecord['mode'];
     calls?: number;
+    moves?: GameRecord['moves'];
   } = {}
 ) {
   const winner = o.winner === undefined ? 0 : o.winner;
@@ -71,6 +72,7 @@ async function play(
     winnerSeat: winner,
     called: Array.from({ length: o.calls ?? 12 }, (_, i) => i + 1),
     seats: [seat(a, 0), seat(b, 1)],
+    moves: o.moves,
   };
   await writeRecord(db, record);
 }
@@ -168,6 +170,28 @@ describe('history', () => {
       const page = await (await get('/api/me/games?before=' + bad, ticket)).json<GamesPage>();
       expect(page.games).toHaveLength(20);
     }
+  });
+
+  it('says who made each call, from the side of whoever asks, when the record has it', async () => {
+    const cal = { id: 'api-cal', kind: 'guest', name: 'Cal' } as const;
+    const dot = { id: 'api-dot', kind: 'guest', name: 'Dot' } as const;
+    await play(cal, dot, { at: T + 10, calls: 2 });
+    await play(cal, dot, {
+      at: T + 20,
+      calls: 3,
+      moves: [
+        [1, 100, 0],
+        [0, 100, 0],
+        [1, 100, 1],
+      ],
+    });
+    const callers = async (who: typeof cal | typeof dot) => {
+      const ticket = await signTicket({ sub: who.id, kind: who.kind, name: who.name });
+      const page = await (await get('/api/me/games', ticket)).json<GamesPage>();
+      return page.games.map((game) => game.calledByMe);
+    };
+    expect(await callers(cal)).toEqual([[false, true, false], null]);
+    expect(await callers(dot)).toEqual([[true, false, true], null]);
   });
 
   it('shows the games with boards, the called numbers and the opponent as they were', async () => {

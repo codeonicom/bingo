@@ -1,6 +1,7 @@
 // The buttons under the board while a game is being played: pause, give up, react, sound and mute. Giving up asks first, in place.
 import { useEffect, useRef, useState } from 'react';
 import type { ClientMessage, RoomState } from '../shared/messages';
+import { HowToPlay } from './HowToPlay';
 import { MuteButton, Reactions } from './Reactions';
 import { canReact } from './signals';
 import { SoundButton } from './SoundButton';
@@ -56,6 +57,7 @@ export function Controls({ state, solo, mute, theirName, send }: ControlsProps) 
           <Reactions enabled={canReact(state)} onSend={(id) => send({ type: 'reaction', id })} />
         )}
         <SoundButton />
+        <HowToPlay />
         {!solo && <MuteButton name={theirName} muted={mute.muted} onToggle={mute.toggle} />}
       </div>
       {asking && (

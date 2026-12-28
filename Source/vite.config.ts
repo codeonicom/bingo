@@ -6,9 +6,10 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [react()],
   server: { proxy: { '/api': { target: 'http://127.0.0.1:8787', ws: true } } },
-  // themes.css and styles.css are read as text by the contrast test, so it must not be emptied like the other stylesheets.
+  // Tests read these stylesheets as text (contrast, and the board index's scoping), so they must not be emptied like the
+  // others.
   test: {
-    css: { include: [/(themes|styles)\.css/] },
+    css: { include: [/(themes|styles|room|boards|boards-more)\.css/] },
     include: ['shared/**/*.test.ts', 'worker/**/*.test.ts', 'src/**/*.test.ts'],
     exclude: ['**/node_modules/**', '**/*.d1.test.ts'],
   },

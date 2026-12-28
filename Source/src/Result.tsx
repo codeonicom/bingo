@@ -5,20 +5,18 @@
 // would have finished the word for you, that number circled on your board. A draw shows the number
 // that finished the word for both of you, with both marks on it. A game that ended on the clock,
 // by giving up or by being called off gets today's plain words, with nothing circled.
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
 import { otherSeat } from '../shared/game';
 import { oneAway } from '../shared/rules';
 import type { RoomState } from '../shared/messages';
-import { abandonLine } from './abandon';
 import { Board, type Call } from './Board';
 import { Calls } from './Calls';
 import { Bubble } from './Reactions';
+import { type Challenge, ResultActions } from './ResultActions';
+import { calledOffSaid, scoreSaid } from './resultWords';
 import type { ReactionEvent } from './signals';
 import { useDrawing } from './themes';
 import { Word } from './Word';
-
-/** Only a game against the computer can be turned into a game against a friend. */
-export type Challenge = { start: () => void; starting: boolean; problem: string };
 
 /** Where each firework goes: left and top in percent of the heading, its size in pixels and when it starts, in seconds. */
 const FIREWORKS = [
@@ -35,6 +33,7 @@ export function Result({
   state,
   calls,
   onRematch,
+  onLeave,
   challenge,
   bubble,
   extra,
@@ -42,13 +41,20 @@ export function Result({
   state: RoomState;
   calls: readonly Call[];
   onRematch: () => void;
+  onLeave: () => void;
   challenge?: Challenge;
   bubble?: ReactionEvent | null;
   extra?: ReactNode;
 }) {
   const look = useDrawing();
   const result = state.result!;
-  const me = state.players[state.you]!;
+  // The result takes the focus when whatever had it has gone with the game.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!document.activeElement || document.activeElement === document.body)
+      heading.current!.focus();
+  }, []);
+  const score = scoreSaid(state);
   const them = state.players[otherSeat(state.you)];
   const theirName = <bdi>{them?.name ?? 'The other player'}</bdi>;
   const won = result.winner === state.you;
@@ -71,10 +77,7 @@ export function Result({
   const detail = draw ? (
     'You both crossed out the word on the same number.'
   ) : result.reason === 'abandoned' ? (
-    <>
-      It was called off before it was played out, so it does not count as a game.{' '}
-      {abandonLine(state)}
-    </>
+    <>{calledOffSaid(state)}</>
   ) : result.reason === 'resign' ? (
     <>{loser} gave up.</>
   ) : result.reason === 'forfeit' ? (
@@ -99,7 +102,8 @@ export function Result({
 
   return (
     <>
-      <div className={'result' + (won ? ' won' : '')} style={size}>
+      {/* The room is kept for the big crossed word, which only a win on lines shows. */}
+      <div className={'result' + (won && onLines ? ' won' : '')} style={size}>
         {won &&
           FIREWORKS.map(([left, top, burst, delay], index) => (
             <svg
@@ -146,7 +150,9 @@ export function Result({
           )
         )}
         <div className="headline">
-          <h2>{headline}</h2>
+          <h2 ref={heading} tabIndex={-1}>
+            {headline}
+          </h2>
           {bubble && (
             <Bubble
               key={bubble.id}
@@ -164,6 +170,7 @@ export function Result({
             </>
           )}
         </p>
+        {score && <p>{score}</p>}
         {onLines && !won && !draw && (
           <div className="rolls" aria-hidden="true">
             <div>
@@ -171,33 +178,19 @@ export function Result({
             </div>
           </div>
         )}
-        <div className="actions">
-          <button
-            className="button primary"
-            onClick={onRematch}
-            disabled={me.wantsRematch || challenge?.starting}
-          >
-            {me.wantsRematch ? <>Waiting for {theirName}…</> : 'Play again'}
-          </button>
-          {challenge && (
-            <button className="button" onClick={challenge.start} disabled={challenge.starting}>
-              {challenge.starting ? 'Starting…' : 'Challenge a friend'}
-            </button>
-          )}
-          {extra}
-          {them?.wantsRematch && !me.wantsRematch && (
-            <span className="muted">{theirName} wants to play again.</span>
-          )}
-        </div>
-        {challenge?.problem && (
-          <p className="problem" role="alert">
-            {challenge.problem}
-          </p>
-        )}
+        <ResultActions
+          state={state}
+          onRematch={onRematch}
+          onLeave={onLeave}
+          challenge={challenge}
+          extra={extra}
+        />
       </div>
 
       <div className="sheet">
-        <Calls calls={calls} theirName={them?.name ?? 'the other player'} />
+        {calls.length > 0 && (
+          <Calls calls={calls} theirName={them?.name ?? 'the other player'} over />
+        )}
         <div className="boards fit" style={{ '--n': state.n } as CSSProperties}>
           <figure>
             <figcaption>Your board</figcaption>

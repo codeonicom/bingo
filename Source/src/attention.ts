@@ -86,7 +86,14 @@ export function announcement(
   if (state.phase !== 'playing') return '';
   if (state.pause) return (state.pause.by === state.you ? 'You' : them) + ' paused the game.';
   const resumed = before?.pause ? 'Game resumed. ' : '';
-  if (state.turn !== state.you) return resumed + them + "'s turn.";
+  if (state.turn !== state.you) {
+    const mine = state.called.length - 1;
+    const forYou =
+      state.lastByClock && state.calledBy[mine] === state.you
+        ? 'You ran out of time, so ' + state.called[mine] + ' was called for you. '
+        : '';
+    return resumed + forYou + them + "'s turn.";
+  }
   if (reminded)
     return state.deadline === null
       ? 'Still your turn.'
@@ -96,8 +103,13 @@ export function announcement(
   const last = state.called.length - 1;
   const called =
     last >= 0 && state.calledBy[last] !== state.you
-      ? ' ' + them + ' called ' + state.called[last] + '.'
+      ? state.lastByClock
+        ? ' ' + them + ' ran out of time, so ' + state.called[last] + ' was called.'
+        : ' ' + them + ' called ' + state.called[last] + '.'
       : '';
+  const missed = state.missedNumber
+    ? ' You missed a turn, so ' + state.missedNumber + ' was called for you.'
+    : '';
   const stake = onFirstMoveClock({
     turn: state.turn,
     calledBy: state.calledBy,
@@ -108,7 +120,7 @@ export function announcement(
     : (state.players[state.you]!.missed ?? 0) > 0
       ? ' Miss one more and you lose.'
       : '';
-  return resumed + 'Your turn.' + called + stake;
+  return resumed + 'Your turn.' + missed + called + stake;
 }
 
 /**

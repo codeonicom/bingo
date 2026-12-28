@@ -167,6 +167,15 @@ it('says what happened in words', () => {
   expect(
     announcement(theirs(), after({ players: [{ ...player('Ann'), missed: 1 }, player('Bob')] }))
   ).toBe('Your turn. Bob called 3. Miss one more and you lose.');
+  // Right after the miss, the number that was called for me comes first.
+  expect(
+    announcement(
+      theirs(),
+      after({ players: [{ ...player('Ann'), missed: 1 }, player('Bob')], missedNumber: 7 })
+    )
+  ).toBe(
+    'Your turn. You missed a turn, so 7 was called for you. Bob called 3. Miss one more and you lose.'
+  );
   expect(announcement(state(), state({ called: [7], calledBy: [0] }), true)).toBe(
     'Still your turn. 15 seconds left.'
   );

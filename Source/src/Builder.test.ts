@@ -176,7 +176,7 @@ describe('the builder with the setup clock', () => {
       '<bdi>Bob</bdi> has used their board.'
     );
     expect(builder({ other: { name: 'Bob', ready: false, here: false } })).toContain(
-      'They are away right now.'
+      '<bdi>Bob</bdi> is away.'
     );
   });
 });
@@ -198,6 +198,9 @@ describe('after the board is used', () => {
     n: 5,
     fill: 'manual',
     phase: 'placing',
+    lastByClock: false,
+    missedNumber: null,
+    calledOff: null,
     round: 1,
     you: 0,
     players: [player('Ann'), player('Bob', { placed: false })],

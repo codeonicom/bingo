@@ -19,10 +19,17 @@ import {
   setupDeadline,
   takeBoard,
 } from './builder';
-import type { RoomState, RoomStatus } from './messages';
+import type { RoomPeek, RoomState, RoomStatus } from './messages';
 import { below } from './random';
 import { type Board, MAX_SIZE, MIN_SIZE, outcome, type Random, randomBoard, score } from './rules';
-import { beginRun, type MoveEntry, noteMove, pauseRun, resumeRun } from './turn-timing';
+import {
+  beginRun,
+  MOVE_BY_CLOCK,
+  type MoveEntry,
+  noteMove,
+  pauseRun,
+  resumeRun,
+} from './turn-timing';
 
 export type { BoardHow, BoardLogEntry } from './board-log';
 
@@ -43,6 +50,8 @@ export const PAUSE_SECONDS = 120;
 /** After a pause the turn has at least this long left. */
 export const RESUME_AT_LEAST_MS = 5000;
 export const NAME_MAX_LENGTH = 200;
+/** A game's code, in its link and in the box for joining, is this many letters and numbers. */
+export const CODE_LENGTH = 6;
 /** Which version of the rules a recorded game was played under; raised when a rule changes. */
 export const RULES_VERSION = 1;
 
@@ -95,6 +104,9 @@ export interface Result {
   by?: Seat | null;
 }
 
+/** Why a game was called off: the first move did not come in time, a player chose to, or the room was cleared. */
+export type CalledOff = 'clock' | 'player' | 'cleared';
+
 export interface Game {
   code: string;
   word: string;
@@ -113,6 +125,8 @@ export interface Game {
   /** When the current turn runs out, in milliseconds since 1970. While the game is paused, when the pause ends. Null with no limit. */
   deadline: number | null;
   result: Result | null;
+  /** Kept apart from `result`, which goes into records. Optional so a room saved earlier still reads. */
+  calledOff?: CalledOff | null;
   round: number;
   /** The seat whose action began play this round: the join, the last board placed or the rematch that made it start. Optional so a room saved earlier still reads; then nobody can be shown to have been present. */
   startedBy?: Seat;
@@ -462,6 +476,7 @@ export function giveUp(
   if (game.phase !== 'playing') return 'The game is not being played right now.';
   const resigns = game.solo ? hasMoved(game, seat) : hasMoved(game, 0) && hasMoved(game, 1);
   if (resigns && callOff) return 'The game has just started, so it was not called off.';
+  if (!resigns) game.calledOff = 'player';
   finish(
     game,
     resigns
@@ -489,6 +504,7 @@ export function turnTimedOut(game: Game, now: number, random?: Random): boolean 
     return true;
   }
   if (!game.solo && !hasMoved(game, game.turn)) {
+    game.calledOff = 'clock';
     finish(game, { winner: null, reason: 'abandoned', by: chargedForFirstMove(game) });
     return true;
   }
@@ -512,6 +528,7 @@ export function turnTimedOut(game: Game, now: number, random?: Random): boolean 
  */
 export function clearRound(game: Game): void {
   if (game.phase !== 'placing' && game.phase !== 'playing') return;
+  game.calledOff = 'cleared';
   finish(game, { winner: null, reason: 'abandoned', by: chargedForClear(game) });
 }
 
@@ -546,6 +563,7 @@ export function rematch(game: Game, seat: Seat, now: number, random?: Random): s
   game.calledBy = [];
   game.moves = [];
   game.result = null;
+  game.calledOff = null;
   game.pause = null;
   game.round += 1;
   for (const each of [0, 1] as const) {
@@ -557,6 +575,24 @@ export function rematch(game: Game, seat: Seat, now: number, random?: Random): s
   game.firstTurn = otherSeat(game.firstTurn);
   startWhenReady(game, now, seat, random);
   return null;
+}
+
+/** Whether the clock made the latest call. A round with moves missing (saved before they were kept) reads as no. */
+function lastByClock(game: Game): boolean {
+  const moves = game.moves ?? [];
+  return moves.length === game.called.length && ((moves.at(-1)?.[2] ?? 0) & MOVE_BY_CLOCK) !== 0;
+}
+
+/** The number the clock called for this player on their last turn, when it is their turn again, else null. */
+function missedNumber(game: Game, seat: Seat): number | null {
+  const at = game.called.length - 2;
+  const moves = game.moves ?? [];
+  const missed =
+    game.turn === seat &&
+    moves.length === game.called.length &&
+    game.calledBy?.[at] === seat &&
+    ((moves[at]?.[2] ?? 0) & MOVE_BY_CLOCK) !== 0;
+  return missed ? game.called[at]! : null;
 }
 
 /**
@@ -603,6 +639,9 @@ export function stateFor(
     opponentBoard: game.phase === 'finished' ? (opponent?.board ?? null) : null,
     called: game.called,
     calledBy: game.calledBy ?? [],
+    lastByClock: lastByClock(game),
+    missedNumber: missedNumber(game, seat),
+    calledOff: game.calledOff ?? null,
     turn: game.phase === 'playing' ? game.turn : null,
     deadline: game.deadline,
     turnSeconds: game.turnSeconds ?? TURN_SECONDS,
@@ -611,6 +650,16 @@ export function stateFor(
     result: game.result,
     pause: game.pause ? { by: game.pause.by } : null,
     started: hasMoved(game, 0) && hasMoved(game, 1),
+  };
+}
+
+/** What a browser holding this key is told before it joins: whether there is a seat, and the kind of game. */
+export function peekFor(game: Game, key: string): RoomPeek {
+  const yours = game.players.some((player) => player?.key === key);
+  return {
+    seat: yours ? 'yours' : game.players.some((player) => player === null) ? 'free' : 'taken',
+    fill: game.fill,
+    turnSeconds: game.turnSeconds ?? TURN_SECONDS,
   };
 }
 

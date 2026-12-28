@@ -1,16 +1,24 @@
-// The first screen, in the order a player needs it: the two ways to start a game, then joining one with a code, then
-// the player's own games that are still going on. A returning player sees how their last games went instead of the
-// rules, and an example game plays beside it all.
+// The first screen, in the order a player needs it: the player's own games that are still going on, the two ways to
+// start a game, then joining one with a code. A returning player sees how their last games went instead of the rules,
+// and an example game plays beside it all.
 import { type FormEvent, type KeyboardEvent, useState } from 'react';
-import { type Fill, NAME_MAX_LENGTH, type Starts, type TurnSeconds } from '../shared/game';
+import {
+  CODE_LENGTH,
+  type Fill,
+  NAME_MAX_LENGTH,
+  type Starts,
+  type TurnSeconds,
+} from '../shared/game';
 import { fullAccount } from './account';
 import { Demo, useExample } from './Demo';
 import { DidYouKnow, useDidYouKnow } from './DidYouKnow';
 import { DEMO_WORD } from './demoGame';
 import { GamesInProgress } from './GamesInProgress';
+import { Steps } from './HowToPlay';
 import { turnLength } from './labels';
 import { myName, rememberName } from './me';
 import { RecentGames, useRecentGames } from './RecentGames';
+import { codeIn } from './screens';
 import { startRoom } from './startRoom';
 import { Word } from './Word';
 import { Ways } from './Ways';
@@ -28,6 +36,7 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
   const [starts, setStarts] = useState<Starts>('random');
   const [turnSeconds, setTurnSeconds] = useState<TurnSeconds>(30);
   const [code, setCode] = useState('');
+  const [joinTried, setJoinTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
 
@@ -44,10 +53,15 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
     }
   }
 
+  const found = codeIn(code);
+  // Said once the entry is as long as a code, or Join has been pressed: not at the first letter typed.
+  const badCode = !found && code.trim() !== '' && (joinTried || code.trim().length >= CODE_LENGTH);
+
   function joinWithCode(event: FormEvent) {
     event.preventDefault();
+    if (!found) return setJoinTried(true);
     if (!signedIn) rememberName(name.trim());
-    onOpen(code.trim().toLowerCase());
+    onOpen(found);
   }
 
   /** Enter in the name field must not start a game with a friend: the player may be here to join one, or to play the computer. */
@@ -62,15 +76,12 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
     onOpen('solo');
   }
 
-  const codeLooksRight = /^[a-z0-9]{6}$/i.test(code.trim());
-  const chosen =
-    (starts === 'random'
-      ? 'random start'
+  const goesFirst =
+    starts === 'random'
+      ? 'random player starts'
       : starts === 'creator'
-        ? 'you go first'
-        : 'your friend goes first') +
-    ', ' +
-    turnLength(turnSeconds);
+        ? 'you start'
+        : 'your friend starts';
 
   return (
     <div className="landing">
@@ -85,6 +96,8 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
             Take turns calling numbers. Every line you finish crosses out a letter.
           </p>
         </div>
+
+        <GamesInProgress onOpen={onOpen} />
 
         <form className="start" onSubmit={start}>
           {signedIn ? (
@@ -128,7 +141,10 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
 
           <details className="set">
             <summary>
-              Settings for a game with a friend: <b>{chosen}</b>
+              Settings:{' '}
+              <b>
+                <span>{goesFirst},</span> <span>{turnLength(turnSeconds)}</span>
+              </b>
             </summary>
             <div className="inner">
               <fieldset>
@@ -210,38 +226,36 @@ export function Home({ onOpen }: { onOpen: (code: string) => void }) {
               id="code"
               className="code"
               value={code}
-              onChange={(event) => setCode(event.target.value)}
-              maxLength={6}
-              placeholder="6 characters"
+              onChange={(event) => {
+                const typed = event.target.value;
+                // A pasted invite link becomes its code.
+                setCode((typed.includes('/') && codeIn(typed)) || typed);
+                setJoinTried(false);
+              }}
+              aria-invalid={badCode}
+              aria-describedby={badCode ? 'code-problem' : undefined}
+              placeholder={`${CODE_LENGTH} characters`}
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
             />
-            <button className="button" disabled={!codeLooksRight}>
+            <button className="button" disabled={code.trim() === ''}>
               Join
             </button>
           </div>
+          {badCode && (
+            <p className="problem" id="code-problem" role="alert">
+              A code is {CODE_LENGTH} letters and numbers.
+            </p>
+          )}
         </form>
 
-        {/* On a phone the card follows joining with a code; from 900 pixels it sits under the example game instead. */}
-        <DidYouKnow card={didYouKnow} className="in-side" />
-
-        <GamesInProgress onOpen={onOpen} />
-
-        {recent === 'loading' ? null : recent ? (
-          <RecentGames games={recent} />
-        ) : (
-          <ol className="steps">
-            <li>Call a number. It is marked on both boards.</li>
-            <li>Fill a row, column or diagonal to cross out a letter.</li>
-            <li>Cross out all five before they do.</li>
-          </ol>
-        )}
+        {recent === 'loading' ? null : recent ? <RecentGames games={recent} /> : <Steps />}
       </div>
 
       <div className="aside">
         <Demo example={example} onPlay={playTheComputer} />
-        <DidYouKnow card={didYouKnow} className="in-aside" />
+        <DidYouKnow card={didYouKnow} />
       </div>
     </div>
   );
