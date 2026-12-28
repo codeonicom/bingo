@@ -13,7 +13,8 @@ const text = (node: ReactNode) =>
 const name = h('bdi', null, 'Bob');
 
 describe('yourTurnSaid', () => {
-  const MISS = 'Miss one more and you lose.';
+  const WAITING = 'Bob is waiting. Miss one more and you lose.';
+  const LOSE = ' Miss one more and you lose.';
   // Every combination of a first move, a turn already lost, a nudge and a number just called.
   const rows: [boolean, number, boolean, number | undefined, string][] = [
     [true, 0, false, undefined, 'Make your first move, or the game is called off.'],
@@ -24,10 +25,10 @@ describe('yourTurnSaid', () => {
     [true, 1, false, 14, 'Make your first move, or the game is called off.'],
     [true, 1, true, undefined, 'Make your first move, or the game is called off.'],
     [true, 1, true, 14, 'Make your first move, or the game is called off.'],
-    [false, 1, false, undefined, MISS],
-    [false, 1, false, 14, 'Bob called 14. ' + MISS],
-    [false, 1, true, undefined, 'Bob is waiting. ' + MISS],
-    [false, 1, true, 14, 'Bob is waiting. ' + MISS],
+    [false, 1, false, undefined, LOSE],
+    [false, 1, false, 14, 'Bob called 14.' + LOSE],
+    [false, 1, true, undefined, WAITING],
+    [false, 1, true, 14, WAITING],
     [false, 0, false, undefined, 'Call a number.'],
     [false, 0, false, 14, 'Bob called 14.'],
     [false, 0, true, undefined, 'Bob is waiting for you.'],
@@ -39,6 +40,16 @@ describe('yourTurnSaid', () => {
       expect(text(yourTurnSaid({ name, firstMove, missed, nudged, last }))).toBe(said);
     }
   );
+
+  it('keeps the other call after a missed turn, and leads with the miss only on the turn after it', () => {
+    const after = { name, firstMove: false, missed: 1, nudged: false, last: 14 };
+    expect(text(yourTurnSaid({ ...after, byClock: true }))).toBe(
+      'Bob ran out of time, so 14 was called.' + LOSE
+    );
+    expect(text(yourTurnSaid({ ...after, missedNumber: 12 }))).toBe(
+      'You missed a turn, so 12 was called for you. Bob called 14.' + LOSE
+    );
+  });
 });
 
 describe('turnWords', () => {
@@ -61,10 +72,16 @@ describe('turnWords', () => {
       nudged: boolean;
       missed: number;
       last: number | undefined;
+      byClock: boolean;
     }>
   ) => {
-    const { pause = null, missed = 0, ...rest } = over;
-    const state = { you: 0, players: [player(missed), null], pause } as unknown as RoomState;
+    const { pause = null, missed = 0, byClock = false, ...rest } = over;
+    const state = {
+      you: 0,
+      players: [player(missed), null],
+      pause,
+      lastByClock: byClock,
+    } as unknown as RoomState;
     return text(
       turnWords({
         state,
@@ -101,6 +118,15 @@ describe('turnWords', () => {
     );
     expect(words({ mine: true, missed: 1, nudged: true, reminded: true })).toBe(
       'Still your turn. Bob is waiting. Miss one more and you lose.'
+    );
+  });
+
+  it('says when the clock made the call, and whose time ran out', () => {
+    expect(words({ mine: true, last: 15, byClock: true })).toBe(
+      'Your turn. Bob ran out of time, so 15 was called.'
+    );
+    expect(words({ last: 15, byClock: true })).toBe(
+      "Bob's turn. You ran out of time, so 15 was called for you."
     );
   });
 

@@ -2,7 +2,8 @@
 //
 // It runs the same rules as a room on the server (shared/game.ts) and gives
 // the screen the same things useRoom does, so the screen does not know the
-// difference. Nothing is kept after the page closes; when a game ends it is reported once so it counts in the player's stats.
+// difference. A game that is not over is kept until the tab closes (soloStore.ts); when it ends it is reported once so
+// it counts in the player's stats.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { choosePattern, jumble } from '../shared/builder';
 import { computerPick } from '../shared/computer';
@@ -14,7 +15,6 @@ import {
   startComputerGame,
 } from '../shared/computer-game';
 import {
-  type Game,
   call,
   giveUp,
   moreTime,
@@ -26,8 +26,10 @@ import {
   turnTimedOut,
 } from '../shared/game';
 import type { ClientMessage, RoomState } from '../shared/messages';
+import { sessionStore } from './builderWork';
 import { newGameId, reportComputerGame } from './report';
 import { NO_REACTIONS, type NudgeEvent } from './signals';
+import { loadSolo, saveSolo } from './soloStore';
 import type { Connection } from './useRoom';
 
 const ME = PLAYER;
@@ -35,23 +37,23 @@ const ME = PLAYER;
 const THINKING = [700, 1300];
 
 export function useSoloRoom(name: string) {
-  const gameRef = useRef<Game | null>(null);
-  gameRef.current ??= startComputerGame(name, Date.now());
-  // eslint-disable-next-line react-hooks/refs -- the game is created once, on first render, and kept in a ref for the life of the hook
-  const game = gameRef.current;
-
-  // Each round is reported once (the flag keeps a re-render from sending twice) under an id made when it is reported.
-  // Its start is when play began, not when the player began building the board.
-  const round = useRef<{ startedAt: number | null; reported: boolean }>({
-    startedAt: null,
-    reported: false,
+  // The game, made once on the first render or taken back from where it was kept, for the life of the hook.
+  const [{ game, startedAt, id }] = useState(() => {
+    const kept = loadSolo(sessionStore());
+    if (!kept)
+      return { game: startComputerGame(name, Date.now()), startedAt: null, id: newGameId() };
+    kept.game.players[ME]!.name = name; // the name may have been changed since the game was kept
+    return kept;
   });
+
+  // Each round is reported once (the flag keeps a re-render from sending twice) under an id made when the round is and
+  // kept with the game. Its start is when play began, not when the player began building the board.
+  const round = useRef({ id, startedAt, reported: false });
 
   const view = useCallback(
     (): RoomState => structuredClone(stateFor(game, ME, [true, true], Date.now())),
     [game]
   );
-  // eslint-disable-next-line react-hooks/refs -- the initial state is built once from the game that was just created; the callback only reads the game
   const [state, setState] = useState(view);
   const [problem, setProblem] = useState('');
 
@@ -74,14 +76,18 @@ export function useSoloRoom(name: string) {
       setState(view());
     }, wait);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/refs -- the timer is re-armed on every state change as intended; the game held in the ref never changes after the first render
   }, [state, game, view]);
+
+  useEffect(() => {
+    const { id, startedAt } = round.current;
+    saveSolo(sessionStore(), { game, startedAt, id });
+  }, [state, game]);
 
   useEffect(() => {
     if (state.phase !== 'finished' || round.current.reported) return;
     round.current.reported = true;
     // Called off: nothing to count, and so no boards to index.
-    const report = endRound(game, newGameId(), round.current.startedAt ?? Date.now());
+    const report = endRound(game, round.current.id, round.current.startedAt ?? Date.now());
     if (report) void reportComputerGame(report, name);
   }, [state.phase, state.result, game, name]);
 
@@ -102,7 +108,7 @@ export function useSoloRoom(name: string) {
         refused = rematch(game, ME, Date.now());
         if (game.phase === 'placing') {
           computerPlaces(game, Date.now()); // a new round: the player builds a board again
-          round.current = { startedAt: null, reported: false };
+          round.current = { id: newGameId(), startedAt: null, reported: false };
         }
       }
       if (game.phase === 'playing' && round.current.startedAt === null)

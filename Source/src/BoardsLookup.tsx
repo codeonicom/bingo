@@ -9,9 +9,9 @@ import { boardAt, boardCount } from '../shared/rank';
 import { wordsOf } from '../shared/references';
 import { shapeOf, symmetries } from '../shared/shape';
 import { BoardPicture } from './BoardPicture';
-import { addressOfBoard, dayLabel, go, randomRank, timesText } from './boards';
+import { addressOfBoard, dayLabel, randomRank, timesText } from './boards';
 import { Digits } from './Digits';
-import { Link } from './Link';
+import { go, Link } from './Link';
 
 /** What to say to a number that is not a board: kind, and what to do instead. */
 export function RefusalText({ why, n }: { why: Refusal; n: number }) {

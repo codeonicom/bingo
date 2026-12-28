@@ -5,6 +5,7 @@ import type { ProfileReply } from '../shared/history';
 import { isBanned } from './account';
 import { fetchProfile, whoIsSignedIn } from './history';
 import { Link } from './Link';
+import { LoadProblem } from './LoadProblem';
 import { AbandonedLine, StatsBlocks } from './StatsBlocks';
 import { useAccount } from './WhoAmI';
 
@@ -23,6 +24,7 @@ export function PlayerPage({ handle }: { handle: string }) {
   // eslint-disable-next-line react-hooks/refs -- the latest ticket is kept in a ref on purpose so a renewed ticket does not reload the page
   latest.current = ticket;
   const who = whoIsSignedIn(known);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     // Wait for the first look at who is viewing, so head-to-head is not missed.
@@ -43,7 +45,7 @@ export function PlayerPage({ handle }: { handle: string }) {
     return () => {
       current = false;
     };
-  }, [handle, who, looked]);
+  }, [handle, who, looked, attempt]);
 
   if (load.state === 'loading') return <p className="status">Loading…</p>;
   if (load.state === 'missing') {
@@ -58,9 +60,9 @@ export function PlayerPage({ handle }: { handle: string }) {
   }
   if (load.state === 'failed') {
     return (
-      <p className="problem" role="alert">
+      <LoadProblem onRetry={() => setAttempt((was) => was + 1)}>
         This profile is not available right now. Please try again in a moment.
-      </p>
+      </LoadProblem>
     );
   }
 
@@ -78,8 +80,11 @@ export function PlayerPage({ handle }: { handle: string }) {
       </div>
       {h && (
         <p className="card">
-          You against <bdi>{profile.player.name}</bdi>: {h.wins} won, {h.losses} lost, {h.draws}{' '}
-          drawn
+          {/* one child of the card's grid, so the sentence stays one line of words */}
+          <span>
+            You against <bdi>{profile.player.name}</bdi>: {h.wins} won, {h.losses} lost, {h.draws}{' '}
+            drawn
+          </span>
         </p>
       )}
       <StatsBlocks people={profile.people} computer={profile.computer} />

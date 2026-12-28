@@ -10,11 +10,12 @@ import { useEffect, useState } from 'react';
 import { CODEONI_ADDRESS, PLAYGROUND_ADDRESS, PROJECT_ADDRESS } from '../shared/site';
 import { BoardsPage } from './BoardsPage';
 import { Home } from './Home';
-import { Link } from './Link';
+import { go, Link } from './Link';
 import { MyGames } from './MyGames';
 import { PlayerPage } from './PlayerPage';
 import { RoomScreen, SoloScreen } from './RoomScreen';
 import { type Screen, addressOf, screenFor } from './screens';
+import { StoppedCard } from './StoppedCard';
 import { ChalkDust } from './themes/chalk';
 import { ThemePicker } from './ThemePicker';
 import { WhoAmI } from './WhoAmI';
@@ -35,9 +36,8 @@ export function App() {
   function open(next: string | null, name?: string) {
     const target: Screen =
       next === 'solo' ? { kind: 'solo' } : next ? { kind: 'room', code: next } : { kind: 'home' };
-    history.pushState(null, '', addressOf(target));
     setStartedAs(next && name ? { code: next, name } : null);
-    setScreen(target);
+    go(addressOf(target));
   }
 
   return (
@@ -46,7 +46,7 @@ export function App() {
         'page' +
         (screen.kind === 'home' || screen.kind === 'me'
           ? ' wide'
-          : screen.kind === 'room' || screen.kind === 'solo'
+          : screen.kind === 'room' || screen.kind === 'solo' || screen.kind === 'nogame'
             ? ' playing'
             : screen.kind === 'boards'
               ? ' wide board-index'
@@ -110,6 +110,9 @@ export function App() {
             startedAs={startedAs?.code === screen.code ? startedAs.name : undefined}
             onLeave={() => open(null)}
           />
+        ) : screen.kind === 'nogame' ? (
+          /* A link with a code no game can have: nothing is asked of the server, and no name of the player. */
+          <StoppedCard why="nocode" onLeave={() => open(null)} />
         ) : screen.kind === 'me' ? (
           <MyGames />
         ) : screen.kind === 'player' ? (

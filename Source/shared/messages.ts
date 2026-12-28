@@ -1,6 +1,6 @@
 // What the browser and the room say to each other over the WebSocket. Every
 // message is JSON with a "type".
-import type { AccountKind, BoardHow, Fill, Result, Seat, TurnSeconds } from './game';
+import type { AccountKind, BoardHow, CalledOff, Fill, Result, Seat, TurnSeconds } from './game';
 import type { ReactionId } from './reactions';
 import type { Board } from './rules';
 
@@ -65,6 +65,12 @@ export interface RoomState {
   called: number[];
   /** Who called each of those numbers, in the same order. */
   calledBy: Seat[];
+  /** The clock made the latest of those calls, for a player who ran out of time. */
+  lastByClock: boolean;
+  /** On your turn: the number the clock called for you on your last one, else null. */
+  missedNumber: number | null;
+  /** Why a game was called off; null for any other, and for one saved before this was kept. */
+  calledOff: CalledOff | null;
   /** Whose turn it is, while the game is being played. */
   turn: Seat | null;
   /** When the turn runs out, by the room's clock. */
@@ -90,6 +96,16 @@ export interface RoomStatus {
   /** The other player's name, or null while nobody has joined. */
   opponent: string | null;
   paused: boolean;
+}
+
+/**
+ * What `POST /api/rooms/CODE/peek` answers a browser that is about to join, so it is not asked for a name for a game
+ * it cannot play. It names nobody. `seat` is 'yours' when this browser already holds a seat.
+ */
+export interface RoomPeek {
+  seat: 'yours' | 'free' | 'taken';
+  fill: Fill;
+  turnSeconds: TurnSeconds;
 }
 
 export interface PlayerState {

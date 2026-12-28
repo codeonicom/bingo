@@ -37,6 +37,8 @@ export interface HistoryGame {
   outcome: SeatOutcome;
   calls: number;
   called: number[];
+  /** For each of those calls, in order, whether this player made it; null for a game recorded without that. */
+  calledByMe: boolean[] | null;
   board: Board | null;
   opponentBoard: Board | null;
   opponent: Opponent;

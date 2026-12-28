@@ -79,6 +79,9 @@ function playing(extra: Partial<RoomState> = {}): RoomState {
     opponentBoard: null,
     called: [7, 14],
     calledBy: [0, 1],
+    lastByClock: false,
+    missedNumber: null,
+    calledOff: null,
     turn: 0,
     deadline: NOW + 20_000,
     turnSeconds: 30,
@@ -176,7 +179,9 @@ describe('Turn', () => {
 
 describe('Invite', () => {
   it('shows the link and the code', () => {
-    expect(show(h(Invite, { code: 'ABC234' }))).toMatchSnapshot();
+    expect(
+      show(h(Invite, { code: 'ABC234', turnSeconds: 30, onLeave: () => {} }))
+    ).toMatchSnapshot();
   });
 });
 

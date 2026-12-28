@@ -38,20 +38,25 @@ export function Bubble({ event, name }: { event: ReactionEvent; name?: ReactNode
 export function Reactions({
   enabled,
   onSend,
+  mute,
 }: {
   enabled: boolean;
   onSend: (id: ReactionId) => void;
+  /** Puts Mute in the tray, which then opens even while nothing can be sent. */
+  mute?: Parameters<typeof MuteButton>[0];
 }) {
   const [open, setOpen] = useState(false);
   const [resting, setResting] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const tray = useRef<HTMLDivElement>(null);
   const ready = enabled && !resting;
+  const opens = ready || !!mute;
+  const held = !!mute;
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the tray must close at once when reactions get disabled, and the effect runs only then
-    if (!enabled) setOpen(false);
-  }, [enabled]);
+    if (!enabled && !held) setOpen(false);
+  }, [enabled, held]);
 
   useEffect(() => {
     if (!resting) return;
@@ -100,8 +105,8 @@ export function Reactions({
         className="button"
         aria-expanded={open}
         aria-controls="tray"
-        aria-disabled={!ready}
-        onClick={() => ready && setOpen(!open)}
+        aria-disabled={!opens}
+        onClick={() => opens && setOpen(!open)}
       >
         React
       </button>
@@ -109,6 +114,7 @@ export function Reactions({
         <div id="tray" ref={tray} className="tray" role="group" aria-label="Reactions">
           <div className="emoticons">{group('emoticon')}</div>
           <div className="taunts">{group('taunt')}</div>
+          {mute && <MuteButton {...mute} />}
         </div>
       )}
     </>

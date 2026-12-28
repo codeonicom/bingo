@@ -21,6 +21,7 @@ import {
   join,
   newGame,
   otherSeat,
+  peekFor,
   type Seat,
   type Settings,
   stateFor,
@@ -32,6 +33,7 @@ import {
   CLOSE_FULL,
   CLOSE_REPLACED,
   type ClientMessage,
+  type RoomPeek,
   type RoomStatus,
   type ServerMessage,
 } from '../shared/messages';
@@ -352,6 +354,12 @@ export class Room extends DurableObject<Env> {
   async status(secret: string): Promise<RoomStatus | null> {
     const saved = await this.load();
     return saved ? statusFor(saved.game, await fingerprint(secret)) : null;
+  }
+
+  /** Whether this browser could take a seat, or null when there is no room. It only reads, like `status`. */
+  async peek(secret: string): Promise<RoomPeek | null> {
+    const saved = await this.load();
+    return saved ? peekFor(saved.game, await fingerprint(secret)) : null;
   }
 
   /** A player left or lost their connection. The other player is told; the game goes on. */

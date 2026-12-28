@@ -1,5 +1,6 @@
 import '@fontsource/patrick-hand/latin-400.css';
 import './styles.css';
+import './room.css';
 import './themes/themes.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

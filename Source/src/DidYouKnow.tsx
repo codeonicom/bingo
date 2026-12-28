@@ -10,7 +10,7 @@ import type { BoardsReply } from '../shared/boards-reply';
 /** How long the home screen is left alone before the index is asked, when the browser cannot say it is idle. */
 const AFTER_PAINT_MS = 600;
 
-/** The facts and which one is shown; shared by the card in each of its two places on the home screen. */
+/** The facts and which one is shown. */
 export function useDidYouKnow() {
   const [reply, setReply] = useState<BoardsReply | null>(null);
   const [steady] = useState(steadyFacts);
@@ -38,16 +38,10 @@ export function useDidYouKnow() {
   return { fact: facts[index % facts.length], next: () => setChosen((index + 1) % facts.length) };
 }
 
-export function DidYouKnow({
-  card,
-  className,
-}: {
-  card: ReturnType<typeof useDidYouKnow>;
-  className: string;
-}) {
+export function DidYouKnow({ card }: { card: ReturnType<typeof useDidYouKnow> }) {
   const id = useId();
   return (
-    <section className={'card dyk ' + className} aria-labelledby={id}>
+    <section className="card dyk" aria-labelledby={id}>
       <h2 id={id}>Did you know?</h2>
       <p className="fact" aria-live="polite">
         {card.fact}

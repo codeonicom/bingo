@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest';
 import { THEMES, THEME_IDS } from '../look';
-import styles from '../styles.css?raw';
+import room from '../room.css?raw';
+import base from '../styles.css?raw';
 import css from './themes.css?raw';
+
+const styles = base + room;
 import { readRules, readVariables } from './readCss';
 
 // The colours are read from themes.css itself, so what is tested is what is shown.

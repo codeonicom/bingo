@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import wrangler from '../../wrangler.jsonc?raw';
-import { addressOf, screenFor } from './screens';
+import { addressOf, codeIn, screenFor } from './screens';
 
 it('reads every screen from the address', () => {
   expect(screenFor('/')).toEqual({ kind: 'home' });
@@ -32,13 +32,26 @@ it('reads the board index and one board of it from the address', () => {
 
 it('never mistakes a room code for a page, or a page for a room code', () => {
   // Rooms live only under /r/ and are six characters, so "me" and "u" can be neither.
-  expect(screenFor('/r/me')).toEqual({ kind: 'home' });
-  expect(screenFor('/r/u')).toEqual({ kind: 'home' });
+  expect(screenFor('/r/me')).toEqual({ kind: 'nogame' });
+  expect(screenFor('/r/u')).toEqual({ kind: 'nogame' });
+  expect(screenFor('/r/abc2345')).toEqual({ kind: 'nogame' });
+  expect(screenFor('/r/')).toEqual({ kind: 'nogame' });
   expect(screenFor('/r/mememe')).toEqual({ kind: 'room', code: 'mememe' });
   expect(screenFor('/me/abc234')).toEqual({ kind: 'home' });
   expect(screenFor('/abc234')).toEqual({ kind: 'home' });
   expect(screenFor('/u/abc234')).toEqual({ kind: 'player', handle: 'abc234' });
   expect(screenFor('/r/abc234').kind).toBe('room');
+});
+
+it('reads a code typed or pasted into the box for joining', () => {
+  expect(codeIn(' HS8KF2 ')).toBe('hs8kf2');
+  expect(codeIn('https://bingo.codeoni.com/r/hs8kf2')).toBe('hs8kf2');
+  expect(codeIn('bingo.codeoni.com/r/hs8kf2/?from=chat')).toBe('hs8kf2');
+  expect(codeIn('https:')).toBeNull();
+  expect(codeIn('hs8kf')).toBeNull();
+  expect(codeIn('hs8kf23')).toBeNull();
+  expect(codeIn('https://bingo.codeoni.com/r/hs8kf23')).toBeNull();
+  expect(codeIn('https://bingo.codeoni.com/boards')).toBeNull();
 });
 
 it('has the Worker leave /me and /u/HANDLE to the app, and answer room addresses itself', () => {

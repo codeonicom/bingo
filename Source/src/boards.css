@@ -3,13 +3,14 @@
    pixels, as on codeoni.com. Big figures are in words ("15.5 septillion"); the 26 digits of 25! are written once, under
    "The exact numbers". Text uses only the pairs the contrast test holds (ink and soft on the page and the cards,
    mine-text for what needs notice); the orange fill carries no text. Motion is short, starts on a press or on screen,
-   and with reduced motion asked for nothing moves (boards-motion.css). */
+   and with reduced motion asked for nothing moves (boards-more.css). Every rule here and there starts at the index's
+   own root, because the game and the builder use some of the same class names. */
 .boards-page {
   grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   padding-top: clamp(4px, 2vw, 20px);
 }
-.span-all,
+.boards-page .span-all,
 .boards-page > .intro,
 .boards-page > .intro + .lookup,
 .boards-page > .status,
@@ -57,42 +58,42 @@
 .boards-page details[open] summary {
   margin-bottom: 8px;
 }
-.intro {
+.boards-page .intro {
   display: grid;
   gap: 8px;
 }
-.intro h1 {
+.boards-page .intro h1 {
   font: var(--weight) clamp(2.2rem, 5vw, 3.7rem) / 1.04 var(--display);
   letter-spacing: -0.02em;
 }
 
 /* the hero: so far, out of 15.5 septillion, and the bar */
-.hero {
+.boards-page .hero {
   gap: 16px;
   padding: clamp(20px, 3vw, 36px);
   border: 2px solid var(--ink);
 }
-.hero-figures {
+.boards-page .hero-figures {
   display: grid;
   gap: 14px;
   align-items: end;
 }
-.hero .big {
+.boards-page .hero .big {
   display: block;
   font: var(--weight) clamp(2.6rem, 9vw, 4.6rem) / 1 var(--display);
   letter-spacing: -0.02em;
 }
-.huge {
+.boards-page .huge {
   display: block;
   color: var(--mine-text);
   font: var(--weight) clamp(2.8rem, 11vw, 6.4rem) / 0.95 var(--display);
   letter-spacing: -0.03em;
   overflow-wrap: normal;
 }
-.rate .huge {
+.boards-page .rate .huge {
   font-size: clamp(2.2rem, 7vw, 3.8rem);
 }
-.meter {
+.boards-page .meter {
   height: 22px;
   border: 2px solid var(--ink);
   border-radius: 999px;
@@ -101,40 +102,40 @@
     var(--well);
   overflow: hidden;
 }
-.meter .fill {
+.boards-page .meter .fill {
   display: block;
   height: 100%;
   background: var(--mine);
 }
-.zoom {
+.boards-page .zoom {
   display: grid;
   gap: 6px;
 }
-.ends {
+.boards-page .ends {
   display: flex;
   justify-content: space-between;
   color: var(--soft);
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
 }
-.zoom-row {
+.boards-page .zoom-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
 }
-.zoom-row .button {
+.boards-page .zoom-row .button {
   padding: 11px 15px;
 }
-.sun {
+.boards-page .sun {
   font-size: 1.12rem;
   max-width: 46em;
 }
-.exact .counts {
+.boards-page .exact .counts {
   gap: 12px;
 }
-.share {
+.boards-page .share {
   overflow-wrap: anywhere;
   font:
     500 clamp(0.9rem, 2.6vw, 1.2rem) / 1.3 'JetBrains Mono',
@@ -143,22 +144,22 @@
     Consolas,
     monospace;
 }
-.share .zeros {
+.boards-page .share .zeros {
   color: var(--soft);
   font-weight: 400;
 }
-.share .sig {
+.boards-page .share .sig {
   font-weight: 700;
 }
 
 /* the four counts */
-.tiles {
+.boards-page .tiles {
   margin: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
-.tile {
+.boards-page .tile {
   display: grid;
   align-content: start;
   gap: 4px;
@@ -168,60 +169,60 @@
   border-radius: var(--card-corner);
   box-shadow: inset 0 5px 0 var(--mine);
 }
-.tile dt {
+.boards-page .tile dt {
   color: var(--soft);
   font-size: 0.9rem;
   line-height: 1.3;
 }
-.tile dd {
+.boards-page .tile dd {
   margin: 0;
 }
-.tile .value {
+.boards-page .tile .value {
   font: var(--weight) clamp(1.7rem, 4vw, 2.4rem) / 1.1 var(--display);
   overflow-wrap: anywhere;
 }
-.tile .hint {
+.boards-page .tile .hint {
   color: var(--soft);
   font-size: 0.85rem;
 }
 
-.counts {
+.boards-page .counts {
   margin: 0;
   display: grid;
   gap: 16px;
 }
-.counts dt {
+.boards-page .counts dt {
   color: var(--soft);
   font-size: 0.9rem;
 }
-.counts dd {
+.boards-page .counts dd {
   margin: 0;
   font-size: clamp(1.15rem, 3vw, 1.5rem);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.counts dd.hint {
+.boards-page .counts dd.hint {
   color: var(--soft);
   font-size: 0.9rem;
   font-weight: 400;
 }
-.race .racing b {
+.boards-page .race .racing b {
   font: var(--weight) clamp(1.6rem, 5vw, 2.4rem) / 1.1 var(--display);
   font-variant-numeric: tabular-nums;
 }
 
 /* the ladder: the picture of a thousand dots beside the list of steps */
-.ladder-body {
+.boards-page .ladder-body {
   display: grid;
   gap: 18px;
 }
-.ladder .picture {
+.boards-page .ladder .picture {
   display: grid;
   gap: 10px;
   align-content: start;
 }
-.dots {
+.boards-page .dots {
   display: block;
   width: 100%;
   max-width: 640px;
@@ -231,67 +232,67 @@
   border-radius: 8px;
   background: var(--well);
 }
-.dots pattern rect {
+.boards-page .dots pattern rect {
   fill: var(--soft);
 }
-.dots .blank {
+.boards-page .dots .blank {
   fill: var(--well);
 }
-.dots pattern .small {
+.boards-page .dots pattern .small {
   fill: var(--mine);
 }
-.dots .frame {
+.boards-page .dots .frame {
   fill: none;
   stroke: var(--mine);
   stroke-width: 0.8;
 }
-.rungs {
+.boards-page .rungs {
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
   gap: 6px;
 }
-.rungs li {
+.boards-page .rungs li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 12px;
   padding: 8px 12px;
   border-radius: 10px;
-  border-left: 4px solid var(--edge);
+  border: 1.5px solid transparent;
   background: var(--well);
 }
-.rungs .name {
+.boards-page .rungs .name {
   font-weight: 700;
 }
-.rungs .zeros {
+.boards-page .rungs .zeros {
   color: var(--soft);
   font-size: 0.85rem;
   text-align: right;
 }
-.rungs .time {
+.boards-page .rungs .time {
   grid-column: 1 / -1;
   color: var(--soft);
   font-size: 0.9rem;
 }
-.rungs li.past {
-  border-left-color: var(--soft);
-}
-.rungs li.here,
-.rungs li.boards {
-  border-left-color: var(--mine);
+.boards-page .rungs li.here,
+.boards-page .rungs li.boards {
+  border-color: var(--edge);
   background: var(--card);
-  outline: 1.5px solid var(--edge);
 }
-.rungs li.boards .name {
+/* the step the picture is on has the ink border */
+.boards-page .rungs li.here {
+  border-color: var(--ink);
+}
+.boards-page .rungs li.boards .name {
   color: var(--mine-text);
 }
 
 /* the comparisons */
-.references h2 {
+.boards-page .references h2 {
   margin-bottom: 12px;
 }
-.reference-list {
+.boards-page .reference-list {
   grid-auto-flow: dense;
   margin: 0;
   padding: 0;
@@ -300,22 +301,25 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
-.reference {
+.boards-page .reference {
   align-content: start;
   gap: 8px;
   padding: 18px;
 }
-.reference .figure b {
+.boards-page .reference p {
+  max-width: 50ch;
+}
+.boards-page .reference .figure b {
   display: block;
   color: var(--mine-text);
   font: var(--weight) clamp(1.7rem, 4.4vw, 2.3rem) / 1.05 var(--display);
   letter-spacing: -0.01em;
 }
-.reference .figure span {
+.boards-page .reference .figure span {
   color: var(--soft);
   font-size: 0.92rem;
 }
-.reference.oceans .figure b,
-.reference.you .figure b {
+.boards-page .reference.oceans .figure b,
+.boards-page .reference.you .figure b {
   color: var(--theirs-text);
 }
