@@ -19,3 +19,6 @@ export const PLAYGROUND_ADDRESS = 'https://codeoni.com/playground';
 
 /** This game's own page on the CodeOni site. */
 export const PROJECT_ADDRESS = 'https://codeoni.com/projects/bingo';
+
+/** Where a player writes when something is wrong. */
+export const CONTACT_ADDRESS = 'pasan@dev.codeoni.com';

@@ -220,6 +220,19 @@ main {
   padding-block: 2px;
   color: var(--soft);
 }
+.contact {
+  color: var(--soft);
+}
+.contact a {
+  color: inherit;
+}
+.bottom .contact {
+  margin-top: 6px;
+}
+.rules-panel .contact {
+  margin-top: 10px;
+  font-size: 0.9rem;
+}
 
 .home,
 .room {

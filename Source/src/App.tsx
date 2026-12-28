@@ -9,6 +9,7 @@
 import { useEffect, useState } from 'react';
 import { CODEONI_ADDRESS, PLAYGROUND_ADDRESS, PROJECT_ADDRESS } from '../shared/site';
 import { BoardsPage } from './BoardsPage';
+import { Contact } from './Contact';
 import { Home } from './Home';
 import { go, Link } from './Link';
 import { MyGames } from './MyGames';
@@ -130,6 +131,7 @@ export function App() {
           <a href={PROJECT_ADDRESS}>About Bingo</a>
           <Link href="/boards">Board index</Link>
         </nav>
+        <Contact />
       </footer>
     </div>
   );

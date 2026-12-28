@@ -23,7 +23,13 @@
       content="Two bingo boards, one line crossed out on each, and the words First to cross out BINGO wins."
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- The site's paper, light and dark (--paper in src/themes/themes.css). -->
+    <meta name="theme-color" content="#faf5ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14121e" media="(prefers-color-scheme: dark)" />
     <title>Bingo</title>
     <script>
       // Light or dark for the site (siteMode in src/look.ts), set before the first paint so the page never flashes the wrong one.

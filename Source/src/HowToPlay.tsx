@@ -1,6 +1,7 @@
 // The rules in three steps, and the button that shows them inside a room. The panel is a row of its own under the
 // buttons it sits with, so the board above it never moves.
 import { useState } from 'react';
+import { Contact } from './Contact';
 
 export function Steps() {
   return (
@@ -22,6 +23,7 @@ export function HowToPlay() {
       {open && (
         <div className="rules-panel">
           <Steps />
+          <Contact />
         </div>
       )}
     </>
