@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /r/
+Disallow: /boards/
+
+Sitemap: https://bingo.codeoni.com/sitemap.xml

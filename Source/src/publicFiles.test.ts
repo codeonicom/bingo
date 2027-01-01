@@ -3,7 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import page from '../index.html?raw';
 import manifestText from '../public/manifest.webmanifest?raw';
-import { CONTACT_ADDRESS } from '../shared/site';
+import robots from '../public/robots.txt?raw';
+import sitemap from '../public/sitemap.xml?raw';
+import { CONTACT_ADDRESS, LIVE_ADDRESS } from '../shared/site';
 import { Contact } from './Contact';
 
 // Every file in public/, which is served as it is.
@@ -39,4 +41,13 @@ it('gives the contact address as a link that writes to it', () => {
   expect(renderToStaticMarkup(createElement(Contact))).toContain(
     `<a href="mailto:${CONTACT_ADDRESS}">${CONTACT_ADDRESS}</a>`
   );
+});
+
+it('keeps robots out of single boards, rooms and the API, and lists the two pages worth finding', () => {
+  for (const kept of ['/api/', '/r/', '/boards/']) expect(robots).toContain(`Disallow: ${kept}\n`);
+  expect(robots).toContain(`Sitemap: ${LIVE_ADDRESS}/sitemap.xml`);
+  expect([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])).toEqual([
+    `${LIVE_ADDRESS}/`,
+    `${LIVE_ADDRESS}/boards`,
+  ]);
 });
